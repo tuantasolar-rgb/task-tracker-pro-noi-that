@@ -122,7 +122,7 @@ jobs:
             if (-not (Select-String -Path $selfcheckLog -Pattern 'SELFCHECK OK' -Quiet)) { throw 'Selfcheck khong dat (xem log selfcheck o tren).' }
           } else { throw 'Khong thay file log selfcheck %TEMP%\ttpro_selfcheck.log — app khong chay duoc sau cai.' }
           $installedCount = if (Test-Path $installDir) { (Get-ChildItem $installDir -Recurse -File).Count } else { 0 }
-          Write-Output "Thu muc cai $installDir: $installedCount file"
+          Write-Output "Thu muc cai ${installDir}: $installedCount file"
           $fail = 0
           foreach ($line in Get-Content publish-manifest.txt) {
             $parts = $line -split '  ', 2
