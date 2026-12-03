@@ -1,0 +1,54 @@
+PASS  thêm 3 người dùng
+PASS  mã dự án DA-000001
+PASS  mã việc TT-000001/2/3
+PASS  checklist 2/4 = 50%
+PASS  thợ bắt đầu việc của mình
+PASS  thợ khác không bắt đầu được việc không phải của mình (đã chặn: Chỉ người làm việc này (hoặc người giao / quản lý) mới bắt đầu được.)
+PASS  gửi nghiệm thu khi chưa có ảnh Sau thì bị chặn (đã chặn: Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.)
+PASS  có ảnh Sau thì gửi nghiệm thu được
+PASS  việc ẩn có ảnh Sau nhưng thiếu ảnh Trước thì bị chặn (đã chặn: Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp — chụp ít nhất 1 ảnh Trước rồi gửi nghiệm thu.)
+PASS  việc ẩn đủ ảnh Trước + Sau thì gửi được
+PASS  ảnh 2 MB vượt giới hạn thì bị chặn (đã chặn: Ảnh 1953 KB vượt giới hạn 1024 KB — nén lại rồi lưu lại.)
+PASS  ảnh đã lưu nằm ngoài DB (file tồn tại)
+PASS  thợ không được nghiệm thu (đã chặn: Chỉ Giám sát / Quản lý mới được nghiệm thu.)
+PASS  giám sát duyệt → Hoàn thành
+PASS  lịch sử nghiệm thu giữ lại
+PASS  mở lại Hoàn thành → Đang làm
+PASS  trả lại sửa không lý do thì bị chặn (đã chặn: Trả lại sửa phải nhập lý do.)
+PASS  trả lại sửa → về Đang làm
+PASS  báo thiếu vật tư gắn cờ
+PASS  nhắc quá hạn có việc Sơn lót
+PASS  việc hôm nay của An: quá hạn 1, hôm nay 0, sắp tới có việc chờ nghiệm thu
+PASS  tìm theo tiêu đề
+PASS  phân trang 2/trang, tổng 3
+PASS  hủy việc giữ lại trong DB
+PASS  lịch sử ghi đủ thao tác
+PASS  sao lưu tạo file DB
+PASS  mở file sao lưu đọc đủ 3 việc (F1)
+PASS  nhắc sao lưu hết quá hạn sau khi sao lưu
+PASS  xuất CSV có 3 việc
+PASS  cầu nối: Chờ nghiệm thu map InProgress + cờ
+PASS  map trạng thái ERP đúng
+PASS  tổng quan: 3 việc, 0 hoàn thành
+PASS  F2: 2 ảnh Sau liên tiếp có tên file khác nhau
+PASS  F5: thợ khác tick checklist việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F5: thợ khác thêm ảnh cho việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F5: thợ khác báo vật tư cho việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F7: sửa việc tiêu đề rỗng (đã chặn: Tiêu đề việc không được để trống.)
+PASS  F7: sửa việc vị trí rỗng (đã chặn: Vị trí (phòng/khu vực) không được để trống.)
+PASS  F10: báo vật tư số lượng âm (đã chặn: Số lượng vật tư phải lớn hơn 0.)
+PASS  F10: báo vật tư số lượng 0 (đã chặn: Số lượng vật tư phải lớn hơn 0.)
+PASS  F11: tạo việc cho người không tồn tại (đã chặn: Người làm không tồn tại.)
+PASS  F11: sửa việc giao cho người không tồn tại (đã chặn: Người làm không tồn tại.)
+PASS  F12: đầu tuần (thứ 2) đúng cả 7 ngày kể cả Chủ nhật
+PASS  F12: Chủ nhật 06/12 về đúng thứ 2 30/11
+PASS  F9: ưu tiên tiếng Việt Thấp/Thường/Cao
+PASS  F6: việc chờ nghiệm thu hạn +10 ngày có trong TodayFor
+PASS  F8: giám sát duyệt việc hạn xa → Hoàn thành
+PASS  F8: người làm mở lại việc của mình → Đang làm
+PASS  F4: nhập cầu nối đủ việc
+PASS  F4: nhập lần 2 bỏ qua toàn bộ mã đã có
+PASS  sửa dự án đổi được tên
+PASS  sửa dự án tên rỗng (đã chặn: Tên dự án không được để trống.)
+
+SMOKE TEST: TẤT CẢ PASS
