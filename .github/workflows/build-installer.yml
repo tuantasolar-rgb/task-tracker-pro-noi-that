@@ -156,6 +156,8 @@ jobs:
           Write-Output 'INSTALL VERIFY OK'
 
       - name: Installer hash + receipt + release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: powershell
         run: |
           $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v1.0.0.exe -ErrorAction Stop
@@ -176,8 +178,11 @@ jobs:
           "@
           $receipt | Out-File -FilePath BUILD-RECEIPT.md -Encoding utf8
           "$hash  CaiDat-TaskTrackerPro-v1.0.0.exe" | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
-          # Release (xoa ban cu neu chay lai)
-          gh release delete v1.0.0 -y 2>$null; git push origin :refs/tags/v1.0.0 2>$null; $true
+          # Release (xoa ban cu neu chay lai). Chua co release/tag cu thi bo qua:
+          # lenh that bai se dung ca buoc (ErrorActionPreference Stop) nen phai
+          # boc try/catch — "`; $true" cuoi dong KHONG cuu duoc (luot 9 da chung minh).
+          try { gh release delete v1.0.0 -y 2>$null } catch { Write-Output 'Khong co release v1.0.0 cu de xoa.' }
+          try { git push origin :refs/tags/v1.0.0 2>$null } catch { Write-Output 'Khong co tag v1.0.0 cu de xoa.' }
           gh release create v1.0.0 --title "Task Tracker Pro v1.0.0" --notes-file BUILD-RECEIPT.md installer\CaiDat-TaskTrackerPro-v1.0.0.exe SHA256SUMS.txt publish-manifest.txt
 
       - name: Commit receipt to repo
