@@ -1,0 +1,24 @@
+PASS  Q1 sửa việc: tiêu đề rỗng đã chặn
+PASS  Q1b sửa việc: vị trí rỗng đã chặn
+PASS  Q2 thợ (người nhận, không phải người giao) sửa việc của mình (đã chặn: Chỉ người giao / quản lý mới sửa việc của người khác.)
+PASS  Q3 tick checklist việc người khác đã chặn
+PASS  Q4 số lượng âm đã chặn
+PASS  Q5 người không tồn tại đã chặn bằng RuleException: Người làm không tồn tại.
+INFO  Q6 file -wal tồn tại sau khi ghi: True, backup = /tmp/ttpro-qa-6b73a1ca/Backups/tasktracker-backup-20261203-054048.db
+PASS  Q6 mở file sao lưu đọc được đủ số việc — đọc được 2/2 việc
+PASS  Q7 lưu 2 ảnh Sau liên tiếp không lỗi trùng tên file — 2 ảnh: TT-000001/20261203-054048-665-Sau-3fa836aa.jpg / TT-000001/20261203-054048-673-Sau-515c5a04.jpg
+INFO  Q8 công thức weekStart = today.AddDays(-(int)DayOfWeek + 1):
+      Sunday 06/12/2026 -> weekStart = 07/12/2026 SAI
+      Monday 30/11/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Tuesday 01/12/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Wednesday 02/12/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Thursday 03/12/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Friday 04/12/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Saturday 05/12/2026 -> weekStart = 30/11/2026 đúng (thứ 2 30/11)
+FAIL  Q8 công thức tuần đúng cho cả 7 ngày (kể cả Chủ nhật)
+PASS  Q9 việc Chờ nghiệm thu hạn +10 ngày vẫn hiện trong danh sách S0 — TodayFor trả 2 việc, ListTasks WaitingApproval trả 2 việc, t3 có trong TodayFor
+FAIL  Q10 Priority hiển thị tiếng Việt (Thường, không phải Thuong) — Priority.Thuong.ToString() = 'Thuong'
+PASS  Q11 thợ (người nhận) hủy việc của mình (đã chặn: Chỉ người giao / quản lý mới sửa việc của người khác.)
+PASS  Q12 giám sát tự duyệt việc do chính mình làm (ghi nhận, chưa có quy định cấm) — cho phép — cần Trần/đội thiết kế chốt có cấm hay không
+
+PROBE ĐỘC LẬP: 11 PASS, 2 FAIL
