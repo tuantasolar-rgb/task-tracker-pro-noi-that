@@ -1,0 +1,165 @@
+// S4 — Tổng quan dự án: sức khỏe dự án + xuất danh sách (in/PDF) để đối chiếu tại công trình.
+
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using TaskTrackerPro.Core;
+
+namespace TaskTrackerPro.Wpf.Views;
+
+public partial class ProjectOverviewView : UserControl, IRefreshable
+{
+    private long? _projectId;
+    private bool _reloadingPicker;
+
+    public ProjectOverviewView() => InitializeComponent();
+
+    public void Refresh() => Refresh(null);
+
+    public void Refresh(long? projectId)
+    {
+        _projectId = projectId ?? _projectId;
+        var svc = AppState.Tasks;
+        var projects = svc.ListProjects();
+        _reloadingPicker = true;
+        ProjectPicker.Items.Clear();
+        foreach (var p in projects) ProjectPicker.Items.Add(new ComboBoxItem { Content = $"{p.Code} — {p.Name}", Tag = p.Id });
+        if (_projectId is null && projects.Count > 0) _projectId = projects[0].Id;
+        ProjectPicker.SelectedItem = ProjectPicker.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (long)i.Tag! == _projectId);
+        _reloadingPicker = false;
+        Body.Children.Clear();
+        if (_projectId is null)
+        {
+            Body.Children.Add(new TextBlock { Text = "Chưa có dự án nào — bấm “+ Tạo dự án”.", FontSize = 16, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+            return;
+        }
+        var project = svc.GetProject(_projectId.Value)!;
+        var stats = svc.GetProjectStats(_projectId.Value);
+        Body.Children.Add(new TextBlock { Text = project.Name, FontSize = 20, FontWeight = FontWeights.Bold });
+        Body.Children.Add(new TextBlock { Text = $"Khách hàng: {project.Customer} · Địa chỉ: {project.Address} · Người phụ trách: {project.Manager}", FontSize = 15, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap });
+        Body.Children.Add(new ProgressBar { Height = 6, Value = stats.Percent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 4) });
+        Body.Children.Add(new TextBlock { Text = $"Tiến độ tổng: {stats.Percent}% ({stats.Done}/{stats.Total} việc hoàn thành)", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 16) });
+
+        var grid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 16) };
+        grid.Children.Add(StatCard("Việc quá hạn", stats.Overdue.ToString(), (SolidColorBrush)Application.Current.Resources["Red"]));
+        grid.Children.Add(StatCard("Chờ nghiệm thu", stats.Waiting.ToString(), (SolidColorBrush)Application.Current.Resources["Yellow"]));
+        grid.Children.Add(StatCard("Vật tư thiếu", stats.MaterialShortage.ToString(), (SolidColorBrush)Application.Current.Resources["Yellow"]));
+        grid.Children.Add(StatCard("Hoàn thành tuần này", stats.DoneThisWeek.ToString(), (SolidColorBrush)Application.Current.Resources["Green"]));
+        Body.Children.Add(grid);
+
+        var (tasks, _) = svc.ListTasks(new TaskFilter { ProjectId = _projectId.Value, PageSize = 1000 });
+        var stuck = tasks.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy))
+            .OrderBy(t => t.DueDate).Take(10).ToList();
+        Body.Children.Add(new TextBlock { Text = "Việc đang tắc (10 việc đầu):", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var t in stuck)
+            Body.Children.Add(ViewHelper.TaskRow(t, svc, onOpen: x => AppState.Main.Show("Detail", x.Id)));
+    }
+
+    private static Border StatCard(string label, string value, SolidColorBrush color) => new()
+    {
+        Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
+        BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16), Margin = new Thickness(0, 0, 8, 0),
+        Child = new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = label, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center },
+                new TextBlock { Text = value, Foreground = color, FontSize = 36, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center }
+            }
+        }
+    };
+
+    private void ProjectPicker_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_reloadingPicker) return;
+        if (ProjectPicker.SelectedItem is ComboBoxItem sel && sel.Tag is long id) Refresh(id);
+    }
+
+    private void CreateProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new ProjectCreateDialog();
+        if (dlg.ShowDialog() != true) return;
+        ViewHelper.Run(() =>
+        {
+            var p = AppState.Tasks.AddProject(dlg.ProjectName, dlg.Customer, dlg.Address, dlg.Start, dlg.End, dlg.Manager);
+            AppState.MarkSaved();
+            Refresh(p.Id);
+        });
+    }
+
+    private void EditProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (_projectId is null) return;
+        var project = AppState.Tasks.GetProject(_projectId.Value);
+        if (project is null) return;
+        var dlg = new ProjectCreateDialog(project);
+        if (dlg.ShowDialog() != true) return;
+        ViewHelper.Run(() =>
+        {
+            AppState.Tasks.UpdateProject(project.Id, dlg.ProjectName, dlg.Customer, dlg.Address, dlg.Start, dlg.End, dlg.Manager);
+            AppState.MarkSaved();
+            Refresh(project.Id);
+        });
+    }
+
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (_projectId is null) return;
+        var svc = AppState.Tasks;
+        var project = svc.GetProject(_projectId.Value)!;
+        // In qua FlowDocument (chữ đen trên nền trắng, ≥14px) + lưu CSV cùng lúc để đối chiếu tại công trình.
+        var doc = new FlowDocument { FontFamily = new FontFamily("Segoe UI"), FontSize = 14, Background = Brushes.White, Foreground = Brushes.Black };
+        doc.Blocks.Add(new Paragraph(new Run($"Danh sách việc — {project.Name} ({project.Code})")) { FontSize = 18, FontWeight = FontWeights.Bold });
+        var (tasks, _) = svc.ListTasks(new TaskFilter { ProjectId = _projectId.Value, PageSize = 1000 });
+        foreach (var t in tasks)
+            doc.Blocks.Add(new Paragraph(new Run($"{t.Code} · {t.Title} · {t.Location} · {svc.UserName(t.AssigneeId)} · Hạn {t.DueDate:dd/MM/yyyy} · {TaskStatusNames.NameOf(t.Status)} · {t.ChecklistPercent}%")));
+        var pd = new PrintDialog();
+        if (pd.ShowDialog() == true) pd.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, $"Danh sách việc {project.Code}");
+        var csv = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), $"danh-sach-viec-{project.Code}.csv");
+        svc.ExportProjectCsv(_projectId.Value, csv);
+        MessageBox.Show("Đã lưu bản CSV đối chiếu ra Desktop:\n" + csv, "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+}
+
+/// <summary>Hộp tạo dự án nhanh: tên + khách hàng + địa chỉ + ngày + người phụ trách.</summary>
+public sealed class ProjectCreateDialog : Window
+{
+    public string ProjectName { get; private set; } = "";
+    public string Customer { get; private set; } = "";
+    public string Address { get; private set; } = "";
+    public string Manager { get; private set; } = "";
+    public DateOnly? Start { get; private set; }
+    public DateOnly? End { get; private set; }
+
+    public ProjectCreateDialog(Project? existing = null)
+    {
+        Title = existing is null ? "Tạo dự án" : "Sửa dự án";
+        Width = 480; Height = 560; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = (SolidColorBrush)Application.Current.Resources["AppBg"];
+        var stack = new StackPanel { Margin = new Thickness(24) };
+        TextBox AddField(string label, string value = "")
+        {
+            stack.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4) });
+            var tb = new TextBox { Text = value, Margin = new Thickness(0, 0, 0, 12) };
+            stack.Children.Add(tb);
+            return tb;
+        }
+        var nameBox = AddField("Tên dự án (bắt buộc)", existing?.Name ?? "");
+        var custBox = AddField("Khách hàng", existing?.Customer ?? "");
+        var addrBox = AddField("Địa chỉ công trình", existing?.Address ?? "");
+        var mgrBox = AddField("Người phụ trách", existing?.Manager ?? "");
+        var save = new Button { Content = existing is null ? "Lưu dự án" : "Lưu thay đổi", Style = (Style)Application.Current.Resources["PrimaryButton"] };
+        save.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(nameBox.Text)) { MessageBox.Show("Tên dự án không được để trống."); return; }
+            ProjectName = nameBox.Text; Customer = custBox.Text; Address = addrBox.Text; Manager = mgrBox.Text;
+            DialogResult = true;
+        };
+        stack.Children.Add(save);
+        Content = stack;
+    }
+}
