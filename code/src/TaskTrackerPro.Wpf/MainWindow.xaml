@@ -1,0 +1,60 @@
+<Window x:Class="TaskTrackerPro.Wpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Task Tracker Pro Nội thất" Height="800" Width="1280" WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="56"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Thanh trên 56px: tên app + tên màn, trạng thái lưu, người dùng hiện tại, 1 nút chính của màn -->
+    <Border Grid.Row="0" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
+      <Grid Margin="16,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Task Tracker Pro" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+        <TextBlock x:Name="ScreenTitle" Grid.Column="1" Text="Việc hôm nay" FontSize="16" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="24,0,0,0"/>
+        <TextBlock x:Name="SaveStatus" Grid.Column="2" Text="Đã lưu trên máy" FontSize="13" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+        <ComboBox x:Name="UserPicker" Grid.Column="3" Width="180" VerticalAlignment="Center" SelectionChanged="UserPicker_SelectionChanged"/>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="200"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <!-- Sidebar 200px, 5 mục theo luồng việc -->
+      <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
+        <StackPanel Margin="0,12,0,0">
+          <Button x:Name="NavToday" Content="Việc hôm nay" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today"/>
+          <Button x:Name="NavKanban" Content="Bảng tiến độ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kanban"/>
+          <Button x:Name="NavList" Content="Danh sách việc" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="List"/>
+          <Button x:Name="NavProjects" Content="Dự án" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Projects"/>
+          <Button x:Name="NavSettings" Content="Cài đặt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings"/>
+          <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource Yellow}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
+          <TextBlock Text="Web thợ: localhost:8080" Foreground="{StaticResource TextSub}" FontSize="13" Margin="16,12,16,0" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+      <ContentControl x:Name="MainContent" Grid.Column="1"/>
+    </Grid>
+
+    <!-- Thanh trạng thái dưới: chỉ hiện khi đang có tác vụ chạy -->
+    <Border x:Name="ProgressBar" Grid.Row="2" Background="{StaticResource CardBg}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorder}" Padding="16,8" Visibility="Collapsed">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <ProgressBar x:Name="TaskProgress" Height="6" Foreground="{StaticResource Cyan}" Background="{StaticResource CardBorder}" BorderThickness="0"/>
+        <Button Content="Hủy" Style="{StaticResource DangerTextButton}" Grid.Column="1" Click="CancelTask_Click"/>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>
