@@ -1,0 +1,209 @@
+// S3 — Chi tiết việc (màn quan trọng nhất). 1 cột cuộn dọc:
+// đầu việc → checklist (% tự tính) → ảnh Trước/Trong/Sau → vật tư → nghiệm thu → lịch sử.
+// KHÔNG có khối "Ghi chú thay đổi" ở V1 (để V2 — KE-HOACH mục 11).
+
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using TaskTrackerPro.Core;
+
+namespace TaskTrackerPro.Wpf.Views;
+
+public partial class TaskDetailView : UserControl, IRefreshable
+{
+    private WorkTask? _task;
+
+    public TaskDetailView() => InitializeComponent();
+
+    public void Refresh() { if (_task is not null) Refresh(_task.Id); }
+
+    public void Refresh(long taskId)
+    {
+        var svc = AppState.Tasks;
+        _task = svc.GetTask(taskId);
+        if (_task is null) return;
+        var t = _task;
+        HeaderTitle.Text = $"{t.Code} — {t.Title}";
+        Body.Children.Clear();
+
+        // 1. Đầu việc
+        Body.Children.Add(Section("Đầu việc", new[]
+        {
+            $"{svc.GetProject(t.ProjectId)?.Name ?? ""} — {t.Location}",
+            $"Người làm: {svc.UserName(t.AssigneeId)} · Người giao: {svc.UserName(t.AssignerId)}",
+            $"Hạn: {t.DueDate:dd/MM/yyyy}" + (t.StartDate is not null ? $" · Bắt đầu: {t.StartDate:dd/MM/yyyy}" : ""),
+            $"Ưu tiên: {PriorityNames.NameOf(t.Priority)} · Giai đoạn: {StageNames.NameOf(t.Stage)}",
+            string.IsNullOrWhiteSpace(t.Description) ? "" : "Mô tả: " + t.Description
+        }));
+        var headBtns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
+        headBtns.Children.Add(ViewHelper.ActionButton("Sửa", () => AppState.Main.Show("Edit", t.Id)));
+        if (t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy))
+        {
+            var cancelBtn = new Button { Content = "Hủy việc", Style = (Style)Application.Current.Resources["DangerTextButton"] };
+            cancelBtn.Click += (_, _) =>
+            {
+                if (MessageBox.Show("Hủy việc này? Lịch sử vẫn giữ lại.", "Hủy việc", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                ViewHelper.Run(() => { svc.CancelTask(t.Id, "Hủy từ màn chi tiết"); AppState.MarkSaved(); AppState.Main.RefreshAll(); });
+            };
+            headBtns.Children.Add(cancelBtn);
+        }
+        Body.Children.Add(headBtns);
+
+        // Nút chính theo trạng thái
+        PrimaryAction.Visibility = Visibility.Visible;
+        PrimaryAction.Content = t.Status switch
+        {
+            WorkTaskStatus.Moi => "Bắt đầu làm",
+            WorkTaskStatus.DangLam => "Gửi nghiệm thu",
+            WorkTaskStatus.ChoNghiemThu => "Duyệt",
+            WorkTaskStatus.HoanThanh => "Mở lại việc",
+            _ => ""
+        };
+        if (t.Status == WorkTaskStatus.Huy) PrimaryAction.Visibility = Visibility.Collapsed;
+
+        // 2. Checklist
+        var cl = new StackPanel();
+        cl.Children.Add(new TextBlock { Text = $"Checklist — {t.ChecklistPercent}% xong", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        cl.Children.Add(new ProgressBar { Height = 6, Value = t.ChecklistPercent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 12) });
+        foreach (var item in svc.ListChecklist(t.Id))
+        {
+            var cb = new CheckBox { Content = item.Title, IsChecked = item.IsDone, FontSize = 16, Margin = new Thickness(0, 0, 0, 8), Tag = item.Id };
+            cb.Checked += (_, _) => ViewHelper.Run(() => { svc.SetChecklistDone(item.Id, true); AppState.MarkSaved(); Refresh(); });
+            cb.Unchecked += (_, _) => ViewHelper.Run(() => { svc.SetChecklistDone(item.Id, false); AppState.MarkSaved(); Refresh(); });
+            cl.Children.Add(cb);
+        }
+        var addRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var stepBox = new TextBox { Width = 320, Margin = new Thickness(0, 0, 12, 0) };
+        var addBtn = ViewHelper.ActionButton("Thêm bước", () => ViewHelper.Run(() => { svc.AddChecklistStep(t.Id, stepBox.Text); AppState.MarkSaved(); Refresh(); }));
+        addRow.Children.Add(stepBox); addRow.Children.Add(addBtn);
+        cl.Children.Add(addRow);
+        Body.Children.Add(Card(cl));
+
+        // 3. Ảnh Trước / Trong / Sau
+        var photos = svc.ListPhotos(t.Id);
+        foreach (var kind in new[] { PhotoKind.Truoc, PhotoKind.Trong, PhotoKind.Sau })
+        {
+            var group = new StackPanel();
+            group.Children.Add(new TextBlock { Text = "Ảnh " + PhotoKindNames.NameOf(kind), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+            var thumbs = new WrapPanel();
+            foreach (var p in photos.Where(p => p.Kind == kind))
+            {
+                var full = AppState.Photos.FullPath(p);
+                var img = new Image { Width = 160, Height = 90, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 12, 12) };
+                if (File.Exists(full))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit(); bmp.UriSource = new Uri(full); bmp.DecodePixelWidth = 320; bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.EndInit();
+                    img.Source = bmp;
+                }
+                var cap = new TextBlock { Text = $"{PhotoKindNames.NameOf(p.Kind)} · {p.TakenAtUtc:dd/MM HH:mm} · {svc.UserName(p.TakenById)}", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
+                // O4: xóa ảnh (thiết kế §5 có nhắc hộp xác nhận "Xóa ảnh") — chỉ người làm/giao/quản lý (luật F5 trong Core).
+                var delBtn = new Button { Content = "Xóa ảnh", Style = (Style)Application.Current.Resources["DangerTextButton"], HorizontalAlignment = HorizontalAlignment.Left };
+                delBtn.Click += (_, _) =>
+                {
+                    if (MessageBox.Show("Xóa ảnh này? Không hoàn tác được.", "Xóa ảnh", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                    ViewHelper.Run(() => { svc.DeletePhoto(p.Id); AppState.MarkSaved(); Refresh(); });
+                };
+                var cell = new StackPanel { Children = { img, cap, delBtn } };
+                thumbs.Children.Add(cell);
+            }
+            group.Children.Add(thumbs);
+            group.Children.Add(ViewHelper.ActionButton("Chụp ảnh " + PhotoKindNames.NameOf(kind), () => ViewHelper.PickAndStorePhoto(t)));
+            // Cảnh báo chặn gửi nghiệm thu ngay dưới nhóm ảnh (THIET-KE-UI mục 6)
+            if (kind == PhotoKind.Sau && t.Status == WorkTaskStatus.DangLam && !photos.Any(p => p.Kind == PhotoKind.Sau))
+                group.Children.Add(new TextBlock { Text = "Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.", Foreground = (SolidColorBrush)Application.Current.Resources["Red"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
+            if (kind == PhotoKind.Truoc && t.Status == WorkTaskStatus.DangLam && StageNames.IsHiddenWork(t.Stage) && !photos.Any(p => p.Kind == PhotoKind.Truoc))
+                group.Children.Add(new TextBlock { Text = "Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp.", Foreground = (SolidColorBrush)Application.Current.Resources["Red"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
+            Body.Children.Add(Card(group));
+        }
+
+        // 4. Vật tư (chỉ xem + đề xuất / báo thiếu, không sửa kho)
+        var mat = new StackPanel();
+        mat.Children.Add(new TextBlock { Text = "Vật tư", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var m in svc.ListMaterials(t.Id))
+            mat.Children.Add(new TextBlock { Text = $"{m.Name} x{m.Quantity} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+        var matRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var matName = new TextBox { Width = 220, Margin = new Thickness(0, 0, 12, 0) };
+        var matQty = new TextBox { Width = 80, Text = "1", Margin = new Thickness(0, 0, 12, 0) };
+        matRow.Children.Add(matName); matRow.Children.Add(matQty);
+        matRow.Children.Add(ViewHelper.ActionButton("Báo thiếu vật tư", () => ViewHelper.Run(() =>
+        {
+            svc.ReportMaterial(t.Id, matName.Text, double.TryParse(matQty.Text, out var q) ? q : 1, "", shortage: true);
+            AppState.MarkSaved(); Refresh();
+        })));
+        mat.Children.Add(matRow);
+        Body.Children.Add(Card(mat));
+
+        // 5. Nghiệm thu (chỉ hiện khi Chờ nghiệm thu hoặc đã nghiệm thu)
+        if (t.Status is WorkTaskStatus.ChoNghiemThu or WorkTaskStatus.HoanThanh)
+        {
+            var ap = new StackPanel();
+            ap.Children.Add(new TextBlock { Text = "Nghiệm thu", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+            foreach (var a in svc.ListApprovals(t.Id))
+                ap.Children.Add(new TextBlock { Text = $"{(a.Approved ? "Duyệt" : "Trả lại sửa")} — {svc.UserName(a.ApproverId)} · {a.DecidedAtUtc:dd/MM/yyyy HH:mm}" + (string.IsNullOrWhiteSpace(a.Reason) ? "" : $" · Lý do: {a.Reason}"), FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            if (t.Status == WorkTaskStatus.ChoNghiemThu)
+            {
+                var reasonBox = new TextBox { Margin = new Thickness(0, 8, 0, 8) };
+                ap.Children.Add(new TextBlock { Text = "Lý do (bắt buộc khi trả lại sửa):", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+                ap.Children.Add(reasonBox);
+                var ret = ViewHelper.ActionButton("Trả lại sửa", () => ViewHelper.Run(() =>
+                {
+                    svc.DecideApproval(t.Id, approved: false, reasonBox.Text);
+                    AppState.MarkSaved(); AppState.Main.RefreshAll();
+                }));
+                ap.Children.Add(ret);
+            }
+            Body.Children.Add(Card(ap));
+        }
+
+        // 6. Lịch sử
+        var hist = new StackPanel();
+        hist.Children.Add(new TextBlock { Text = "Lịch sử", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var h in svc.ListHistory(t.Id, 50))
+            hist.Children.Add(new TextBlock { Text = $"{h.AtUtc:dd/MM/yyyy HH:mm} · {svc.UserName(h.UserId)} — {h.Action} {h.Detail}", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+        Body.Children.Add(Card(hist));
+    }
+
+    private static Border Card(StackPanel inner) => new()
+    {
+        Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
+        BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = inner
+    };
+
+    private static StackPanel Section(string title, IEnumerable<string> lines)
+    {
+        var s = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        s.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var l in lines.Where(x => !string.IsNullOrWhiteSpace(x)))
+            s.Children.Add(new TextBlock { Text = l, FontSize = 15, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+        return s;
+    }
+
+    private void Primary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_task is null) return;
+        var t = _task;
+        var svc = AppState.Tasks;
+        ViewHelper.Run(() =>
+        {
+            switch (t.Status)
+            {
+                case WorkTaskStatus.Moi: svc.StartTask(t.Id); break;
+                case WorkTaskStatus.DangLam:
+                {
+                    var reason = svc.SubmitApprovalBlockReason(t.Id);
+                    if (reason is not null) { MessageBox.Show(reason, "Chưa gửi được nghiệm thu", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                    svc.SubmitForApproval(t.Id);
+                    break;
+                }
+                case WorkTaskStatus.ChoNghiemThu: svc.DecideApproval(t.Id, approved: true, reason: ""); break;
+                case WorkTaskStatus.HoanThanh: svc.ReopenTask(t.Id); break;
+            }
+            AppState.MarkSaved();
+            AppState.Main.RefreshAll();
+        });
+    }
+}
