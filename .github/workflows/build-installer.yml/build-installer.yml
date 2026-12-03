@@ -1,0 +1,197 @@
+# Build Task Tracker Pro v1.0.0 installer (Inno Setup) on GitHub Actions.
+# Free tier (windows-latest) — KHONG phai thue may Windows.
+# Code app KHONG doi o day; chi dong goi. global.json khoa SDK 8.x de khong
+# bao gio build nham duoi SDK 10 nhu ban cu (log ttpro_install.log, NU1301).
+name: Build installer
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'releases/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+
+      - name: Mark progress
+        shell: powershell
+        run: |
+          'checkout-ok' | Out-File -FilePath build-progress.txt -Encoding utf8
+
+      - name: Restore app.ico from repo
+        shell: powershell
+        run: |
+          # app.ico la file nhi phan, khong day truc tiep qua MCP duoc nen luu dang base64.
+          $bytes = [Convert]::FromBase64String((Get-Content packaging/app.ico.b64 -Raw).Trim())
+          [IO.File]::WriteAllBytes('code/src/TaskTrackerPro.Wpf/app.ico', $bytes)
+          $magic = [IO.File]::ReadAllBytes('code/src/TaskTrackerPro.Wpf/app.ico')[0..3]
+          if (-not (($magic[0] -eq 0) -and ($magic[1] -eq 0) -and ($magic[2] -eq 1) -and ($magic[3] -eq 0))) { throw 'app.ico khong dung dinh dang ICO' }
+          'icon-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+
+      - name: SmokeTest (Windows)
+        run: dotnet run --project code/tests/SmokeTest -c Release --nologo
+
+      - name: Mark publish start
+        shell: powershell
+        run: |
+          'smoketest-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+
+      - name: Publish WPF self-contained
+        # KHONG --source tuy chinh — dung NuGet mac dinh (ban cu chet NU1301 vi --source sai).
+        run: dotnet publish code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj -c Release -r win-x64 --self-contained true -o publish --nologo
+
+      - name: Publish manifest (SHA256)
+        shell: powershell
+        run: |
+          'publish-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          $root = (Resolve-Path publish).Path
+          Get-ChildItem publish -Recurse -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            $rel = $_.FullName.Substring($root.Length + 1)
+            "$h  $rel"
+          } | Sort-Object | Out-File -FilePath publish-manifest.txt -Encoding utf8
+          $n = (Get-Content publish-manifest.txt).Count
+          Write-Output "publish files: $n"
+
+      - name: Install Inno Setup 6
+        shell: powershell
+        run: |
+          'manifest-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup 6\iscc.exe' -ErrorAction Stop
+          $iscc.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build installer (iscc)
+        shell: powershell
+        run: |
+          'innosetup-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          iscc packaging\TaskTrackerPro.iss
+          if (-not (Test-Path installer\CaiDat-TaskTrackerPro-v1.0.0.exe)) { throw 'Khong thay file installer sau khi iscc' }
+
+      - name: Verify silent install on runner
+        # Kiem chung manh hon innoextract: cai that (silent) roi doi chieu tung file
+        # + hash voi publish-manifest, kiem tra shortcut/registry go cai dat, go cai
+        # dat roi kiem tra du lieu %LocalAppData% van con. Neu buoc nay do thi
+        # khong tao release (khong ship ban loi).
+        shell: powershell
+        run: |
+          $installDir = 'C:\ttpro-verify-install'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          & .\installer\CaiDat-TaskTrackerPro-v1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$installDir"
+          if ($LASTEXITCODE -ne 0) { throw "Silent install exit code $LASTEXITCODE" }
+          $fail = 0
+          foreach ($line in Get-Content publish-manifest.txt) {
+            $parts = $line -split '  ', 2
+            if ($parts.Count -ne 2) { continue }
+            $installed = Join-Path $installDir "app\$($parts[1])"
+            if (-not (Test-Path $installed)) { Write-Output "MISSING: $($parts[1])"; $fail++; continue }
+            $h2 = (Get-FileHash $installed -Algorithm SHA256).Hash
+            if ($h2 -ne $parts[0]) { Write-Output "HASH MISMATCH: $($parts[1])"; $fail++ }
+          }
+          foreach ($f in @('TaskTrackerPro.bat', 'uninstall.bat', 'HUONG-DAN.md')) {
+            if (-not (Test-Path (Join-Path $installDir $f))) { Write-Output "MISSING helper: $f"; $fail++ }
+          }
+          $shellFolders = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+          if (-not (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk'))) { Write-Output 'MISSING Desktop shortcut'; $fail++ }
+          if (-not (Test-Path (Join-Path $shellFolders.'Start Menu' 'Programs\Task Tracker Pro\Task Tracker Pro.lnk'))) { Write-Output 'MISSING Start Menu shortcut'; $fail++ }
+          $un = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}' -ErrorAction SilentlyContinue
+          if (-not $un) { Write-Output 'MISSING uninstall registry key'; $fail++ }
+          $dataDir = Join-Path $env:LOCALAPPDATA 'TaskTrackerPro'
+          $dataBefore = Test-Path (Join-Path $dataDir 'tasktracker.db')
+          if (-not $dataBefore) { Write-Output 'NOTE: selfcheck khong tao duoc tasktracker.db'; $fail++ }
+          & "$installDir\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          Start-Sleep -Seconds 5
+          if (Test-Path $installDir) { Write-Output 'UNINSTALL FAIL: install dir still exists'; $fail++ }
+          if (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk')) { Write-Output 'UNINSTALL FAIL: Desktop shortcut still exists'; $fail++ }
+          if ($dataBefore -and -not (Test-Path (Join-Path $dataDir 'tasktracker.db'))) { Write-Output 'UNINSTALL FAIL: du lieu bi xoa'; $fail++ }
+          if ($fail -gt 0) { throw "Install verification failed: $fail checks" }
+          'verify-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          Write-Output 'INSTALL VERIFY OK'
+
+      - name: Installer hash + receipt + release
+        shell: powershell
+        run: |
+          'iscc-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v1.0.0.exe -ErrorAction Stop
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $size = $exe.Length
+          $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $receipt = @"
+          Task Tracker Pro v1.0.0 — BUILD RECEIPT (GitHub Actions + Inno Setup)
+          =====================================================================
+          Workflow run : $runUrl
+          Commit       : $env:GITHUB_SHA
+          Installer    : CaiDat-TaskTrackerPro-v1.0.0.exe
+          Size (byte)  : $size
+          SHA256       : $hash
+          Publish files: $((Get-Content publish-manifest.txt).Count) (xem publish-manifest.txt)
+          Build theo   : dotnet publish win-x64 self-contained (.NET 8) + Inno Setup 6
+          KHONG dung   : winget / SDK tren may nguoi dung / restore luc cai / mang luc cai
+          "@
+          $receipt | Out-File -FilePath BUILD-RECEIPT.md -Encoding utf8
+          "$hash  CaiDat-TaskTrackerPro-v1.0.0.exe" | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
+          # Release (xoa ban cu neu chay lai)
+          gh release delete v1.0.0 -y 2>$null; git push origin :refs/tags/v1.0.0 2>$null; $true
+          gh release create v1.0.0 --title "Task Tracker Pro v1.0.0" --notes-file BUILD-RECEIPT.md installer\CaiDat-TaskTrackerPro-v1.0.0.exe SHA256SUMS.txt publish-manifest.txt
+
+      - name: Commit receipt to repo
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path releases/v1.0.0 | Out-Null
+          Copy-Item BUILD-RECEIPT.md releases/v1.0.0/BUILD-RECEIPT.md -Force
+          Copy-Item SHA256SUMS.txt releases/v1.0.0/SHA256SUMS.txt -Force
+          Copy-Item publish-manifest.txt releases/v1.0.0/publish-manifest.txt -Force
+          Copy-Item packaging/CHECKLIST.md releases/v1.0.0/CHECKLIST.md -Force
+          Copy-Item packaging/HUONG-DAN.md releases/v1.0.0/HUONG-DAN.md -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add releases/v1.0.0/BUILD-RECEIPT.md releases/v1.0.0/SHA256SUMS.txt releases/v1.0.0/publish-manifest.txt releases/v1.0.0/CHECKLIST.md releases/v1.0.0/HUONG-DAN.md
+          git commit -m "Build v1.0.0: installer + receipt [skip ci]" --allow-empty
+          git push origin HEAD:main
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-v1.0.0
+          path: |
+            installer/CaiDat-TaskTrackerPro-v1.0.0.exe
+            SHA256SUMS.txt
+            publish-manifest.txt
+          if-no-files-found: error
+
+      - name: Failure receipt
+        if: failure()
+        shell: powershell
+        run: |
+          $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $progress = if (Test-Path build-progress.txt) { Get-Content build-progress.txt -Raw } else { '(chua co buoc nao chay xong)' }
+          $body = @"
+          Task Tracker Pro v1.0.0 — BUILD FAILED
+          ================================
+          Workflow run : $runUrl
+          Commit       : $env:GITHUB_SHA
+          Buoc cuoi cung chay xong:
+          $progress
+          Xem log chi tiet trong workflow run tren GitHub.
+          "@
+          New-Item -ItemType Directory -Force -Path releases/v1.0.0 | Out-Null
+          $body | Out-File -FilePath releases/v1.0.0/BUILD-FAILED.md -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add releases/v1.0.0/BUILD-FAILED.md
+          git commit -m "Build v1.0.0 FAILED [skip ci]" --allow-empty
+          git push origin HEAD:main
