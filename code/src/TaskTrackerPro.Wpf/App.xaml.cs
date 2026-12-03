@@ -120,7 +120,11 @@ public partial class App : Application
     }
 
     /// <summary>Self-check headless cho bộ cài: mở DB, tạo bảng, khởi động WebApi trên cổng 8080 rồi tắt.
-    /// Không mở cửa sổ chính. Ghi kết quả ra %TEMP%\ttpro_selfcheck.log và thoát mã 0/1.</summary>
+    /// Không mở cửa sổ chính. Ghi kết quả ra %TEMP%\ttpro_selfcheck.log và thoát mã 0/1.
+    /// Web cho thợ là phần mở rộng: app desktop vẫn chạy khi không mở được cổng (giống StartApp:
+    /// chỉ báo, không chặn). Bộ cài chạy không quyền admin nên HttpListener trên cổng 8080 có thể
+    /// bị từ chối (cần URL ACL hoặc quyền admin) — đó KHÔNG phải lỗi cài đặt, không được làm
+    /// selfcheck thất bại (thất bại sẽ khiến Inno rollback xóa toàn bộ thư mục app vừa cài).</summary>
     private void RunSelfCheck()
     {
         var log = Path.Combine(Path.GetTempPath(), "ttpro_selfcheck.log");
@@ -131,11 +135,20 @@ public partial class App : Application
             var svc = new TaskService(db, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy });
             var users = svc.ListUsers();
             if (users.Count == 0) throw new InvalidOperationException("Không tạo được người dùng mặc định.");
-            using var web = new WebApi(svc, new PhotoService(svc), AppPaths.WebRoot);
-            web.Start("http://localhost:8080/");
+            string webNote;
+            try
+            {
+                using var web = new WebApi(svc, new PhotoService(svc), AppPaths.WebRoot);
+                web.Start("http://localhost:8080/");
+                webNote = "Web 8080 mo duoc.";
+            }
+            catch (Exception webEx)
+            {
+                webNote = "Web 8080 khong mo duoc (" + webEx.Message + ") — desktop van chay, khong tinh la loi cai.";
+            }
             if (!File.Exists(Path.Combine(AppPaths.WebRoot, "index.html")))
                 throw new InvalidOperationException("Không thấy file wwwroot/index.html.");
-            File.WriteAllText(log, "SELFCHECK OK: DB mo duoc, " + users.Count + " nguoi dung, Web 8080 mo duoc." + Environment.NewLine);
+            File.WriteAllText(log, "SELFCHECK OK: DB mo duoc, " + users.Count + " nguoi dung, " + webNote + Environment.NewLine);
             Shutdown(0);
         }
         catch (Exception ex)

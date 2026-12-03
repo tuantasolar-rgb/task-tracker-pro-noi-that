@@ -51,7 +51,11 @@
 
 - [ ] Wizard chạy thật: Welcome → chọn thư mục → chọn icon Desktop → Ready →
       Installing hiện tiến độ + tên bước → Finish tick "Chạy Task Tracker Pro" → app tự mở.
-- [ ] `TaskTrackerPro.exe --selfcheck` chạy thật sau cài (mở DB + Web 8080).
+- [ ] `TaskTrackerPro.exe --selfcheck` chạy thật sau cài (mở DB + thử Web 8080; Web
+      không mở được — vd. HttpListener bị từ chối khi chạy không quyền admin — chỉ
+      ghi cảnh báo vào log, KHÔNG tính là lỗi cài, vì app desktop vẫn chạy khi
+      thiếu Web; xem App.xaml.cs RunSelfCheck. Lỗi thật: DB không mở được hoặc
+      thiếu wwwroot/index.html).
 - [ ] Shortcut Desktop + Start Menu qua registry Shell Folders (kể cả máy có OneDrive).
 - [ ] Đăng ký Add/Remove Programs + gỡ cài đặt giữ lại dữ liệu %LocalAppData%.
 - [ ] Cài đè lên bản cũ (tắt app cũ, đổi thư mục app.old/app.new + rollback khi selfcheck fail).
