@@ -103,6 +103,8 @@ jobs:
           # o dau. /LOG ghi log chi tiet cua Inno Setup de doc khi loi.
           $innoLog = 'C:\ttpro-verify-install.log'
           if (Test-Path $innoLog) { Remove-Item $innoLog -Force }
+          $selfcheckLog = Join-Path $env:TEMP 'ttpro_selfcheck.log'
+          if (Test-Path $selfcheckLog) { Remove-Item $selfcheckLog -Force }
           $proc = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`"", "/LOG=`"$innoLog`"" -Wait -PassThru
           Write-Output "Installer exit code: $($proc.ExitCode) (LASTEXITCODE=$LASTEXITCODE)"
           if ($proc.ExitCode -ne 0) {
@@ -110,6 +112,17 @@ jobs:
             else { Write-Output 'Khong co file log Inno Setup — installer chua kip chay (file loi / khong khoi dong duoc).' }
             throw "Silent install exit code $($proc.ExitCode)"
           }
+          # Luon in log Inno + log selfcheck du ma thoat la 0: luot truoc installer
+          # tra 0 nhung selfcheck that bai -> Inno rollback xoa app\, khong co
+          # shortcut/registry, ma log khong duoc in vi chi in khi ma thoat khac 0.
+          if (Test-Path $innoLog) { Write-Output '--- Inno Setup log (80 dong cuoi) ---'; Get-Content $innoLog -Tail 80 }
+          else { Write-Output 'Khong co file log Inno Setup.' }
+          if (Test-Path $selfcheckLog) {
+            Write-Output '--- Selfcheck log ---'; Get-Content $selfcheckLog
+            if (-not (Select-String -Path $selfcheckLog -Pattern 'SELFCHECK OK' -Quiet)) { throw 'Selfcheck khong dat (xem log selfcheck o tren).' }
+          } else { throw 'Khong thay file log selfcheck %TEMP%\ttpro_selfcheck.log — app khong chay duoc sau cai.' }
+          $installedCount = if (Test-Path $installDir) { (Get-ChildItem $installDir -Recurse -File).Count } else { 0 }
+          Write-Output "Thu muc cai $installDir: $installedCount file"
           $fail = 0
           foreach ($line in Get-Content publish-manifest.txt) {
             $parts = $line -split '  ', 2
