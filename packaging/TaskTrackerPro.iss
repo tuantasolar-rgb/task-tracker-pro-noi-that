@@ -157,15 +157,22 @@ end;
 function IsAppRunning(): Boolean;
 var
   ResultCode: Integer;
-  TempFile, Output: String;
+  TempFile: String;
+  Output: AnsiString;
+  OutputStr: String;
 begin
   { tasklist chi liet ke tien trinh khop bo loc — khong tu khop nhu probe PowerShell. }
   TempFile := ExpandConstant('{tmp}\ttpro_tasklist.txt');
   Exec('cmd.exe', '/c tasklist /FI "IMAGENAME eq {#MyAppExeName}" /NH > "' + TempFile + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := False;
+  { LoadStringFromFile doi var AnsiString (khong phai String/UnicodeString) —
+    sai kieu la iscc bao "Type mismatch" o dong nay. Doi sang String roi moi Pos. }
   if LoadStringFromFile(TempFile, Output) then
-    Result := Pos('{#MyAppExeName}', Output) > 0;
+  begin
+    OutputStr := Output;
+    Result := Pos('{#MyAppExeName}', OutputStr) > 0;
+  end;
   if FileExists(TempFile) then
     DeleteFile(TempFile);
 end;
