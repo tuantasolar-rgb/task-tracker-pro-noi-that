@@ -1,0 +1,20 @@
+=== WEB API LIVE TEST — Đội Kiểm thử độc lập, 02/12/2026 ~13:47 ICT ===
+Host: WebHost-QA.cs (HttpListener thật, cổng 18082), DB SQLite thật, seed: 1 dự án + 1 việc TT-000001 (Thợ An)
+WEBHOST READY taskId=1 anId=3 tmp=/tmp/ttpro-webqa-d03f3f3e
+WEBHOST RUNNING
+W1 GET / : 200
+W2 GET /api/today?userId=3 : today= 1 waiting= 0
+W3 GET /api/tasks/1 : TT-000001 Mới priority= Thuong
+T1 POST start KHONG Content-Length : HTTP 411
+   -> trang thai sau T1: Đang làm
+T2 POST start CO Content-Length: 0 : {"error":"Ch\u1EC9 vi\u1EC7c M\u1EDBi m\u1EDBi b\u1EA5m B\u1EAFt \u0111\u1EA7u \u0111\u01B0\u1EE3c."} [400]
+W6 POST photo 10KB : {"ok":true} [200]
+W7 POST submit CO Content-Length: 0 : {"ok":true} [200]
+W8 POST bao thieu vat tu : {"ok":true} [200]
+W9 GET /api/tasks/1 : Chờ nghiệm thu | photos: 1 | materials: 1
+W10 POST /reopen :  [404]
+W11 POST /approve :  [404]
+W12 GET /api/today?userId=abc : {"error":"L\u1ED7i m\u00E1y ch\u1EE7: The input string \u0027abc\u0027 was not in a correct format."} [500]
+W13 POST photo 2MB : {"error":"\u1EA2nh 1953 KB v\u01B0\u1EE3t gi\u1EDBi h\u1EA1n 1024 KB \u2014 app \u0111\u00E3 n\u00E9n \u1EDF m\u00E1y tr\u01B0\u1EDBc khi g\u1EEDi."} [400]
+W14 GET /api/tasks/999 : {"error":"Vi\u1EC7c kh\u00F4ng t\u1ED3n t\u1EA1i."} [400]
+host stopped
