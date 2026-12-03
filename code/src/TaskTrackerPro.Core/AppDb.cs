@@ -1,0 +1,157 @@
+// SQLite — 1 máy 1 DB, offline-first, không đồng bộ ở V1.
+// File DB: <AppData>\TaskTrackerPro\tasktracker.db (xem AppPaths).
+// Ảnh lưu file ngoài DB, DB chỉ lưu đường dẫn + metadata.
+
+using Microsoft.Data.Sqlite;
+
+namespace TaskTrackerPro.Core;
+
+public static class AppPaths
+{
+    public static string BaseDir { get; set; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TaskTrackerPro");
+
+    public static string DbPath => Path.Combine(BaseDir, "tasktracker.db");
+    public static string PhotoDir => Path.Combine(BaseDir, "Photos");
+    public static string BackupDir => Path.Combine(BaseDir, "Backups");
+    public static string WebRoot => Path.Combine(AppContext.BaseDirectory, "wwwroot");
+
+    public static void Ensure() => Directory.CreateDirectory(PhotoDir);
+}
+
+public sealed class AppDb : IDisposable
+{
+    private readonly SqliteConnection _conn;
+
+    public AppDb(string dbPath)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
+        _conn = new SqliteConnection($"Data Source={dbPath}");
+        _conn.Open();
+        using var pragma = _conn.CreateCommand();
+        pragma.CommandText = "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;";
+        pragma.ExecuteNonQuery();
+        CreateSchema();
+    }
+
+    public SqliteConnection Conn => _conn;
+
+    /// <summary>Ghi toàn bộ WAL vào file .db chính rồi cắt WAL (F1). Phải gọi trước khi copy file DB đi sao lưu/khôi phục.</summary>
+    public void WalCheckpoint()
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+        cmd.ExecuteNonQuery();
+    }
+
+    private void CreateSchema()
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS Users (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL, Role INTEGER NOT NULL DEFAULT 2, IsActive INTEGER NOT NULL DEFAULT 1);
+            CREATE TABLE IF NOT EXISTS Projects (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Customer TEXT NOT NULL DEFAULT '',
+                Address TEXT NOT NULL DEFAULT '', StartDate TEXT, EndDate TEXT,
+                Manager TEXT NOT NULL DEFAULT '', Status TEXT NOT NULL DEFAULT 'Đang làm');
+            CREATE TABLE IF NOT EXISTS Tasks (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Code TEXT NOT NULL UNIQUE, Title TEXT NOT NULL, Description TEXT NOT NULL DEFAULT '',
+                ProjectId INTEGER NOT NULL REFERENCES Projects(Id),
+                Location TEXT NOT NULL, Stage INTEGER NOT NULL DEFAULT 1,
+                AssignerId INTEGER NOT NULL REFERENCES Users(Id),
+                AssigneeId INTEGER NOT NULL REFERENCES Users(Id),
+                SupporterId INTEGER REFERENCES Users(Id),
+                Priority INTEGER NOT NULL DEFAULT 1, Status INTEGER NOT NULL DEFAULT 0,
+                StartDate TEXT, DueDate TEXT NOT NULL,
+                CreatedAtUtc TEXT NOT NULL, UpdatedAtUtc TEXT NOT NULL, CompletedAtUtc TEXT);
+            CREATE INDEX IF NOT EXISTS IX_Tasks_Project ON Tasks(ProjectId);
+            CREATE INDEX IF NOT EXISTS IX_Tasks_Assignee ON Tasks(AssigneeId);
+            CREATE INDEX IF NOT EXISTS IX_Tasks_Status ON Tasks(Status);
+            CREATE TABLE IF NOT EXISTS ChecklistItems (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
+                Title TEXT NOT NULL, [Order] INTEGER NOT NULL DEFAULT 0,
+                IsDone INTEGER NOT NULL DEFAULT 0, DoneAtUtc TEXT, DoneById INTEGER REFERENCES Users(Id));
+            CREATE TABLE IF NOT EXISTS Photos (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
+                RelativePath TEXT NOT NULL, ThumbnailPath TEXT NOT NULL DEFAULT '',
+                Kind INTEGER NOT NULL, TakenAtUtc TEXT NOT NULL,
+                TakenById INTEGER NOT NULL REFERENCES Users(Id),
+                Note TEXT NOT NULL DEFAULT '', FileSizeBytes INTEGER NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS MaterialRequests (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
+                Name TEXT NOT NULL, Quantity REAL NOT NULL DEFAULT 1, Unit TEXT NOT NULL DEFAULT '',
+                Status INTEGER NOT NULL DEFAULT 0,
+                RequestedById INTEGER NOT NULL REFERENCES Users(Id), RequestedAtUtc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS Approvals (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
+                ApproverId INTEGER NOT NULL REFERENCES Users(Id),
+                Approved INTEGER NOT NULL, Reason TEXT NOT NULL DEFAULT '',
+                DecidedAtUtc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS AuditLog (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskId INTEGER, UserId INTEGER NOT NULL REFERENCES Users(Id),
+                Action TEXT NOT NULL, Detail TEXT NOT NULL DEFAULT '', AtUtc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS Settings (
+                Key TEXT PRIMARY KEY, Value TEXT NOT NULL DEFAULT '');
+            """;
+        cmd.ExecuteNonQuery();
+
+        // Người dùng mặc định duy nhất khi mở app lần đầu (không phải dữ liệu mẫu nghiệp vụ):
+        // 1 tài khoản Quản lý để đăng nhập / giao việc. Đổi tên + thêm người ở Cài đặt (S6).
+        using var count = _conn.CreateCommand();
+        count.CommandText = "SELECT COUNT(*) FROM Users;";
+        if ((long)count.ExecuteScalar()! == 0)
+        {
+            using var seed = _conn.CreateCommand();
+            seed.CommandText = "INSERT INTO Users (Name, Role, IsActive) VALUES ('Quản lý', 0, 1);";
+            seed.ExecuteNonQuery();
+        }
+    }
+
+    public string GetSetting(string key, string fallback)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.CommandText = "SELECT Value FROM Settings WHERE Key = $k;";
+        cmd.Parameters.AddWithValue("$k", key);
+        return cmd.ExecuteScalar() as string ?? fallback;
+    }
+
+    public void SetSetting(string key, string value)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO Settings (Key, Value) VALUES ($k, $v) " +
+                          "ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+        cmd.Parameters.AddWithValue("$k", key);
+        cmd.Parameters.AddWithValue("$v", value);
+        cmd.ExecuteNonQuery();
+    }
+
+    public AppSettings LoadSettings() => new()
+    {
+        MaxPhotoBytes = long.TryParse(GetSetting("MaxPhotoBytes", "1048576"), out var m) ? m : 1_048_576,
+        ProjectPhotoWarnBytes = long.TryParse(GetSetting("ProjectPhotoWarnBytes", "524288000"), out var w) ? w : 524_288_000,
+        BackupWarnDays = int.TryParse(GetSetting("BackupWarnDays", "7"), out var d) ? d : 7,
+        PhotoFolder = GetSetting("PhotoFolder", AppPaths.PhotoDir),
+        BackupFolder = GetSetting("BackupFolder", AppPaths.BackupDir),
+        LastBackupAtUtc = DateTime.TryParse(GetSetting("LastBackupAtUtc", ""), out var t) ? t : null,
+    };
+
+    public void SaveSettings(AppSettings s)
+    {
+        SetSetting("MaxPhotoBytes", s.MaxPhotoBytes.ToString());
+        SetSetting("ProjectPhotoWarnBytes", s.ProjectPhotoWarnBytes.ToString());
+        SetSetting("BackupWarnDays", s.BackupWarnDays.ToString());
+        SetSetting("PhotoFolder", s.PhotoFolder);
+        SetSetting("BackupFolder", s.BackupFolder);
+        SetSetting("LastBackupAtUtc", s.LastBackupAtUtc?.ToString("o") ?? "");
+    }
+
+    public void Dispose() => _conn.Dispose();
+}
