@@ -1,0 +1,18 @@
+<UserControl x:Class="TaskTrackerPro.Wpf.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource AppBg}">
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <DockPanel>
+      <TextBlock Text="Cài đặt &amp; Sao lưu" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+      <Button Content="Sao lưu ngay" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Backup_Click"/>
+    </DockPanel>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+      <StackPanel x:Name="Body" MaxWidth="760" HorizontalAlignment="Left"/>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
