@@ -74,13 +74,15 @@ jobs:
           choco install innosetup -y --no-progress
           $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup 6\iscc.exe' -ErrorAction Stop
           $iscc.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          # Marker chi ghi SAU KHI buoc chay xong (ghi o dau buoc thi receipt hieu sai buoc loi).
+          'innosetup-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
 
       - name: Build installer (iscc)
         shell: powershell
         run: |
-          'innosetup-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
           iscc packaging\TaskTrackerPro.iss
           if (-not (Test-Path installer\CaiDat-TaskTrackerPro-v1.0.0.exe)) { throw 'Khong thay file installer sau khi iscc' }
+          'iscc-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
 
       - name: Verify silent install on runner
         # Kiem chung manh hon innoextract: cai that (silent) roi doi chieu tung file
@@ -91,8 +93,23 @@ jobs:
         run: |
           $installDir = 'C:\ttpro-verify-install'
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
-          & .\installer\CaiDat-TaskTrackerPro-v1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$installDir"
-          if ($LASTEXITCODE -ne 0) { throw "Silent install exit code $LASTEXITCODE" }
+          # Chan doan truoc khi cai: file exe phai ton tai, khong rong.
+          $installer = (Resolve-Path installer\CaiDat-TaskTrackerPro-v1.0.0.exe -ErrorAction Stop).Path
+          $info = Get-Item $installer
+          Write-Output "Installer: $installer ($($info.Length) byte, SHA256 $((Get-FileHash $installer -Algorithm SHA256).Hash))"
+          if ($info.Length -eq 0) { throw 'File installer rong (0 byte) — iscc khong tao duoc exe hop le' }
+          # Chay bang Start-Process -PassThru thay cho '&' + $LASTEXITCODE: o luot
+          # truoc $LASTEXITCODE RONG (khong co ma so) nen khong biet installer chet
+          # o dau. /LOG ghi log chi tiet cua Inno Setup de doc khi loi.
+          $innoLog = 'C:\ttpro-verify-install.log'
+          if (Test-Path $innoLog) { Remove-Item $innoLog -Force }
+          $proc = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`"", "/LOG=`"$innoLog`"" -Wait -PassThru
+          Write-Output "Installer exit code: $($proc.ExitCode) (LASTEXITCODE=$LASTEXITCODE)"
+          if ($proc.ExitCode -ne 0) {
+            if (Test-Path $innoLog) { Write-Output '--- Inno Setup log (80 dong cuoi) ---'; Get-Content $innoLog -Tail 80 }
+            else { Write-Output 'Khong co file log Inno Setup — installer chua kip chay (file loi / khong khoi dong duoc).' }
+            throw "Silent install exit code $($proc.ExitCode)"
+          }
           $fail = 0
           foreach ($line in Get-Content publish-manifest.txt) {
             $parts = $line -split '  ', 2
@@ -125,7 +142,6 @@ jobs:
       - name: Installer hash + receipt + release
         shell: powershell
         run: |
-          'iscc-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
           $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v1.0.0.exe -ErrorAction Stop
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
           $size = $exe.Length
