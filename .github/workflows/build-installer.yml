@@ -138,7 +138,10 @@ jobs:
           $shellFolders = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
           if (-not (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk'))) { Write-Output 'MISSING Desktop shortcut'; $fail++ }
           if (-not (Test-Path (Join-Path $shellFolders.'Start Menu' 'Programs\Task Tracker Pro\Task Tracker Pro.lnk'))) { Write-Output 'MISSING Start Menu shortcut'; $fail++ }
-          $un = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}' -ErrorAction SilentlyContinue
+          # Inno Setup luon tao khoa go cai dat co hau to _is1 (AppId + "_is1") —
+          # kiem tra dung ten day du, khong phai AppId tran (luot 8 do dung 1 kiem
+          # tra nay: Inno da ghi key {AppId}_is1, script lai tim {AppId}).
+          $un = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}_is1' -ErrorAction SilentlyContinue
           if (-not $un) { Write-Output 'MISSING uninstall registry key'; $fail++ }
           $dataDir = Join-Path $env:LOCALAPPDATA 'TaskTrackerPro'
           $dataBefore = Test-Path (Join-Path $dataDir 'tasktracker.db')
