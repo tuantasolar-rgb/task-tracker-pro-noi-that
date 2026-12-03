@@ -1,0 +1,26 @@
+=== WEB API LIVE TEST LẠI — Đội Kiểm thử độc lập, 03/12/2026 ~06:10 ICT ===
+Host: WebHost-QA-v2.cs (HttpListener thật, cổng 18082), DB SQLite thật; t1 Moi, t2 Chờ nghiệm thu hạn +10n, t3+t4 Hoàn thành, t5 Moi
+WEBHOST READY t1=1 t2=2 t3=3 t4=4 t5=5 anId=3 tmp=/tmp/ttpro-webqa-11d0da41
+WEBHOST RUNNING
+W1 GET / : 200
+W2 GET /api/today?userId=3 : overdue= 0 today= 2 upcoming= 0 waiting= 1 waiting codes= ['TT-000002']
+W3 GET /api/tasks/1 : TT-000001 Mới priority= Thường
+T1 POST /api/tasks/1/start KHONG Content-Length : HTTP 411
+   -> trang thai t1 sau T1: Đang làm
+T2 POST /api/tasks/1/start CO Content-Length: 0 : {"error":"Ch\u1EC9 vi\u1EC7c M\u1EDBi m\u1EDBi b\u1EA5m B\u1EAFt \u0111\u1EA7u \u0111\u01B0\u1EE3c."} [400]
+T3 POST /api/tasks/5/start voi -d '' (curl gui Content-Length: 0, giong fetch body:'') : {"ok":true} [200]
+   -> trang thai t5 sau T3: Đang làm
+W6 POST /api/tasks/1/submit chua co anh (CL:0) : {"error":"Ch\u01B0a c\u00F3 \u1EA3nh sau khi xong \u2014 ch\u1EE5p \u00EDt nh\u1EA5t 1 \u1EA3nh r\u1ED3i g\u1EEDi nghi\u1EC7m thu."} [400]
+W7 POST photo 10KB : {"ok":true} [200]
+W8 POST /api/tasks/1/submit (CL:0) : {"ok":true} [200]
+W9 POST bao thieu vat tu : {"ok":true} [200]
+W10 GET /api/tasks/1 : Chờ nghiệm thu | photos: 1 | materials: 1
+W11 POST /api/tasks/3/reopen (CL:0) : {"ok":true} [200]
+   -> trang thai t3 sau W11: Đang làm
+W12 POST /api/tasks/4/reopen KHONG Content-Length : HTTP 411
+   -> trang thai t4 sau W12: Đang làm
+W13 POST /approve (O5, chua lam) :  [404]
+W14 GET /api/today?userId=abc : {"error":"M\u00E3 ng\u01B0\u1EDDi d\u00F9ng kh\u00F4ng h\u1EE3p l\u1EC7."} [400]
+W15 POST photo 2MB : {"error":"\u1EA2nh 1953 KB v\u01B0\u1EE3t gi\u1EDBi h\u1EA1n 1024 KB \u2014 app \u0111\u00E3 n\u00E9n \u1EDF m\u00E1y tr\u01B0\u1EDBc khi g\u1EEDi."} [400]
+W16 GET /api/tasks/999 : {"error":"Vi\u1EC7c kh\u00F4ng t\u1ED3n t\u1EA1i."} [400]
+host stopped
