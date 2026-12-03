@@ -1,0 +1,155 @@
+// Khởi động app: mở DB SQLite trên máy, chọn người dùng hiện tại,
+// chạy Web cho thợ trên điện thoại (chỉ xem + cập nhật) trên cổng 8080.
+// Không đồng bộ cloud, không tự nhận đã đồng bộ.
+
+using System.IO;
+using System.Windows;
+using TaskTrackerPro.Core;
+
+namespace TaskTrackerPro.Wpf;
+
+/// <summary>Trạng thái dùng chung cho mọi màn. Người dùng hiện tại đổi được ở thanh trên (máy dùng chung 1 DB).</summary>
+public static class AppState
+{
+    public static AppDb Db = null!;
+    public static TaskService Tasks = null!;
+    public static PhotoService Photos = null!;
+    public static WebApi Web = null!;
+    public static MainWindow Main = null!;
+    public static DateTime LastSavedAt { get; set; } = DateTime.Now;
+
+    public static void MarkSaved() => LastSavedAt = DateTime.Now;
+
+    public static void SwitchUser(User user)
+    {
+        Tasks.CurrentUser = user;
+        Main.RefreshAll();
+    }
+}
+
+public partial class App : Application
+{
+    private bool _selfCheck;
+
+    /// <summary>Ghi lỗi khởi động ra file log để chẩn đoán khi app chết im. Không bao giờ ném lỗi từ đây.</summary>
+    public static void LogStartupError(string message)
+    {
+        try
+        {
+            var dir = AppPaths.BaseDir;
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "startup_error.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+        }
+        catch { /* bỏ qua khi không ghi được log */ }
+        try
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "ttpro_startup_error.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}");
+        }
+        catch { /* bỏ qua khi không ghi được log */ }
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        _selfCheck = e.Args.Any(a => a.Equals("--selfcheck", StringComparison.OrdinalIgnoreCase));
+        // Bẫy lỗi toàn cục: app không bao giờ chết im khi khởi động (quy tắc đóng gói).
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            var ex = args.ExceptionObject as Exception;
+            var msg = "Lỗi không xử lý được: " + (ex?.Message ?? args.ExceptionObject.ToString());
+            LogStartupError(msg + Environment.NewLine + ex?.StackTrace);
+            if (!_selfCheck)
+                MessageBox.Show(msg + "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
+                    "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
+        };
+        DispatcherUnhandledException += (_, args) =>
+        {
+            var msg = "Lỗi không xử lý được: " + args.Exception.Message;
+            LogStartupError(msg + Environment.NewLine + args.Exception.StackTrace);
+            if (!_selfCheck)
+                MessageBox.Show(msg + "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
+                    "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
+
+        if (_selfCheck)
+        {
+            RunSelfCheck();
+            return;
+        }
+
+        try
+        {
+            StartApp();
+        }
+        catch (Exception ex)
+        {
+            LogStartupError("Lỗi khởi động: " + ex.Message + Environment.NewLine + ex.StackTrace);
+            MessageBox.Show("Không khởi động được Task Tracker Pro:\n" + ex.Message +
+                "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
+                "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+        base.OnStartup(e);
+    }
+
+    /// <summary>Khởi động thật của app (DB + Web thợ). Tách riêng để --selfcheck dùng chung đường code.</summary>
+    private void StartApp()
+    {
+        AppPaths.Ensure();
+        var db = new AppDb(AppPaths.DbPath);
+        AppState.Db = db;
+        var users = new TaskService(db, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers();
+        var current = users.First();
+        AppState.Tasks = new TaskService(db, current);
+        AppState.Photos = new PhotoService(AppState.Tasks);
+
+        // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
+        try
+        {
+            AppState.Web = new WebApi(AppState.Tasks, AppState.Photos, AppPaths.WebRoot);
+            AppState.Web.Start("http://localhost:8080/");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Không mở được Web cho thợ trên cổng 8080 (" + ex.Message + ").\nDesktop vẫn chạy bình thường.",
+                "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Self-check headless cho bộ cài: mở DB, tạo bảng, khởi động WebApi trên cổng 8080 rồi tắt.
+    /// Không mở cửa sổ chính. Ghi kết quả ra %TEMP%\ttpro_selfcheck.log và thoát mã 0/1.</summary>
+    private void RunSelfCheck()
+    {
+        var log = Path.Combine(Path.GetTempPath(), "ttpro_selfcheck.log");
+        try
+        {
+            AppPaths.Ensure();
+            using var db = new AppDb(AppPaths.DbPath);
+            var svc = new TaskService(db, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy });
+            var users = svc.ListUsers();
+            if (users.Count == 0) throw new InvalidOperationException("Không tạo được người dùng mặc định.");
+            using var web = new WebApi(svc, new PhotoService(svc), AppPaths.WebRoot);
+            web.Start("http://localhost:8080/");
+            if (!File.Exists(Path.Combine(AppPaths.WebRoot, "index.html")))
+                throw new InvalidOperationException("Không thấy file wwwroot/index.html.");
+            File.WriteAllText(log, "SELFCHECK OK: DB mo duoc, " + users.Count + " nguoi dung, Web 8080 mo duoc." + Environment.NewLine);
+            Shutdown(0);
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(log, "SELFCHECK FAIL: " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine); } catch { /* bỏ qua */ }
+            LogStartupError("Self-check thất bại: " + ex.Message + Environment.NewLine + ex.StackTrace);
+            Shutdown(1);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try { AppState.Web?.Dispose(); } catch { /* bỏ qua khi thoát */ }
+        try { AppState.Db?.Dispose(); } catch { /* bỏ qua khi thoát */ }
+        base.OnExit(e);
+    }
+}
