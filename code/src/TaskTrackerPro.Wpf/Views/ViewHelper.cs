@@ -13,7 +13,9 @@ public interface IRefreshable { void Refresh(); }
 
 public static class ViewHelper
 {
-    public static SolidColorBrush StatusBrush(WorkTaskStatus s) => new(s switch
+    private static Color Rgb(int hex) => Color.FromRgb((byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF));
+
+    public static SolidColorBrush StatusBrush(WorkTaskStatus s) => new(Rgb(s switch
     {
         WorkTaskStatus.Moi => 0xC6CBD8,
         WorkTaskStatus.DangLam => 0x06B6D4,
@@ -21,7 +23,7 @@ public static class ViewHelper
         WorkTaskStatus.HoanThanh => 0x22C55E,
         WorkTaskStatus.Huy => 0xC6CBD8,
         _ => 0xC6CBD8
-    });
+    }));
 
     public static uint StatusColor(WorkTaskStatus s) => s switch
     {

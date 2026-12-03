@@ -55,7 +55,7 @@ public partial class KanbanView : UserControl, IRefreshable
                 card.MouseMove += Card_MouseMove;
                 stack.Children.Add(card);
             }
-            col.Child = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = Auto };
+            col.Child = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             ColumnsPanel.Children.Add(col);
         }
     }

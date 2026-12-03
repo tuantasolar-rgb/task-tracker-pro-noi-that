@@ -2,6 +2,7 @@
 // đầu việc → checklist (% tự tính) → ảnh Trước/Trong/Sau → vật tư → nghiệm thu → lịch sử.
 // KHÔNG có khối "Ghi chú thay đổi" ở V1 (để V2 — KE-HOACH mục 11).
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
