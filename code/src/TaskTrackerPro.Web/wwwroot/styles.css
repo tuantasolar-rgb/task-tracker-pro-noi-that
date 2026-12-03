@@ -1,0 +1,50 @@
+/* Task Tracker Pro — Web thợ trên điện thoại (V1): chỉ xem + cập nhật.
+   1 cột, nút bấm tối thiểu 48px, chữ ≥14px. Không tạo việc mới trên điện thoại. */
+:root { --bg:#0F1117; --card:#1E222D; --border:#2A2F3F; --text:#F2F4F8; --sub:#C6CBD8;
+  --purple:#7C3AED; --cyan:#06B6D4; --red:#EF4444; --yellow:#F59E0B; --green:#22C55E; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui, sans-serif; font-size:16px; }
+.topbar { display:flex; justify-content:space-between; align-items:center; padding:12px 16px;
+  background:var(--card); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:5; }
+.app-name { font-size:18px; font-weight:700; }
+.save-state { font-size:13px; color:var(--sub); }
+#userPicker { height:48px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:16px; }
+.tabs { display:flex; gap:8px; padding:12px 16px 0; }
+.tabs button { flex:1; height:48px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:16px; }
+.tabs button.active { border:2px solid var(--purple); }
+main { padding:16px; padding-bottom:96px; }
+.stats { display:flex; gap:8px; margin-bottom:16px; }
+.stat { flex:1; background:var(--card); color:var(--text); border:1px solid var(--border); border-top:4px solid var(--purple); border-radius:8px; padding:12px 4px; min-height:72px; }
+.stat.red { border-top-color:var(--red); } .stat.yellow { border-top-color:var(--yellow); }
+.stat .num { display:block; font-size:28px; font-weight:700; }
+.stat .lbl { font-size:13px; color:var(--sub); }
+.task-card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:16px; margin-bottom:16px; }
+.task-card h3 { margin:0 0 4px; font-size:16px; }
+.task-card .sub, .task-card .meta { font-size:14px; color:var(--sub); margin:2px 0; }
+.task-card .meta.overdue { color:var(--red); }
+.chip { display:inline-block; padding:4px 10px; border-radius:12px; font-size:13px; font-weight:700; margin:6px 0; }
+.chip.Moi { color:var(--sub); } .chip.DangLam { color:var(--cyan); }
+.chip.ChoNghiemThu { color:var(--yellow); } .chip.HoanThanh { color:var(--green); } .chip.Huy { color:var(--sub); }
+.progress { height:6px; background:var(--border); border-radius:3px; margin:10px 0; }
+.progress > div { height:6px; background:var(--cyan); border-radius:3px; }
+.actions { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; }
+button.primary, button.secondary, button.danger { min-height:48px; min-width:48px; padding:0 20px;
+  border-radius:8px; font-size:16px; font-weight:700; border:1px solid var(--border); }
+button.primary { background:var(--purple); color:#fff; border:none; }
+button.secondary { background:var(--card); color:var(--text); }
+button.danger { background:transparent; color:var(--red); border:none; }
+button:disabled { opacity:.45; }
+.muted { color:var(--sub); }
+.check { display:flex; align-items:center; gap:12px; min-height:48px; font-size:16px; }
+.check input { width:24px; height:24px; }
+.photo-grid { display:flex; flex-wrap:wrap; gap:12px; margin:8px 0; }
+.photo-grid figure { margin:0; width:160px; }
+.photo-grid img { width:160px; height:90px; object-fit:cover; border-radius:8px; }
+.photo-grid figcaption { font-size:13px; color:var(--sub); }
+input[type=text], input[type=number], select { height:48px; background:var(--card); color:var(--text);
+  border:1px solid var(--border); border-radius:8px; font-size:16px; padding:0 12px; width:100%; margin:4px 0 12px; }
+label { font-size:14px; color:var(--sub); }
+.warn { color:var(--red); font-size:14px; margin:8px 0; }
+.sticky-primary { position:fixed; left:0; right:0; bottom:0; padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:var(--bg); border-top:1px solid var(--border); }
+.sticky-primary button { width:100%; height:56px; }
