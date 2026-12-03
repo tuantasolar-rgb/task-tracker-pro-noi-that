@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Task Tracker Pro — Việc hôm nay</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <div class="app-name">Task Tracker Pro</div>
+    <div class="save-state">Đã lưu trên máy · offline-first</div>
+  </div>
+  <select id="userPicker" aria-label="Người dùng"></select>
+</header>
+
+<nav class="tabs">
+  <button id="tabToday" class="active">Việc hôm nay</button>
+  <button id="tabDetail">Chi tiết việc</button>
+</nav>
+
+<main id="todayView">
+  <div class="stats">
+    <button class="stat red" id="statOverdue"><span class="num">0</span><span class="lbl">Quá hạn</span></button>
+    <button class="stat" id="statToday"><span class="num">0</span><span class="lbl">Hôm nay</span></button>
+    <button class="stat yellow" id="statWaiting"><span class="num">0</span><span class="lbl">Chờ nghiệm thu</span></button>
+  </div>
+  <div id="taskList"><p class="muted">Đang tải…</p></div>
+</main>
+
+<main id="detailView" hidden>
+  <button id="backBtn" class="secondary">← Về việc hôm nay</button>
+  <div id="detailBody"><p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p></div>
+</main>
+
+<input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+<script src="app.js"></script>
+</body>
+</html>
