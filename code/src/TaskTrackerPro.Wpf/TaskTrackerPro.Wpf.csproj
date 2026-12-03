@@ -15,9 +15,14 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Web cho thợ trên điện thoại: copy cùng thư mục chạy để HttpListener phục vụ -->
-    <Content Include="..\..\TaskTrackerPro.Web\wwwroot\**">
+    <!-- DUONG DAN CU "..\..\TaskTrackerPro.Web" SAI (thieu "src\"): glob khong khop file
+         nao, MSBuild im lang bo qua, nen wwwroot KHONG BAO GIO co trong build/publish
+         -> selfcheck that bai o buoc kiem tra wwwroot/index.html -> Inno rollback xoa
+         toan bo app\ (luot build 5: 474 MISSING). Duong dung la "..\TaskTrackerPro.Web". -->
+    <Content Include="..\TaskTrackerPro.Web\wwwroot\**">
       <Link>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
   </ItemGroup>
 </Project>
