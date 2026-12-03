@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>12</LangVersion>
+    <RootNamespace>TaskTrackerPro.Wpf</RootNamespace>
+    <AssemblyName>TaskTrackerPro</AssemblyName>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TaskTrackerPro.Core\TaskTrackerPro.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Web cho thợ trên điện thoại: copy cùng thư mục chạy để HttpListener phục vụ -->
+    <Content Include="..\..\TaskTrackerPro.Web\wwwroot\**">
+      <Link>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+</Project>
