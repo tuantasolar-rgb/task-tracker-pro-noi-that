@@ -1,0 +1,41 @@
+<UserControl x:Class="TaskTrackerPro.Wpf.Views.TodayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource AppBg}">
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <DockPanel>
+      <TextBlock Text="Việc hôm nay của tôi" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+      <Button Content="+ Tạo việc nhanh" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="QuickCreate_Click"/>
+    </DockPanel>
+    <!-- Dải 3 thẻ số: bấm để lọc danh sách dưới -->
+    <UniformGrid Grid.Row="1" Columns="3" Margin="0,16,0,16">
+      <Button x:Name="CardOverdue" Margin="0,0,8,0" Padding="16" Click="CardOverdue_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Red}" BorderThickness="0,4,0,0">
+        <StackPanel><TextBlock Text="Việc quá hạn" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumOverdue" Text="0" Foreground="{StaticResource Red}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+      </Button>
+      <Button x:Name="CardToday" Margin="8,0,8,0" Padding="16" Click="CardToday_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Primary}" BorderThickness="0,4,0,0">
+        <StackPanel><TextBlock Text="Việc hôm nay" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumToday" Text="0" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+      </Button>
+      <Button x:Name="CardWaiting" Margin="8,0,0,0" Padding="16" Click="CardWaiting_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Yellow}" BorderThickness="0,4,0,0">
+        <StackPanel><TextBlock Text="Việc chờ nghiệm thu" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumWaiting" Text="0" Foreground="{StaticResource Yellow}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+      </Button>
+    </UniformGrid>
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <TextBlock x:Name="EmptyText" Text="Chưa có việc nào hôm nay." FontSize="16" Foreground="{StaticResource TextSub}" Visibility="Collapsed" Margin="0,24,0,0"/>
+        <TextBlock Text="Quá hạn" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Red}" Margin="0,8,0,8"/>
+        <StackPanel x:Name="OverdueList"/>
+        <TextBlock Text="Hôm nay" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
+        <StackPanel x:Name="TodayList"/>
+        <TextBlock Text="Sắp tới (1–3 ngày)" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
+        <StackPanel x:Name="UpcomingList"/>
+        <TextBlock Text="Chờ nghiệm thu" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Yellow}" Margin="0,8,0,8"/>
+        <StackPanel x:Name="WaitingList"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
