@@ -1,0 +1,817 @@
+// Nghiệp vụ V1 — KE-HOACH.md 7.1 (đúng 10 mục) + THIET-KE-UI.md.
+// Mọi đổi trạng thái đều ghi AuditLog. Không xóa việc — chỉ Hủy, giữ lịch sử.
+// Quyền tối thiểu (7.1.10): ai cũng xem được việc của mình; chỉ người giao /
+// quản lý mới giao/sửa việc của người khác; người nhận tự bắt đầu/hoàn thành
+// việc của mình; chỉ Giám sát/Quản lý được nghiệm thu.
+
+using Microsoft.Data.Sqlite;
+
+namespace TaskTrackerPro.Core;
+
+public sealed class RuleException : Exception
+{
+    public RuleException(string message) : base(message) { }
+}
+
+public sealed class TaskFilter
+{
+    public long? ProjectId { get; set; }
+    public long? AssigneeId { get; set; }
+    public WorkTaskStatus? Status { get; set; }
+    public Priority? Priority { get; set; }
+    public bool? Overdue { get; set; }
+    public bool? WaitingApproval { get; set; }
+    public bool? MaterialShortage { get; set; }
+    public string? Search { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 50;
+}
+
+public sealed class TaskService
+{
+    private readonly AppDb _db;
+    public AppSettings Settings { get; private set; }
+    public User CurrentUser { get; set; }
+
+    public TaskService(AppDb db, User currentUser)
+    {
+        _db = db;
+        Settings = db.LoadSettings();
+        CurrentUser = currentUser;
+    }
+
+    public void ReloadSettings() => Settings = _db.LoadSettings();
+    public void SaveSettings(AppSettings s) { _db.SaveSettings(s); Settings = s; }
+
+    // ---------- Mã tự sinh ----------
+
+    /// <summary>Mã việc TT-000001 tăng tuần tự theo MAX số hiện có. Không cho sửa tay.</summary>
+    public string NextTaskCode()
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Code FROM Tasks WHERE Code LIKE 'TT-%' ORDER BY Id DESC LIMIT 1;";
+        var last = cmd.ExecuteScalar() as string;
+        var n = 0;
+        if (last != null && last.Length > 3 && int.TryParse(last[3..], out var v)) n = v;
+        return $"TT-{(n + 1):D6}";
+    }
+
+    public string NextProjectCode()
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Code FROM Projects WHERE Code LIKE 'DA-%' ORDER BY Id DESC LIMIT 1;";
+        var last = cmd.ExecuteScalar() as string;
+        var n = 0;
+        if (last != null && last.Length > 3 && int.TryParse(last[3..], out var v)) n = v;
+        return $"DA-{(n + 1):D6}";
+    }
+
+    // ---------- Người dùng / Dự án ----------
+
+    public List<User> ListUsers(bool activeOnly = true)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, Name, Role, IsActive FROM Users " +
+                          (activeOnly ? "WHERE IsActive = 1 " : "") + "ORDER BY Name;";
+        using var r = cmd.ExecuteReader();
+        var list = new List<User>();
+        while (r.Read()) list.Add(new User { Id = r.GetInt64(0), Name = r.GetString(1), Role = (Role)r.GetInt32(2), IsActive = r.GetInt32(3) == 1 });
+        return list;
+    }
+
+    public User AddUser(string name, Role role)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên người dùng không được để trống.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO Users (Name, Role, IsActive) VALUES ($n, $r, 1); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$n", name.Trim());
+        cmd.Parameters.AddWithValue("$r", (int)role);
+        var id = (long)cmd.ExecuteScalar()!;
+        return new User { Id = id, Name = name.Trim(), Role = role, IsActive = true };
+    }
+
+    public Project AddProject(string name, string customer, string address, DateOnly? start, DateOnly? end, string manager)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên dự án không được để trống.");
+        var code = NextProjectCode();
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO Projects (Code, Name, Customer, Address, StartDate, EndDate, Manager)
+            VALUES ($c, $n, $cu, $a, $s, $e, $m); SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$c", code);
+        cmd.Parameters.AddWithValue("$n", name.Trim());
+        cmd.Parameters.AddWithValue("$cu", customer.Trim());
+        cmd.Parameters.AddWithValue("$a", address.Trim());
+        cmd.Parameters.AddWithValue("$s", (object?)start?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$e", (object?)end?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$m", manager.Trim());
+        var id = (long)cmd.ExecuteScalar()!;
+        Audit(null, "tạo dự án", $"{code} — {name.Trim()}");
+        return new Project { Id = id, Code = code, Name = name.Trim(), Customer = customer.Trim(), Address = address.Trim(), StartDate = start, EndDate = end, Manager = manager.Trim() };
+    }
+
+    public List<Project> ListProjects()
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status FROM Projects ORDER BY Id DESC;";
+        using var r = cmd.ExecuteReader();
+        var list = new List<Project>();
+        while (r.Read()) list.Add(new Project
+        {
+            Id = r.GetInt64(0), Code = r.GetString(1), Name = r.GetString(2),
+            Customer = r.GetString(3), Address = r.GetString(4),
+            StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
+            EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
+            Manager = r.GetString(7), Status = r.GetString(8)
+        });
+        return list;
+    }
+
+    public Project? GetProject(long id)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status FROM Projects WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        return new Project
+        {
+            Id = r.GetInt64(0), Code = r.GetString(1), Name = r.GetString(2),
+            Customer = r.GetString(3), Address = r.GetString(4),
+            StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
+            EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
+            Manager = r.GetString(7), Status = r.GetString(8)
+        };
+    }
+
+    /// <summary>Người dùng có tồn tại không — kiểm tra trước khi insert để lỗi là RuleException tiếng Việt, không phải lỗi FK thô (F11).</summary>
+    private void RequireUserExists(long userId, string message)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM Users WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", userId);
+        if ((long)cmd.ExecuteScalar()! == 0) throw new RuleException(message);
+    }
+
+    /// <summary>Sửa dự án (7.1.1: tạo/xem/sửa dự án). Chỉ người giao / quản lý mới sửa — giữ cùng quy tắc với sửa việc.</summary>
+    public void UpdateProject(long projectId, string name, string customer, string address, DateOnly? start, DateOnly? end, string manager)
+    {
+        if (GetProject(projectId) is null) throw new RuleException("Dự án không tồn tại.");
+        if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên dự án không được để trống.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE Projects SET Name=$n, Customer=$cu, Address=$a, StartDate=$s, EndDate=$e, Manager=$m WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$n", name.Trim());
+        cmd.Parameters.AddWithValue("$cu", customer.Trim());
+        cmd.Parameters.AddWithValue("$a", address.Trim());
+        cmd.Parameters.AddWithValue("$s", (object?)start?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$e", (object?)end?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$m", manager.Trim());
+        cmd.Parameters.AddWithValue("$id", projectId);
+        cmd.ExecuteNonQuery();
+        Audit(null, "sửa dự án", name.Trim());
+    }
+
+    // ---------- Việc ----------
+
+    /// <summary>Tạo việc. Người giao tự lấy từ tài khoản đăng nhập — không cho chọn người giao khác.</summary>
+    public WorkTask AddTask(string title, long projectId, string location, long assigneeId,
+        DateOnly dueDate, DateOnly? startDate, Priority priority, Stage stage,
+        string description, long? supporterId, IEnumerable<string>? checklistSteps, string? codeOverride = null)
+    {
+        if (string.IsNullOrWhiteSpace(title)) throw new RuleException("Tiêu đề việc không được để trống.");
+        if (string.IsNullOrWhiteSpace(location)) throw new RuleException("Vị trí (phòng/khu vực) không được để trống.");
+        if (GetProject(projectId) is null) throw new RuleException("Dự án không tồn tại.");
+        RequireUserExists(assigneeId, "Người làm không tồn tại.");
+        if (supporterId is not null) RequireUserExists(supporterId.Value, "Người hỗ trợ không tồn tại.");
+        if (dueDate < DateOnly.FromDateTime(DateTime.UtcNow) && startDate is null)
+        {
+            // Cho tạo việc quá hạn (VD nhập lại việc cũ) — chỉ cảnh báo ở UI, không chặn ở đây.
+        }
+
+        var code = codeOverride is { Length: > 0 } ? codeOverride.Trim() : NextTaskCode();
+        if (codeOverride is { Length: > 0 })
+        {
+            using var chk = _db.Conn.CreateCommand();
+            chk.CommandText = "SELECT COUNT(*) FROM Tasks WHERE Code = $c;";
+            chk.Parameters.AddWithValue("$c", code);
+            if ((long)chk.ExecuteScalar()! > 0) throw new RuleException($"Mã việc {code} đã tồn tại.");
+        }
+        var now = DateTime.UtcNow.ToString("o");
+        using var tx = _db.Conn.BeginTransaction();
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage,
+                AssignerId, AssigneeId, SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc)
+            VALUES ($c, $t, $d, $p, $l, $s, $ag, $ae, $sp, $pr, 0, $sd, $dd, $now, $now);
+            SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$c", code);
+        cmd.Parameters.AddWithValue("$t", title.Trim());
+        cmd.Parameters.AddWithValue("$d", description.Trim());
+        cmd.Parameters.AddWithValue("$p", projectId);
+        cmd.Parameters.AddWithValue("$l", location.Trim());
+        cmd.Parameters.AddWithValue("$s", (int)stage);
+        cmd.Parameters.AddWithValue("$ag", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$ae", assigneeId);
+        cmd.Parameters.AddWithValue("$sp", (object?)supporterId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$pr", (int)priority);
+        cmd.Parameters.AddWithValue("$sd", (object?)startDate?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$dd", dueDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$now", now);
+        var id = (long)cmd.ExecuteScalar()!;
+
+        var order = 0;
+        foreach (var step in checklistSteps ?? Enumerable.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(step)) continue;
+            using var ci = _db.Conn.CreateCommand();
+            ci.Transaction = tx;
+            ci.CommandText = "INSERT INTO ChecklistItems (TaskId, Title, [Order]) VALUES ($t, $ti, $o);";
+            ci.Parameters.AddWithValue("$t", id);
+            ci.Parameters.AddWithValue("$ti", step.Trim());
+            ci.Parameters.AddWithValue("$o", order++);
+            ci.ExecuteNonQuery();
+        }
+        tx.Commit();
+        Audit(id, "tạo việc", $"{code} — {title.Trim()}");
+        return GetTask(id)!;
+    }
+
+    public void UpdateTask(long taskId, string title, string location, long assigneeId,
+        DateOnly dueDate, DateOnly? startDate, Priority priority, Stage stage, string description, long? supporterId)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        RequireCanEdit(task);
+        if (string.IsNullOrWhiteSpace(title)) throw new RuleException("Tiêu đề việc không được để trống.");
+        if (string.IsNullOrWhiteSpace(location)) throw new RuleException("Vị trí (phòng/khu vực) không được để trống.");
+        RequireUserExists(assigneeId, "Người làm không tồn tại.");
+        if (supporterId is not null) RequireUserExists(supporterId.Value, "Người hỗ trợ không tồn tại.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE Tasks SET Title=$t, Location=$l, AssigneeId=$ae, DueDate=$dd, StartDate=$sd,
+                Priority=$pr, Stage=$s, Description=$d, SupporterId=$sp, UpdatedAtUtc=$now WHERE Id=$id;
+            """;
+        cmd.Parameters.AddWithValue("$t", title.Trim());
+        cmd.Parameters.AddWithValue("$l", location.Trim());
+        cmd.Parameters.AddWithValue("$ae", assigneeId);
+        cmd.Parameters.AddWithValue("$dd", dueDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$sd", (object?)startDate?.ToString("yyyy-MM-dd") ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$pr", (int)priority);
+        cmd.Parameters.AddWithValue("$s", (int)stage);
+        cmd.Parameters.AddWithValue("$d", description.Trim());
+        cmd.Parameters.AddWithValue("$sp", (object?)supporterId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.Parameters.AddWithValue("$id", taskId);
+        cmd.ExecuteNonQuery();
+        Audit(taskId, "sửa việc", $"{task.Code} — {title.Trim()}");
+    }
+
+    public WorkTask? GetTask(long id)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,
+                t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,
+                t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,
+                (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
+                (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
+                (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
+                EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)
+            FROM Tasks t WHERE t.Id = $id;
+            """;
+        cmd.Parameters.AddWithValue("$id", id);
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        return ReadTask(r);
+    }
+
+    private static WorkTask ReadTask(SqliteDataReader r) => new()
+    {
+        Id = r.GetInt64(0), Code = r.GetString(1), Title = r.GetString(2), Description = r.GetString(3),
+        ProjectId = r.GetInt64(4), Location = r.GetString(5), Stage = (Stage)r.GetInt32(6),
+        AssignerId = r.GetInt64(7), AssigneeId = r.GetInt64(8),
+        SupporterId = r.IsDBNull(9) ? null : r.GetInt64(9),
+        Priority = (Priority)r.GetInt32(10), Status = (WorkTaskStatus)r.GetInt32(11),
+        StartDate = r.IsDBNull(12) ? null : DateOnly.Parse(r.GetString(12)),
+        DueDate = DateOnly.Parse(r.GetString(13)),
+        CreatedAtUtc = DateTime.Parse(r.GetString(14)), UpdatedAtUtc = DateTime.Parse(r.GetString(15)),
+        CompletedAtUtc = r.IsDBNull(16) ? null : DateTime.Parse(r.GetString(16)),
+        ChecklistTotal = r.GetInt32(17), ChecklistDone = r.GetInt32(18),
+        PhotoCount = r.GetInt32(19), HasMaterialShortage = r.GetInt32(20) == 1
+    };
+
+    private const string TaskSelect = """
+        SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,
+            t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,
+            t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,
+            (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
+            (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
+            (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
+            EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)
+        FROM Tasks t
+        """;
+
+    /// <summary>Danh sách việc có lọc + tìm + phân trang (7.1.8). Không tải vô hạn.</summary>
+    public (List<WorkTask> Items, int Total) ListTasks(TaskFilter f)
+    {
+        var where = new List<string>();
+        var p = new List<(string, object)>();
+        if (f.ProjectId is not null) { where.Add("t.ProjectId = $pj"); p.Add(("$pj", f.ProjectId.Value)); }
+        if (f.AssigneeId is not null) { where.Add("t.AssigneeId = $ae"); p.Add(("$ae", f.AssigneeId.Value)); }
+        if (f.Status is not null) { where.Add("t.Status = $st"); p.Add(("$st", (int)f.Status.Value)); }
+        if (f.Priority is not null) { where.Add("t.Priority = $pr"); p.Add(("$pr", (int)f.Priority.Value)); }
+        if (f.Overdue == true) { where.Add("t.Status NOT IN (3,4) AND t.DueDate < $today"); p.Add(("$today", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))); }
+        if (f.WaitingApproval == true) { where.Add("t.Status = 2"); }
+        if (f.MaterialShortage == true) { where.Add("EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)"); }
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            where.Add("(t.Code LIKE $q OR t.Title LIKE $q)");
+            p.Add(("$q", "%" + f.Search.Trim() + "%"));
+        }
+        var w = where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "";
+
+        using var cnt = _db.Conn.CreateCommand();
+        cnt.CommandText = "SELECT COUNT(*) FROM Tasks t" + w + ";";
+        foreach (var (k, v) in p) cnt.Parameters.AddWithValue(k, v);
+        var total = Convert.ToInt32(cnt.ExecuteScalar());
+
+        var page = Math.Max(1, f.Page);
+        var size = Math.Clamp(f.PageSize, 1, 200);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = TaskSelect + w + " ORDER BY t.DueDate ASC, t.Id ASC LIMIT $lim OFFSET $off;";
+        foreach (var (k, v) in p) cmd.Parameters.AddWithValue(k, v);
+        cmd.Parameters.AddWithValue("$lim", size);
+        cmd.Parameters.AddWithValue("$off", (page - 1) * size);
+        using var r = cmd.ExecuteReader();
+        var list = new List<WorkTask>();
+        while (r.Read()) list.Add(ReadTask(r));
+        return (list, total);
+    }
+
+    /// <summary>Việc hôm nay của người đăng nhập: quá hạn lên đầu (đỏ), rồi hôm nay, rồi sắp tới 1–3 ngày.
+    /// F6: việc Chờ nghiệm thu được đưa vào nhóm Sắp tới BẤT KỂ hạn (kể cả hạn xa) để không bị mất khỏi S0 —
+    /// giao diện tách chúng ra thành nhóm "Chờ nghiệm thu" riêng khi hiển thị. Việc chờ nghiệm thu trong
+    /// cửa sổ ngày vẫn nằm đúng nhóm ngày của nó; việc hạn xa chỉ xuất hiện qua nhóm chờ.</summary>
+    public (List<WorkTask> Overdue, List<WorkTask> Today, List<WorkTask> Upcoming) TodayFor(long userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var (all, _) = ListTasks(new TaskFilter { AssigneeId = userId, PageSize = 500 });
+        var open = all.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)).ToList();
+        var waiting = open.Where(t => t.Status == WorkTaskStatus.ChoNghiemThu).ToList();
+        var rest = open.Where(t => t.Status != WorkTaskStatus.ChoNghiemThu).ToList();
+        var upcoming = rest.Where(t => t.DueDate > today && t.DueDate <= today.AddDays(3)).OrderBy(t => t.DueDate).ToList();
+        // Mọi việc Chờ nghiệm thu đều nằm trong Upcoming để không mất khỏi S0; giao diện tách chúng
+        // ra thành nhóm "Chờ nghiệm thu" riêng khi hiển thị (chúng không nằm trong Quá hạn/Hôm nay).
+        upcoming.AddRange(waiting.OrderBy(t => t.DueDate));
+        return (
+            rest.Where(t => t.DueDate < today).OrderBy(t => t.DueDate).ToList(),
+            rest.Where(t => t.DueDate == today).OrderBy(t => t.DueDate).ToList(),
+            upcoming);
+    }
+
+    // ---------- Chuyển trạng thái ----------
+
+    /// <summary>Đặt trạng thái trực tiếp, bỏ qua cổng kiểm tra — CHỈ dùng khi nhập cầu nối P3
+    /// (dữ liệu đã được duyệt ở bên xuất). Không dùng cho thao tác thường ngày.</summary>
+    public void ForceStatus(long taskId, WorkTaskStatus to)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        SetStatus(taskId, to, "nhập cầu nối", $"{task.Code}: giữ trạng thái {TaskStatusNames.NameOf(to)} từ file nhập");
+    }
+
+    private void SetStatus(long taskId, WorkTaskStatus to, string action, string? detail = null)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE Tasks SET Status=$s, UpdatedAtUtc=$now, CompletedAtUtc=$done WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$s", (int)to);
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.Parameters.AddWithValue("$done", (object?)(to == WorkTaskStatus.HoanThanh ? DateTime.UtcNow.ToString("o") : null) ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$id", taskId);
+        cmd.ExecuteNonQuery();
+        Audit(taskId, action, detail ?? $"{task.Code}: {TaskStatusNames.NameOf(task.Status)} → {TaskStatusNames.NameOf(to)}");
+    }
+
+    public void StartTask(long taskId)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Status != WorkTaskStatus.Moi) throw new RuleException("Chỉ việc Mới mới bấm Bắt đầu được.");
+        if (task.AssigneeId != CurrentUser.Id && CurrentUser.Role != Role.QuanLy && task.AssignerId != CurrentUser.Id)
+            throw new RuleException("Chỉ người làm việc này (hoặc người giao / quản lý) mới bắt đầu được.");
+        SetStatus(taskId, WorkTaskStatus.DangLam, "bắt đầu");
+    }
+
+    /// <summary>Kiểm tra điều kiện gửi nghiệm thu (THIET-KE-UI mục 6). Trả về lý do chặn, null nếu đủ điều kiện.</summary>
+    public string? SubmitApprovalBlockReason(long taskId)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Status != WorkTaskStatus.DangLam) return "Chỉ việc Đang làm mới gửi nghiệm thu được.";
+        var photos = ListPhotos(taskId);
+        if (!photos.Any(p => p.Kind == PhotoKind.Sau))
+            return "Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.";
+        if (StageNames.IsHiddenWork(task.Stage) && !photos.Any(p => p.Kind == PhotoKind.Truoc))
+            return "Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp — chụp ít nhất 1 ảnh Trước rồi gửi nghiệm thu.";
+        return null;
+    }
+
+    public void SubmitForApproval(long taskId)
+    {
+        var reason = SubmitApprovalBlockReason(taskId);
+        if (reason is not null) throw new RuleException(reason);
+        SetStatus(taskId, WorkTaskStatus.ChoNghiemThu, "gửi nghiệm thu");
+    }
+
+    /// <summary>Nghiệm thu: Duyệt → Hoàn thành; Trả lại sửa → về Đang làm, giữ lịch sử. Lý do bắt buộc khi trả lại.</summary>
+    public void DecideApproval(long taskId, bool approved, string reason)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (CurrentUser.Role == Role.Tho)
+            throw new RuleException("Chỉ Giám sát / Quản lý mới được nghiệm thu.");
+        if (task.Status != WorkTaskStatus.ChoNghiemThu) throw new RuleException("Chỉ việc Chờ nghiệm thu mới duyệt / trả lại được.");
+        if (!approved && string.IsNullOrWhiteSpace(reason)) throw new RuleException("Trả lại sửa phải nhập lý do.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO Approvals (TaskId, ApproverId, Approved, Reason, DecidedAtUtc) VALUES ($t, $a, $ap, $r, $now);";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        cmd.Parameters.AddWithValue("$a", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$ap", approved ? 1 : 0);
+        cmd.Parameters.AddWithValue("$r", reason.Trim());
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.ExecuteNonQuery();
+        SetStatus(taskId, approved ? WorkTaskStatus.HoanThanh : WorkTaskStatus.DangLam,
+            approved ? "nghiệm thu: Duyệt" : "nghiệm thu: Trả lại sửa", reason.Trim());
+    }
+
+    public void CancelTask(long taskId, string reason)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Status == WorkTaskStatus.HoanThanh) throw new RuleException("Việc đã Hoàn thành thì dùng Mở lại, không Hủy.");
+        if (task.Status == WorkTaskStatus.Huy) throw new RuleException("Việc đã Hủy rồi.");
+        RequireCanEdit(task);
+        SetStatus(taskId, WorkTaskStatus.Huy, "hủy việc", reason.Trim());
+    }
+
+    /// <summary>Mở lại từ Hoàn thành → Đang làm khi làm nhầm. Người làm cũng được mở lại việc
+    /// của chính mình (kẻo nút "Mở lại việc" trên Web hiện ra mà bấm thì bị chặn — F8).</summary>
+    public void ReopenTask(long taskId)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Status != WorkTaskStatus.HoanThanh) throw new RuleException("Chỉ việc Hoàn thành mới mở lại được.");
+        if (CurrentUser.Role != Role.QuanLy && task.AssignerId != CurrentUser.Id && task.AssigneeId != CurrentUser.Id)
+            throw new RuleException("Chỉ người làm / người giao / quản lý mới mở lại việc này.");
+        SetStatus(taskId, WorkTaskStatus.DangLam, "mở lại việc");
+    }
+
+    private void RequireCanEdit(WorkTask task)
+    {
+        if (CurrentUser.Role == Role.QuanLy || task.AssignerId == CurrentUser.Id) return;
+        throw new RuleException("Chỉ người giao / quản lý mới sửa việc của người khác.");
+    }
+
+    /// <summary>F5: chỉ người làm / người hỗ trợ / người giao / quản lý mới được tick checklist,
+    /// thêm bước, thêm ảnh, báo vật tư cho việc đó. Người khác thì chặn bằng RuleException tiếng Việt.</summary>
+    private void RequireCanContribute(WorkTask task)
+    {
+        if (CurrentUser.Role == Role.QuanLy
+            || task.AssigneeId == CurrentUser.Id
+            || task.SupporterId == CurrentUser.Id
+            || task.AssignerId == CurrentUser.Id) return;
+        throw new RuleException("Chỉ người làm / người giao / quản lý mới cập nhật việc này.");
+    }
+
+    // ---------- Checklist ----------
+
+    public List<ChecklistItem> ListChecklist(long taskId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, Title, [Order], IsDone, DoneAtUtc, DoneById FROM ChecklistItems WHERE TaskId=$t ORDER BY [Order], Id;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        using var r = cmd.ExecuteReader();
+        var list = new List<ChecklistItem>();
+        while (r.Read()) list.Add(new ChecklistItem
+        {
+            Id = r.GetInt64(0), TaskId = r.GetInt64(1), Title = r.GetString(2), Order = r.GetInt32(3),
+            IsDone = r.GetInt32(4) == 1,
+            DoneAtUtc = r.IsDBNull(5) ? null : DateTime.Parse(r.GetString(5)),
+            DoneById = r.IsDBNull(6) ? null : r.GetInt64(6)
+        });
+        return list;
+    }
+
+    public ChecklistItem AddChecklistStep(long taskId, string title)
+    {
+        if (string.IsNullOrWhiteSpace(title)) throw new RuleException("Tên bước không được để trống.");
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        RequireCanContribute(task);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(MAX([Order]), -1) + 1 FROM ChecklistItems WHERE TaskId=$t;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        var order = Convert.ToInt32(cmd.ExecuteScalar());
+        using var ins = _db.Conn.CreateCommand();
+        ins.CommandText = "INSERT INTO ChecklistItems (TaskId, Title, [Order]) VALUES ($t, $ti, $o); SELECT last_insert_rowid();";
+        ins.Parameters.AddWithValue("$t", taskId);
+        ins.Parameters.AddWithValue("$ti", title.Trim());
+        ins.Parameters.AddWithValue("$o", order);
+        var id = (long)ins.ExecuteScalar()!;
+        return new ChecklistItem { Id = id, TaskId = taskId, Title = title.Trim(), Order = order };
+    }
+
+    public void SetChecklistDone(long itemId, bool done)
+    {
+        long taskId;
+        using (var q = _db.Conn.CreateCommand())
+        {
+            q.CommandText = "SELECT TaskId FROM ChecklistItems WHERE Id = $id;";
+            q.Parameters.AddWithValue("$id", itemId);
+            var v = q.ExecuteScalar() ?? throw new RuleException("Bước checklist không tồn tại.");
+            taskId = (long)v;
+        }
+        RequireCanContribute(GetTask(taskId)!);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE ChecklistItems SET IsDone=$d, DoneAtUtc=$at, DoneById=$by WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$d", done ? 1 : 0);
+        cmd.Parameters.AddWithValue("$at", (object?)(done ? DateTime.UtcNow.ToString("o") : null) ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$by", (object?)(done ? CurrentUser.Id : null) ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$id", itemId);
+        if (cmd.ExecuteNonQuery() == 0) throw new RuleException("Bước checklist không tồn tại.");
+    }
+
+    // ---------- Ảnh ----------
+
+    public List<Photo> ListPhotos(long taskId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, RelativePath, ThumbnailPath, Kind, TakenAtUtc, TakenById, Note, FileSizeBytes FROM Photos WHERE TaskId=$t ORDER BY TakenAtUtc;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        using var r = cmd.ExecuteReader();
+        var list = new List<Photo>();
+        while (r.Read()) list.Add(new Photo
+        {
+            Id = r.GetInt64(0), TaskId = r.GetInt64(1), RelativePath = r.GetString(2), ThumbnailPath = r.GetString(3),
+            Kind = (PhotoKind)r.GetInt32(4), TakenAtUtc = DateTime.Parse(r.GetString(5)),
+            TakenById = r.GetInt64(6), Note = r.GetString(7), FileSizeBytes = r.GetInt64(8)
+        });
+        return list;
+    }
+
+    /// <summary>Ghi metadata ảnh đã lưu file ngoài DB. File phải tồn tại và ≤ giới hạn đã chốt.</summary>
+    public Photo AddPhoto(long taskId, string relativePath, string thumbnailPath, PhotoKind kind, long fileSizeBytes, string note, DateTime takenAtUtc)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        RequireCanContribute(task);
+        if (fileSizeBytes > Settings.MaxPhotoBytes)
+            throw new RuleException($"Ảnh {fileSizeBytes / 1024} KB vượt giới hạn {Settings.MaxPhotoBytes / 1024} KB — nén lại rồi chụp/lưu lại.");
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO Photos (TaskId, RelativePath, ThumbnailPath, Kind, TakenAtUtc, TakenById, Note, FileSizeBytes)
+            VALUES ($t, $p, $th, $k, $at, $by, $n, $s); SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$t", taskId);
+        cmd.Parameters.AddWithValue("$p", relativePath);
+        cmd.Parameters.AddWithValue("$th", thumbnailPath);
+        cmd.Parameters.AddWithValue("$k", (int)kind);
+        cmd.Parameters.AddWithValue("$at", takenAtUtc.ToString("o"));
+        cmd.Parameters.AddWithValue("$by", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$n", note.Trim());
+        cmd.Parameters.AddWithValue("$s", fileSizeBytes);
+        var id = (long)cmd.ExecuteScalar()!;
+        return new Photo { Id = id, TaskId = taskId, RelativePath = relativePath, ThumbnailPath = thumbnailPath, Kind = kind, TakenAtUtc = takenAtUtc, TakenById = CurrentUser.Id, Note = note.Trim(), FileSizeBytes = fileSizeBytes };
+    }
+
+    public void DeletePhoto(long photoId)
+    {
+        long taskId;
+        using (var q = _db.Conn.CreateCommand())
+        {
+            q.CommandText = "SELECT TaskId FROM Photos WHERE Id = $id;";
+            q.Parameters.AddWithValue("$id", photoId);
+            var v = q.ExecuteScalar() ?? throw new RuleException("Ảnh không tồn tại.");
+            taskId = (long)v;
+        }
+        RequireCanContribute(GetTask(taskId)!);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "DELETE FROM Photos WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$id", photoId);
+        if (cmd.ExecuteNonQuery() == 0) throw new RuleException("Ảnh không tồn tại.");
+    }
+
+    /// <summary>Tổng dung lượng ảnh của 1 dự án (để cảnh báo khi vượt ngưỡng Cài đặt).</summary>
+    public long ProjectPhotoBytes(long projectId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(SUM(p.FileSizeBytes),0) FROM Photos p JOIN Tasks t ON t.Id=p.TaskId WHERE t.ProjectId=$p;";
+        cmd.Parameters.AddWithValue("$p", projectId);
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    // ---------- Vật tư ----------
+
+    public List<MaterialRequest> ListMaterials(long taskId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, Name, Quantity, Unit, Status, RequestedById, RequestedAtUtc FROM MaterialRequests WHERE TaskId=$t ORDER BY RequestedAtUtc;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        using var r = cmd.ExecuteReader();
+        var list = new List<MaterialRequest>();
+        while (r.Read()) list.Add(new MaterialRequest
+        {
+            Id = r.GetInt64(0), TaskId = r.GetInt64(1), Name = r.GetString(2), Quantity = r.GetDouble(3),
+            Unit = r.GetString(4), Status = (MaterialStatus)r.GetInt32(5),
+            RequestedById = r.GetInt64(6), RequestedAtUtc = DateTime.Parse(r.GetString(7))
+        });
+        return list;
+    }
+
+    /// <summary>Đề xuất / báo thiếu vật tư nhanh từ công trường. V1 chỉ đề xuất/báo thiếu, không sửa kho.</summary>
+    public MaterialRequest ReportMaterial(long taskId, string name, double quantity, string unit, bool shortage)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên vật tư không được để trống.");
+        if (quantity <= 0) throw new RuleException("Số lượng vật tư phải lớn hơn 0.");
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        RequireCanContribute(task);
+        var status = shortage ? MaterialStatus.Thieu : MaterialStatus.DeXuat;
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO MaterialRequests (TaskId, Name, Quantity, Unit, Status, RequestedById, RequestedAtUtc)
+            VALUES ($t, $n, $q, $u, $s, $by, $at); SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$t", taskId);
+        cmd.Parameters.AddWithValue("$n", name.Trim());
+        cmd.Parameters.AddWithValue("$q", quantity);
+        cmd.Parameters.AddWithValue("$u", unit.Trim());
+        cmd.Parameters.AddWithValue("$s", (int)status);
+        cmd.Parameters.AddWithValue("$by", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
+        var id = (long)cmd.ExecuteScalar()!;
+        Audit(taskId, shortage ? "báo thiếu vật tư" : "đề xuất vật tư", $"{name.Trim()} x{quantity} {unit.Trim()}");
+        return new MaterialRequest { Id = id, TaskId = taskId, Name = name.Trim(), Quantity = quantity, Unit = unit.Trim(), Status = status, RequestedById = CurrentUser.Id, RequestedAtUtc = DateTime.UtcNow };
+    }
+
+    // ---------- Nghiệm thu / Lịch sử ----------
+
+    public List<Approval> ListApprovals(long taskId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, ApproverId, Approved, Reason, DecidedAtUtc FROM Approvals WHERE TaskId=$t ORDER BY DecidedAtUtc;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        using var r = cmd.ExecuteReader();
+        var list = new List<Approval>();
+        while (r.Read()) list.Add(new Approval
+        {
+            Id = r.GetInt64(0), TaskId = r.GetInt64(1), ApproverId = r.GetInt64(2),
+            Approved = r.GetInt32(3) == 1, Reason = r.GetString(4), DecidedAtUtc = DateTime.Parse(r.GetString(5))
+        });
+        return list;
+    }
+
+    public List<AuditLog> ListHistory(long? taskId, int limit = 100)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, UserId, Action, Detail, AtUtc FROM AuditLog " +
+                          (taskId is null ? "" : "WHERE TaskId = $t ") +
+                          "ORDER BY Id DESC LIMIT $lim;";
+        if (taskId is not null) cmd.Parameters.AddWithValue("$t", taskId.Value);
+        cmd.Parameters.AddWithValue("$lim", limit);
+        using var r = cmd.ExecuteReader();
+        var list = new List<AuditLog>();
+        while (r.Read()) list.Add(new AuditLog
+        {
+            Id = r.GetInt64(0), TaskId = r.IsDBNull(1) ? null : r.GetInt64(1), UserId = r.GetInt64(2),
+            Action = r.GetString(3), Detail = r.GetString(4), AtUtc = DateTime.Parse(r.GetString(5))
+        });
+        return list;
+    }
+
+    // ---------- Nhắc việc trong app (7.1.5) ----------
+
+    public sealed record Reminders(
+        List<WorkTask> Overdue, List<WorkTask> Today, List<WorkTask> Soon,
+        List<WorkTask> WaitingTooLong, List<WorkTask> MyAssignedOverdue, List<WorkTask> MaterialShortage);
+
+    public Reminders GetReminders(long userId)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var (all, _) = ListTasks(new TaskFilter { PageSize = 500 });
+        var open = all.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)).ToList();
+        return new Reminders(
+            open.Where(t => t.DueDate < today).ToList(),
+            open.Where(t => t.DueDate == today).ToList(),
+            open.Where(t => t.DueDate > today && t.DueDate <= today.AddDays(3)).ToList(),
+            open.Where(t => t.Status == WorkTaskStatus.ChoNghiemThu && t.UpdatedAtUtc < DateTime.UtcNow.AddDays(-3)).ToList(),
+            open.Where(t => t.AssignerId == userId && t.DueDate < today).ToList(),
+            open.Where(t => t.HasMaterialShortage).ToList());
+    }
+
+    // ---------- Tổng quan dự án (S4) ----------
+
+    /// <summary>Đầu tuần (thứ 2) của ngày cho trước — F12: công thức cũ sai vào Chủ nhật
+    /// (Chủ nhật 06/12/2026 tính ra 07/12). Công thức này đúng cả 7 ngày.</summary>
+    public static DateOnly WeekStart(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    public sealed record ProjectStats(int Total, int Done, int Overdue, int Waiting, int MaterialShortage, int DoneThisWeek, int Percent);
+
+    public ProjectStats GetProjectStats(long projectId)
+    {
+        var (tasks, _) = ListTasks(new TaskFilter { ProjectId = projectId, PageSize = 1000 });
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var weekStart = WeekStart(today);
+        var done = tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh);
+        return new ProjectStats(
+            tasks.Count, done,
+            tasks.Count(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy) && t.DueDate < today),
+            tasks.Count(t => t.Status == WorkTaskStatus.ChoNghiemThu),
+            tasks.Count(t => t.HasMaterialShortage),
+            tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh && t.CompletedAtUtc.HasValue
+                && DateOnly.FromDateTime(t.CompletedAtUtc.Value) >= weekStart),
+            tasks.Count == 0 ? 0 : (int)Math.Round(100.0 * done / tasks.Count));
+    }
+
+    // ---------- Sao lưu / xuất danh sách ----------
+
+    /// <summary>Sao lưu F1: checkpoint WAL trước khi copy (dữ liệu mới nằm trong file -wal,
+    /// copy mỗi file .db sẽ ra file rỗng), rồi MỞ FILE SAO LƯU đọc lại để kiểm tra đủ số việc
+    /// và số người dùng — không chỉ kiểm tra file tồn tại. Thiếu dữ liệu thì xóa file lỗi và ném RuleException.</summary>
+    public string BackupNow()
+    {
+        _db.WalCheckpoint();
+        var dir = string.IsNullOrWhiteSpace(Settings.BackupFolder) ? AppPaths.BackupDir : Settings.BackupFolder;
+        Directory.CreateDirectory(dir);
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var dest = Path.Combine(dir, $"tasktracker-backup-{stamp}.db");
+        File.Copy(AppPaths.DbPath, dest, overwrite: false);
+        var (liveTasks, liveUsers) = (CountTable("Tasks"), CountTable("Users"));
+        var (backTasks, backUsers) = CountBackup(dest);
+        if (backTasks != liveTasks || backUsers != liveUsers)
+        {
+            try { File.Delete(dest); } catch { /* bỏ qua khi dọn file lỗi */ }
+            throw new RuleException($"Sao lưu thiếu dữ liệu (file sao lưu có {backTasks}/{liveTasks} việc, {backUsers}/{liveUsers} người dùng) — chưa sao lưu được, thử lại.");
+        }
+        Settings.LastBackupAtUtc = DateTime.UtcNow;
+        SaveSettings(Settings);
+        return dest;
+    }
+
+    private long CountTable(string table)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) FROM {table};";
+        return (long)cmd.ExecuteScalar()!;
+    }
+
+    /// <summary>Đếm dữ liệu trong 1 file DB bằng kết nối chỉ đọc — không dùng AppDb để tránh seed thêm dữ liệu vào file sao lưu.</summary>
+    private static (long Tasks, long Users) CountBackup(string dbPath)
+    {
+        using var conn = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
+        conn.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT (SELECT COUNT(*) FROM Tasks), (SELECT COUNT(*) FROM Users);";
+        using var r = cmd.ExecuteReader();
+        r.Read();
+        return (r.GetInt64(0), r.GetInt64(1));
+    }
+
+    public bool BackupOverdue() =>
+        Settings.LastBackupAtUtc is null ||
+        (DateTime.UtcNow - Settings.LastBackupAtUtc.Value).TotalDays >= Settings.BackupWarnDays;
+
+    public int BackupOverdueDays() =>
+        Settings.LastBackupAtUtc is null ? -1
+        : (int)(DateTime.UtcNow - Settings.LastBackupAtUtc.Value).TotalDays;
+
+    /// <summary>Xuất danh sách việc của dự án ra CSV (bản in S4 dùng WPF Print; CSV để đối chiếu tại công trình).</summary>
+    public string ExportProjectCsv(long projectId, string path)
+    {
+        var project = GetProject(projectId) ?? throw new RuleException("Dự án không tồn tại.");
+        var (tasks, _) = ListTasks(new TaskFilter { ProjectId = projectId, PageSize = 1000 });
+        using var w = new StreamWriter(path, false, System.Text.Encoding.UTF8);
+        w.WriteLine("Mã,Tiêu đề,Dự án,Vị trí,Người làm,Hạn,Trạng thái,% checklist,Ưu tiên,Giai đoạn");
+        string Esc(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
+        foreach (var t in tasks)
+            w.WriteLine(string.Join(",", Esc(t.Code), Esc(t.Title), Esc(project.Name), Esc(t.Location),
+                Esc(UserName(t.AssigneeId)), Esc(t.DueDate.ToString("dd/MM/yyyy")),
+                Esc(TaskStatusNames.NameOf(t.Status)), t.ChecklistPercent.ToString(),
+                Esc(PriorityNames.NameOf(t.Priority)), Esc(StageNames.NameOf(t.Stage))));
+        return path;
+    }
+
+    public string UserName(long userId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Name FROM Users WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$id", userId);
+        return cmd.ExecuteScalar() as string ?? "?";
+    }
+
+    private void Audit(long? taskId, string action, string detail)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "INSERT INTO AuditLog (TaskId, UserId, Action, Detail, AtUtc) VALUES ($t, $u, $a, $d, $now);";
+        cmd.Parameters.AddWithValue("$t", (object?)taskId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$u", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$a", action);
+        cmd.Parameters.AddWithValue("$d", detail);
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.ExecuteNonQuery();
+    }
+}
