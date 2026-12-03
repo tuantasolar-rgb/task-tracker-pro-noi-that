@@ -1,0 +1,143 @@
+// S5 — Tạo / sửa việc. Form 1 cột. Mã việc tự sinh TT-000001, không sửa tay.
+// Người giao tự lấy từ tài khoản đăng nhập. Tạo nhanh (từ S0) chỉ hiện 4 trường bắt buộc.
+
+using System.Windows;
+using System.Windows.Controls;
+using TaskTrackerPro.Core;
+
+namespace TaskTrackerPro.Wpf.Views;
+
+public partial class TaskEditView : UserControl, IRefreshable
+{
+    private long? _taskId;
+    private bool _quick;
+    private ComboBox _projectBox = new();
+    private TextBox _locationBox = new();
+    private TextBox _titleBox = new();
+    private ComboBox _assigneeBox = new();
+    private ComboBox _supporterBox = new();
+    private DatePicker _dueBox = new();
+    private DatePicker _startBox = new();
+    private ComboBox _priorityBox = new();
+    private ComboBox _stageBox = new();
+    private TextBox _descBox = new();
+    private TextBox _stepsBox = new();
+
+    public TaskEditView() => InitializeComponent();
+
+    public void Refresh() { }
+
+    public void Refresh(long? taskId, long? projectId, bool quickCreate)
+    {
+        _taskId = taskId;
+        _quick = quickCreate;
+        var svc = AppState.Tasks;
+        var task = taskId is null ? null : svc.GetTask(taskId.Value);
+        FormTitle.Text = task is null ? "Tạo việc" : $"Sửa việc {task.Code}";
+        Form.Children.Clear();
+
+        _projectBox = FieldCombo("Dự án (bắt buộc)");
+        foreach (var p in svc.ListProjects()) _projectBox.Items.Add(new ComboBoxItem { Content = $"{p.Code} — {p.Name}", Tag = p.Id });
+        _projectBox.SelectedItem = _projectBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (long)i.Tag! == (task?.ProjectId ?? projectId));
+        if (_projectBox.SelectedItem is null && _projectBox.Items.Count > 0) _projectBox.SelectedIndex = 0;
+
+        _locationBox = FieldText("Vị trí — phòng / khu vực (bắt buộc)", task?.Location ?? "");
+        _titleBox = FieldText("Tiêu đề — động từ + đối tượng, VD “Lắp tủ bếp dưới” (bắt buộc)", task?.Title ?? "");
+        _assigneeBox = FieldCombo("Người làm chính (bắt buộc — chọn tài khoản, không gõ text)");
+        _supporterBox = FieldCombo("Người hỗ trợ (tùy chọn)");
+        _supporterBox.Items.Add(new ComboBoxItem { Content = "— Không có —", Tag = null });
+        foreach (var u in svc.ListUsers())
+        {
+            _assigneeBox.Items.Add(new ComboBoxItem { Content = $"{u.Name} ({RoleNames.NameOf(u.Role)})", Tag = u.Id });
+            _supporterBox.Items.Add(new ComboBoxItem { Content = $"{u.Name} ({RoleNames.NameOf(u.Role)})", Tag = u.Id });
+        }
+        _assigneeBox.SelectedItem = _assigneeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (long?)i.Tag == task?.AssigneeId)
+            ?? _assigneeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (long?)i.Tag == svc.CurrentUser.Id);
+        _supporterBox.SelectedItem = _supporterBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (long?)i.Tag == task?.SupporterId) ?? _supporterBox.Items[0];
+
+        _dueBox = FieldDate("Hạn xong (bắt buộc)");
+        _dueBox.SelectedDate = task?.DueDate.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today.AddDays(3);
+        if (!_quick)
+        {
+            _startBox = FieldDate("Hạn bắt đầu (tùy chọn)");
+            _startBox.SelectedDate = task?.StartDate?.ToDateTime(TimeOnly.MinValue);
+            _priorityBox = FieldCombo("Ưu tiên");
+            foreach (var p in Enum.GetValues<Priority>()) _priorityBox.Items.Add(new ComboBoxItem { Content = PriorityNames.NameOf(p), Tag = p });
+            _priorityBox.SelectedItem = _priorityBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (Priority)i.Tag! == (task?.Priority ?? Priority.Thuong));
+            _stageBox = FieldCombo("Giai đoạn thi công");
+            foreach (var (s, n) in StageNames.All) _stageBox.Items.Add(new ComboBoxItem { Content = n, Tag = s });
+            _stageBox.SelectedItem = _stageBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (Stage)i.Tag! == (task?.Stage ?? Stage.KhaoSat));
+            _descBox = FieldText("Mô tả ngắn (tùy chọn)", task?.Description ?? "");
+            _stepsBox = FieldText("Checklist mẫu — mỗi bước 1 dòng (tùy chọn)", "");
+            _stepsBox.Height = 96;
+            _stepsBox.AcceptsReturn = true;
+        }
+        var note = new TextBlock
+        {
+            Text = $"Người giao: {svc.CurrentUser.Name} (tự lấy từ tài khoản đăng nhập). Mã việc tự sinh TT-000001, không sửa tay.",
+            FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap
+        };
+        Form.Children.Add(note);
+        var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 16, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        cancel.Click += (_, _) => AppState.Main.Show("Today");
+        Form.Children.Add(cancel);
+    }
+
+    private ComboBox FieldCombo(string label)
+    {
+        Form.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4) });
+        var cb = new ComboBox { Margin = new Thickness(0, 0, 0, 12) };
+        Form.Children.Add(cb);
+        return cb;
+    }
+
+    private TextBox FieldText(string label, string value)
+    {
+        Form.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4) });
+        var tb = new TextBox { Text = value, Margin = new Thickness(0, 0, 0, 12) };
+        Form.Children.Add(tb);
+        return tb;
+    }
+
+    private DatePicker FieldDate(string label)
+    {
+        Form.Children.Add(new TextBlock { Text = label, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4) });
+        var dp = new DatePicker { Margin = new Thickness(0, 0, 0, 12) };
+        Form.Children.Add(dp);
+        return dp;
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        var svc = AppState.Tasks;
+        ViewHelper.Run(() =>
+        {
+            if (_projectBox.SelectedItem is not ComboBoxItem pj || pj.Tag is not long projectId)
+                throw new RuleException("Chọn dự án trước khi lưu.");
+            if (_assigneeBox.SelectedItem is not ComboBoxItem ae || ae.Tag is not long assigneeId)
+                throw new RuleException("Chọn người làm chính trước khi lưu.");
+            if (_dueBox.SelectedDate is null) throw new RuleException("Hạn xong là bắt buộc.");
+            var due = DateOnly.FromDateTime(_dueBox.SelectedDate.Value);
+            var start = !_quick && _startBox.SelectedDate is not null ? DateOnly.FromDateTime(_startBox.SelectedDate.Value) : (DateOnly?)null;
+            var priority = !_quick && _priorityBox.SelectedItem is ComboBoxItem pr ? (Priority)pr.Tag! : Priority.Thuong;
+            var stage = !_quick && _stageBox.SelectedItem is ComboBoxItem st ? (Stage)st.Tag! : Stage.KhaoSat;
+            var supporter = !_quick && _supporterBox.SelectedItem is ComboBoxItem sp ? sp.Tag as long? : null;
+            var steps = !_quick ? _stepsBox.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : Array.Empty<string>();
+            if (_taskId is null)
+            {
+                var t = svc.AddTask(_titleBox.Text, projectId, _locationBox.Text, assigneeId, due, start,
+                    priority, stage, _quick ? "" : _descBox.Text, supporter, steps);
+                AppState.MarkSaved();
+                AppState.Main.Show("Detail", t.Id);
+            }
+            else
+            {
+                svc.UpdateTask(_taskId.Value, _titleBox.Text, _locationBox.Text, assigneeId, due, start,
+                    priority, stage, _quick ? "" : _descBox.Text, supporter);
+                AppState.MarkSaved();
+                AppState.Main.Show("Detail", _taskId.Value);
+            }
+        });
+    }
+}
