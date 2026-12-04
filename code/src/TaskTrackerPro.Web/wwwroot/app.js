@@ -23,6 +23,7 @@ function taskCard(t) {
   const overdue = t.overdue ? `<p class="meta overdue">Quá hạn — hạn ${esc(t.dueDate)}</p>` : `<p class="meta">Hạn ${esc(t.dueDate)}</p>`;
   return `<article class="task-card" data-id="${t.id}">
     <h3>${esc(t.title)}</h3>
+    ${t.isSample ? '<span class="chip sample">MẪU</span>' : ''}
     <p class="sub">${esc(t.code)} · ${esc(t.project)} — ${esc(t.location)}</p>
     <span class="chip ${['Moi','DangLam','ChoNghiemThu','HoanThanh','Huy'][t.statusId]}">${esc(t.status)}</span>
     <p class="meta">${esc(t.assignee)} · Checklist ${t.checklistPercent}%</p>${overdue}
@@ -55,13 +56,14 @@ function showDetail(t) {
   $('#todayView').hidden = true; $('#detailView').hidden = false;
   $('#tabToday').classList.remove('active'); $('#tabDetail').classList.add('active');
   const photos = kind => t.photos.filter(p => p.kind === kind).map(p =>
-    `<figure><img src="${esc(p.url)}" alt="Ảnh ${esc(p.kind)}"><figcaption>${esc(p.kind)} · ${esc(p.takenAt)} · ${esc(p.by)}</figcaption></figure>`).join('');
+    `<figure><img src="${esc(p.url)}" alt="Ảnh ${esc(p.kind)}"><figcaption>${esc(p.kind)} · ${esc(p.takenAt)} · ${esc(p.by)}${p.isSample ? ' · Ảnh mẫu — giữ chỗ' : ''}</figcaption></figure>`).join('');
   const warnSau = t.statusId === 1 && !t.photos.some(p => p.kind === 'Sau')
     ? '<p class="warn">Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.</p>' : '';
   const warnTruoc = t.statusId === 1 && t.stageId === 5 && !t.photos.some(p => p.kind === 'Trước')
     ? '<p class="warn">Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp.</p>' : '';
   $('#detailBody').innerHTML = `
     <div class="task-card"><h3>${esc(t.title)}</h3>
+      ${t.isSample ? '<span class="chip sample">MẪU</span>' : ''}
       <p class="sub">${esc(t.code)} · ${esc(t.project)} — ${esc(t.location)}</p>
       <span class="chip ${['Moi','DangLam','ChoNghiemThu','HoanThanh','Huy'][t.statusId]}">${esc(t.status)}</span>
       <p class="meta">${esc(t.assignee)} · Giao: ${esc(t.assigner)} · Hạn ${esc(t.dueDate)} · ${esc(t.stage)}</p>

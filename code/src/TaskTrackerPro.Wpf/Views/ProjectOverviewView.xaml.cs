@@ -38,7 +38,11 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
         }
         var project = svc.GetProject(_projectId.Value)!;
         var stats = svc.GetProjectStats(_projectId.Value);
-        Body.Children.Add(new TextBlock { Text = project.Name, FontSize = 20, FontWeight = FontWeights.Bold });
+        // V1.1: chip MẪU cạnh tên dự án mẫu.
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(new TextBlock { Text = project.Name, FontSize = 20, FontWeight = FontWeights.Bold });
+        if (project.IsSample) titleRow.Children.Add(ViewHelper.SampleChip());
+        Body.Children.Add(titleRow);
         Body.Children.Add(new TextBlock { Text = $"Khách hàng: {project.Customer} · Địa chỉ: {project.Address} · Người phụ trách: {project.Manager}", FontSize = 15, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap });
         Body.Children.Add(new ProgressBar { Height = 6, Value = stats.Percent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 4) });
         Body.Children.Add(new TextBlock { Text = $"Tiến độ tổng: {stats.Percent}% ({stats.Done}/{stats.Total} việc hoàn thành)", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 16) });
@@ -116,6 +120,9 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
         var doc = new FlowDocument { FontFamily = new FontFamily("Segoe UI"), FontSize = 14, Background = Brushes.White, Foreground = Brushes.Black };
         doc.Blocks.Add(new Paragraph(new Run($"Danh sách việc — {project.Name} ({project.Code})")) { FontSize = 18, FontWeight = FontWeights.Bold });
         var (tasks, _) = svc.ListTasks(new TaskFilter { ProjectId = _projectId.Value, PageSize = 1000 });
+        // V1.1: bản in có dòng mẫu thì in thêm dòng cảnh báo ở đầu trang.
+        if (tasks.Any(t => t.IsSample))
+            doc.Blocks.Add(new Paragraph(new Run("BẢN MẪU — KHÔNG CÓ GIÁ TRỊ THẬT")) { FontSize = 16, FontWeight = FontWeights.Bold });
         foreach (var t in tasks)
             doc.Blocks.Add(new Paragraph(new Run($"{t.Code} · {t.Title} · {t.Location} · {svc.UserName(t.AssigneeId)} · Hạn {t.DueDate:dd/MM/yyyy} · {TaskStatusNames.NameOf(t.Status)} · {t.ChecklistPercent}%")));
         var pd = new PrintDialog();

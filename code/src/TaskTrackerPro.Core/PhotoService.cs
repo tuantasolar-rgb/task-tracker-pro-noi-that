@@ -49,4 +49,19 @@ public sealed class PhotoService
     public string FullPath(Photo photo) => Path.Combine(_photoRoot, photo.RelativePath);
 
     public bool Exists(Photo photo) => File.Exists(FullPath(photo));
+
+    /// <summary>V1.1: thư mục gốc kho ảnh (để hàm tạo ảnh giữ chỗ biết ghi file vào đâu).</summary>
+    public string PhotoRoot => _photoRoot;
+
+    /// <summary>V1.1: xóa file theo đường dẫn tương đối trong kho ảnh (không đụng DB).
+    /// Đường dẫn phải nằm trong kho ảnh — từ chối đường dẫn thoát ra ngoài (chống path traversal).</summary>
+    public void DeleteFileByRelativePath(string relativePath)
+    {
+        if (string.IsNullOrWhiteSpace(relativePath)) return;
+        var full = Path.GetFullPath(Path.Combine(_photoRoot, relativePath));
+        if (!full.StartsWith(_photoRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            && !string.Equals(full, _photoRoot, StringComparison.Ordinal)) return;
+        try { File.Delete(full); } catch (IOException) { /* file đang mở — bỏ qua, DB vẫn xóa */ }
+        catch (UnauthorizedAccessException) { /* không có quyền xóa file — bỏ qua, DB vẫn xóa */ }
+    }
 }

@@ -25,6 +25,8 @@ main { padding:16px; padding-bottom:96px; }
 .chip { display:inline-block; padding:4px 10px; border-radius:12px; font-size:13px; font-weight:700; margin:6px 0; }
 .chip.Moi { color:var(--sub); } .chip.DangLam { color:var(--cyan); }
 .chip.ChoNghiemThu { color:var(--yellow); } .chip.HoanThanh { color:var(--green); } .chip.Huy { color:var(--sub); }
+/* V1.1: chip MẪU — nền vàng #F59E0B, chữ đen #0F1117, bo 4px. */
+.chip.sample { background:#F59E0B; color:#0F1117; border-radius:4px; }
 .progress { height:6px; background:var(--border); border-radius:3px; margin:10px 0; }
 .progress > div { height:6px; background:var(--cyan); border-radius:3px; }
 .actions { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; }

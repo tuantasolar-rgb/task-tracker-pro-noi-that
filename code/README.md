@@ -7,8 +7,8 @@
 
 ## Quyết định đã chốt — code đúng theo đó, không tự đổi
 
-- **P3:** độc lập trước, cầu nối sang module Giao việc InteriorERP sau — V1 **chưa làm cầu nối đồng bộ**,
-  chỉ xuất/nhập JSON cầu nối ở Cài đặt (`BridgeExport`: TT↔NV, Chờ nghiệm thu → InProgress + cờ; nhập giữ nguyên mã TT gốc, bỏ qua mã đã có).
+- **P3:** độc lập trước, cầu nối sang module Giao việc của ERP cũ sau — V1 **chưa làm cầu nối đồng bộ**,
+  chỉ xuất/nhập JSON cầu nối ở Cài đặt (`BridgeExport`: map mã TT với mã của ERP cũ, Chờ nghiệm thu → trạng thái đang làm + cờ; nhập giữ nguyên mã TT gốc, bỏ qua mã đã có).
 - **Nền tảng A1 WPF + SQLite**, desktop offline-first, 1 máy 1 DB, không đồng bộ ở V1.
   Thợ dùng **Web trên điện thoại** (chỉ xem + cập nhật việc, không tạo việc mới).
 - **Mã việc `TT-000001`** tăng tuần tự; trạng thái Mới → Đang làm → Chờ nghiệm thu → Hoàn thành / Hủy; mở lại được.

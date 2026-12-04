@@ -303,7 +303,7 @@ Vật tư không phải màn riêng — là 1 khối trong S3 + 1 bộ lọc tro
      ai cũng xem được việc của mình; chỉ người giao / quản lý mới giao /
      sửa việc của người khác; người nhận tự bắt đầu / hoàn thành việc
      của mình.
-  3. **Cầu nối InteriorERP (P3):** trạng thái cầu nối (chưa nối ở V1 —
+  3. **Cầu nối ERP cũ (P3):** trạng thái cầu nối (chưa nối ở V1 —
      ghi rõ "Chưa nối — dùng độc lập", không hiện như đã nối) + nút
      xuất / nhập việc theo định dạng chung (xem mục 8). Không tự nhận
      đã đồng bộ.
@@ -372,14 +372,14 @@ Vật tư không phải màn riêng — là 1 khối trong S3 + 1 bộ lọc tro
 
 ---
 
-## 8. Cầu nối sang InteriorERP (P3 — giữ chung từ V1, gộp sau)
+## 8. Cầu nối sang ERP cũ (P3 — giữ chung từ V1, gộp sau)
 
 Thiết kế giữ chung khái niệm để sau này gộp không làm lại:
 
-| Khái niệm | Task Tracker Pro (V1) | Module Giao việc InteriorERP | Ghi chú cho đội code |
+| Khái niệm | Task Tracker Pro (V1) | Module Giao việc của ERP cũ | Ghi chú cho đội code |
 |---|---|---|---|
-| Mã việc | `TT-000001` | `NV-000001` | V1 dùng mã riêng; cầu nối map 1–1 qua trường mã ngoài, không đổi mã đã có |
-| Trạng thái | Mới / Đang làm / Chờ nghiệm thu / Hoàn thành / Hủy | Todo / InProgress / Done / Cancelled | Map: Mới=Todo, Đang làm=InProgress, Hoàn thành=Done, Hủy=Cancelled. "Chờ nghiệm thu" là trạng thái mới, không có bên Giao việc — khi xuất sang ERP thì map tạm thành InProgress + cờ "chờ nghiệm thu", ghi rõ trong file xuất |
+| Mã việc | `TT-000001` | Mã riêng của ERP cũ | V1 dùng mã riêng; cầu nối map 1–1 qua trường mã ngoài, không đổi mã đã có |
+| Trạng thái | Mới / Đang làm / Chờ nghiệm thu / Hoàn thành / Hủy | 4 trạng thái tương đương (không có "Chờ nghiệm thu") | Map 1–1 theo trạng thái tương đương. "Chờ nghiệm thu" là trạng thái mới, không có bên Giao việc — khi xuất sang ERP thì map tạm thành trạng thái đang làm + cờ "chờ nghiệm thu", ghi rõ trong file xuất |
 | Người giao / nhận | Link tài khoản, không gõ text | Link `User`, không gõ text | Cùng quy ước — không gõ text tự do ở bên nào |
 | Hạn + nhắc | Hạn xong bắt buộc; nhắc trong app | Hạn + nhắc trong app (quá hạn / hôm nay / 1–3 ngày tới) | Kế thừa đúng cơ chế nhắc này; thêm nhóm "chờ nghiệm thu" + "thiếu vật tư" |
 | Checklist / ảnh / nghiệm thu | Có (điểm khác cốt lõi) | Không có | Khi gộp sau, đây là phần mở rộng thêm vào Giao việc, không phải thay thế |
@@ -456,5 +456,241 @@ Ghi rõ để Giám đốc / đội code không lấy lại bản nháp của Ge
 
 ---
 
-*Hết bản thiết kế. Chỉ làm thiết kế + tài liệu, không viết code.
+# PHẦN BỔ SUNG — THIẾT KẾ V1.1: DỮ LIỆU MẪU ĐỂ KIỂM TRA
+
+> **Ngày:** 04/12/2026. **Đội:** Thiết kế UI (đội Gemini AI).
+> **Căn cứ:** `NGHIEN-CUU-LIEN-TUC.md` — "Nghiên cứu lại" 04/12
+> (Giám đốc đã duyệt: dữ liệu mẫu làm trước ở V1.1, mức cần thiết CAO;
+> dashboard làm sau ở V1.2; kho + báo giá/hợp đồng không làm trong
+> Task Tracker Pro, chỉ cầu nối đọc từ InteriorERP ở V2, theo P3).
+> **Mẫu theo:** InteriorERP 1.1.8, Trần duyệt 10/11
+> (`~/workspace/interior-erp/THIET-KE-DU-LIEU-MAU.md`) — tái dùng
+> nguyên thiết kế đó, chỉ thu nhỏ cho đúng 10 mục 7.1 của Task Tracker Pro.
+> **Phạm vi V1.1:** chỉ thêm tính năng tạo / xóa dữ liệu mẫu. Giữ nguyên
+> đúng 10 mục V1, không thêm kho / báo giá / dashboard vào V1.1.
+>
+> **Tổng hợp bằng Gemini:** 1 lệnh `gemini.py generate --team design
+> --model gemini-3-flash-preview` ngày 04/12/2026. Gemini chỉ tổng hợp
+> dàn ý — bản này đã kiểm tra lại từng điểm với mẫu 1.1.8 và sửa các
+> điểm Gemini nói sai (ghi rõ ở mục V1.1-9).
+
+## V1.1-0. Tóm tắt — người dùng thấy gì khác
+
+Mở app lần đầu không còn thấy DB trống trơn: Admin bấm 1 nút trong
+Cài đặt là có ngay 2 dự án mẫu + 12 việc mẫu đủ mọi trạng thái, Kanban
+có thẻ để kéo, nhắc việc có quá hạn / hôm nay / sắp tới để xem, nghiệm
+thu có việc chờ duyệt để bấm thử. Mọi thứ mẫu đều ghi rõ `[MẪU]` +
+huy hiệu **MẪU** — không bao giờ nhầm với dữ liệu thật. Test xong,
+Admin bấm 1 nút là xóa sạch toàn bộ mẫu, app về đúng trạng thái trước
+khi tạo, dữ liệu thật còn nguyên.
+
+## V1.1-1. Ràng buộc cứng (tái dùng từ 1.1.8, không được vi phạm)
+
+| # | Ràng buộc | Hệ quả thiết kế |
+|---|---|---|
+| R1 | TUYỆT ĐỐI KHÔNG tự seed | Dữ liệu mẫu là tính năng OPT-IN, mặc định tắt, không bao giờ tự chạy khi cài đặt / mở app / migrate / lần chạy đầu. Chỉ chạy khi Admin bấm nút và xác nhận |
+| R2 | Không bịa số | Mọi số trong mẫu đều là số lượng / ngày tháng / trạng thái có thể kiểm tra được; không bịa tiền, thuế, chiết khấu (Task Tracker Pro V1 không có trường tiền) |
+| R3 | Không trộn mẫu với thật | Mọi dòng mẫu đánh dấu bằng `SampleBatchId` (Id đợt), không đánh dấu bằng tên. Tên có tiền tố `[MẪU]` chỉ là hiển thị thêm, không phải khóa phạm vi |
+| R4 | Xóa 1 đợt trong 1 transaction | Tạo dở / xóa dở đều rollback toàn bộ, không có đợt nửa vời |
+| R5 | Chỉ Admin | Chỉ tài khoản Quản lý / Admin mới thấy nhóm Dữ liệu mẫu và nút tạo/xóa. Thợ không thấy nhóm này, không tạo/xóa được |
+
+## V1.1-2. Vị trí — nhóm mới trong S6, không thêm mục sidebar
+
+- **Không thêm mục sidebar, không thêm màn mới.** Sidebar V1 vẫn đúng
+  5 mục (mục 2.3). Dữ liệu mẫu là **nhóm thứ 4 trong màn S6 Cài đặt &
+  Sao lưu**, dưới 3 nhóm đã có (Chung · Người dùng & quyền · Cầu nối
+  InteriorERP). 4 nhóm đều thu gọn, mở từng nhóm một.
+- **Nơi tạo/xóa duy nhất là WPF desktop (V1.1).** Web trên điện thoại
+  chỉ hiển thị dữ liệu mẫu (huy hiệu + tiền tố), không có nút tạo/xóa
+  — vì Web là màn của thợ, còn tạo mẫu là việc của Admin trên máy tính.
+- **Không đặt nút tạo mẫu lên S0 Việc hôm nay** (màn của thợ, mở mặc
+  định). S0 giữ đúng empty state V1: "Chưa có việc nào hôm nay." +
+  "+ Tạo việc đầu tiên". Admin muốn tạo mẫu thì vào S6.
+
+## V1.1-3. Nội dung 1 đợt mẫu "Đầy đủ" (đề xuất — đội đặc tả chốt số cuối)
+
+Một đợt duy nhất tại 1 thời điểm. Mã đợt: `MAU-YYYYMMDD-01`
+(VD `MAU-20261204-01`). Ngày tháng tính **tương đối theo ngày tạo**
+(VD hạn −2 ngày, hôm nay, +3 ngày) — không hardcode ngày dương lịch,
+để nhóm quá hạn / hôm nay / sắp tới luôn đúng dù tạo ngày nào.
+
+| Loại | Số | Nội dung mẫu |
+|---|---|---|
+| Dự án | 2 | `[MẪU] Căn hộ 2PN — Chung cư X` (Phòng khách, Bếp, Phòng ngủ) · `[MẪU] Nhà phố 3 tầng — Đường Y` (Tầng 1, Tầng 2, Sân thượng). Người phụ trách: tài khoản Quản lý hiện có |
+| Việc | 12 | Đủ mọi trạng thái: Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3 · Hủy 1. Đủ mọi nhóm nhắc việc: quá hạn 2 (hạn −2 và −1 ngày) · hôm nay 2 · sắp tới 1–3 ngày 3 · xa hơn 1 (+7 ngày) · đã xong 3 · đã hủy 1. Giai đoạn: rải qua thi công thô, lắp đặt gỗ, hoàn thiện — có 1 việc ẩn (điện nước đi ngầm) kèm ảnh Trước |
+| Checklist (dòng con) | ~36 | Mỗi việc 3 bước (VD sơn: Bả → Xả nhám → Sơn lót → Sơn phủ, lấy 3 bước/việc cho gọn). Việc hoàn thành: tick đủ 3/3. Việc đang làm: tick 1–2/3. Kế thừa phạm vi từ việc cha, không đánh dấu riêng |
+| Ảnh mẫu (file ngoài DB) | 9 | 3 Trước · 3 Trong · 3 Sau. Ảnh là **ảnh giữ chỗ (placeholder)** do đội code tạo tại chỗ (khung màu + chữ "[MẪU] Ảnh Trước — Lắp tủ bếp"), không phải ảnh công trình thật, không giả vờ là bằng chứng thật. Mỗi ảnh có ngày giờ tương đối + người chụp "Quản lý (mẫu)". Lưu file ngoài DB như ảnh thật |
+| Vật tư (MaterialRequest) | 4 | Gắn vào việc mẫu: 2 Đề xuất · 1 Đã duyệt · 1 Thiếu. Trong đó 1 báo thiếu mẫu: `[MẪU] Gạch men 60×60 — thiếu 20 m²` gắn cờ vàng cho người giao |
+| Nghiệm thu (dòng con) | 4 | 3 việc Hoàn thành có kết quả Duyệt (người nghiệm thu: Quản lý, có ngày giờ). 1 việc có lịch sử "Trả lại sửa 1 lần (lý do mẫu: mặt đá bếp chưa phẳng) rồi gửi lại" để test luồng trả lại |
+| Người dùng | 0 | **Không tạo người dùng mẫu.** Người giao / người làm / người nghiệm thu đều dùng tài khoản Quản lý hiện có (theo mẫu 1.1.8: nhiệm vụ giao cho admin hiện có) |
+
+**Tổng dòng gốc: 18** (2 dự án + 12 việc + 4 vật tư) + ~49 dòng con
+(checklist ~36 + ảnh 9 + nghiệm thu 4). Hộp xác nhận tạo mẫu phải ghi
+đúng các số này — đội code cập nhật chữ trong hộp theo số chốt cuối,
+không để số trong hộp lệch số thật tạo ra.
+
+## V1.1-4. Bố cục nhóm "Dữ liệu mẫu" trong S6
+
+Nhóm thu gọn, mở ra thì vùng chính của S6 hiện đúng 1 nhiệm vụ: quản lý
+vòng đời dữ liệu mẫu. Không chia thêm cột trái/phải trong nhóm này.
+
+**Trạng thái A — Chưa có đợt mẫu nào đang bật:**
+- 1 đoạn giải thích ngắn (2–3 dòng, chữ 15px): dữ liệu mẫu để làm gì
+  (test Kanban, nhắc việc, nghiệm thu), gồm những gì (2 dự án, 12 việc,
+  9 ảnh mẫu, 4 vật tư), và cảnh báo "Chỉ dùng để test — có thể xóa toàn
+  bộ trong 1 lần. Dữ liệu thật không bị ảnh hưởng."
+- Bảng kê "Sẽ tạo" (số lượng theo từng loại, theo bảng V1.1-3).
+- Nút duy nhất trong nhóm: **"Tạo dữ liệu mẫu"** (tím `#7C3AED`,
+  cao 48px — nút chính của nhóm). Không có nút xóa ở trạng thái này.
+
+**Trạng thái B — Đang có 1 đợt mẫu đang bật:**
+- Dòng trạng thái: mã đợt `MAU-YYYYMMDD-01` · ngày giờ tạo · người tạo
+  (Quản lý) · tổng dòng gốc (18) · trạng thái "Đang bật".
+- Bảng kê "Đã tạo" (số lượng thực tế theo từng loại, đối chiếu được
+  với bảng V1.1-3).
+- Nút duy nhất trong nhóm: **"Xóa toàn bộ dữ liệu mẫu"** (kiểu nguy
+  hiểm: chữ đỏ `#EF4444`, nền thẻ, viền đỏ mờ — **không** nền đỏ đặc,
+  **không** tím, vì đây không phải nút chính tạo mới mà là hành động
+  phá hủy). Không có nút tạo ở trạng thái này — muốn tạo lại thì xóa
+  đợt cũ trước.
+
+## V1.1-5. Luồng tạo (1 transaction, all-or-nothing)
+
+1. Admin mở S6 → nhóm Dữ liệu mẫu → bấm **"Tạo dữ liệu mẫu"**.
+2. Hộp xác nhận (1 hộp, viết đúng chữ): *"Tạo dữ liệu mẫu? Sẽ tạo
+   18 bản ghi mẫu (2 dự án, 12 việc, 4 vật tư, 9 ảnh mẫu, checklist
+   kèm theo) với tên có tiền tố [MẪU]. Dữ liệu mẫu chỉ dùng để test,
+   có thể xóa toàn bộ trong 1 lần. Dữ liệu thật (nếu có) không bị ảnh
+   hưởng."* [Hủy] [Tạo dữ liệu mẫu]
+3. App tạo trong 1 transaction: đã có đợt đang bật → từ chối (báo rõ
+   "Đã có dữ liệu mẫu, xóa trước khi tạo lại", không tạo đợt thứ 2).
+   Lỗi giữa chừng → rollback toàn bộ, không có đợt nửa vời, báo lỗi đỏ
+   đúng lỗi.
+4. Trong lúc tạo: thanh trạng thái dưới (cao 44px, theo khung chung)
+   hiện "Đang tạo dữ liệu mẫu… %" + nút Hủy. Không khóa toàn app.
+5. Xong: hiện tóm tắt kết quả ngay trong nhóm ("Đã tạo đợt
+   MAU-YYYYMMDD-01 — 18 bản ghi mẫu lúc HH:MM") + link "Xem việc hôm
+   nay" (sang S0, lúc này đã có việc mẫu để xem).
+
+## V1.1-6. Luồng xóa (xác nhận + kiểm tra nhiễm + xóa 1 transaction)
+
+1. Admin mở S6 → nhóm Dữ liệu mẫu → bấm **"Xóa toàn bộ dữ liệu mẫu"**.
+2. Hộp xác nhận (1 hộp, viết đúng chữ): *"Xóa toàn bộ dữ liệu mẫu
+   của đợt MAU-YYYYMMDD-01 (18 bản ghi)? Hành động này không thể hoàn
+   tác. Dữ liệu thật không bị ảnh hưởng."* [Hủy] [Xóa toàn bộ]
+3. **Kiểm tra nhiễm trước khi xóa** (chặn xóa nhầm dữ liệu thật): app
+   kiểm tra có dòng **thật** nào tham chiếu tới thực thể mẫu không —
+   VD: việc thật thuộc dự án mẫu; ảnh thật gắn vào việc mẫu; vật tư
+   thật gắn vào việc mẫu; nghiệm thu thật trên việc mẫu.
+   - Nếu có → **từ chối xóa** + hiện danh sách chặn cụ thể (loại + mã
+     + số lượng, VD "2 ảnh thật trên việc mẫu [MẪU] Lắp tủ bếp dưới
+     (TT-000005)"). Người dùng phải xóa / dời các dòng thật đó trước
+     rồi mới xóa mẫu. App không bao giờ tự xóa dòng thật.
+   - Nếu không → cho xóa.
+4. Xóa trong 1 transaction theo thứ tự ngược với lúc tạo (nghiệm thu →
+   ảnh mẫu + file ảnh → checklist → vật tư → việc → dự án), chỉ xóa
+   dòng có `SampleBatchId` = Id đợt. Dòng mẫu nào người dùng đã xóa
+   tay trước thì bỏ qua (xóa lũy đẳng — chạy lại không lỗi). Dòng mẫu
+   bị sửa tên vẫn xóa được, vì xóa theo Id, không theo tên.
+5. Xong: header đợt chuyển sang `Đã xóa`, ghi ngày giờ xóa + số dòng
+   đã xóa (giữ lại header làm vết audit, không xóa header). Hiện tóm
+   tắt ("Đã xóa 18 bản ghi mẫu của đợt MAU-… — dữ liệu thật còn
+   nguyên"). App về đúng trạng thái trước khi tạo: S0 hiện lại empty
+   state V1 nếu không còn việc thật nào.
+
+## V1.1-7. Nhận diện mẫu toàn app (không bao giờ nhầm với thật)
+
+| Nơi | Cách hiện |
+|---|---|
+| Banner toàn app | Khi có đợt đang bật, dải mỏng cao **40px** ngay dưới thanh trên, nền thẻ `#1E222D`, viền trái vàng `#F59E0B` 3px, chữ 14px: "Đang hiển thị dữ liệu mẫu — đợt MAU-YYYYMMDD-01 (18 bản ghi) — [Xóa dữ liệu mẫu]" (chữ "Xóa dữ liệu mẫu" là link chữ đỏ, bấm vào sang nhóm Dữ liệu mẫu trong S6). Banner hiện trên mọi màn cho tới khi xóa xong |
+| Huy hiệu MẪU | Chip **"MẪU"** cạnh mã/tiêu đề trong mọi danh sách (S0, S1, S2, S4) và đầu S3: nền vàng `#F59E0B`, chữ đen `#0F1117`, 13px đậm, bo 4px. Không dùng nền cyan (cyan chỉ cho tiến độ) |
+| Tiền tố [MẪU] | Tên dự án + tiêu đề việc mẫu luôn có tiền tố `"[MẪU] "` (VD `[MẪU] Lắp tủ bếp dưới`). Tiền tố sống sót khi xuất in/PDF — nơi huy hiệu không render được. Tiền tố do hệ thống giữ: người dùng sửa tiêu đề việc mẫu thì app giữ lại tiền tố khi lưu, không cho gỡ tay |
+| Màu chữ | **Không** làm chữ mẫu nhạt hơn. Chữ mẫu giữ đúng màu chữ chính `#F2F4F8` / chữ phụ `#C6CBD8` như dữ liệu thật (tương phản tối thiểu 4.5:1). Phân biệt mẫu với thật chỉ bằng tiền tố + huy hiệu, không bằng chữ mờ |
+| Bản in (S4) | Danh sách in có dòng mẫu thì in thêm dòng "BẢN MẪU — KHÔNG CÓ GIÁ TRỊ THẬT" ở đầu trang |
+| Thẻ việc mẫu | Thẻ việc mẫu trông như thẻ việc thật, chỉ thêm chip MẪU + tiền tố. Không sơn cả thẻ bằng màu khác |
+
+## V1.1-8. Tương tác với các màn V1 khi có mẫu
+
+- **S0 Việc hôm nay:** việc mẫu lọt vào đúng nhóm nhắc việc của nó
+  (quá hạn / hôm nay / sắp tới) như việc thật, kèm chip MẪU. Người test
+  bấm Bắt đầu / Chụp ảnh / Hoàn thành trên việc mẫu được như việc thật
+  — đó chính là mục đích test.
+- **S1 Danh sách việc:** thêm 1 bộ lọc "Chỉ hiện dữ liệu mẫu" /
+  "Ẩn dữ liệu mẫu" (mặc định: hiện cả hai, vì đang test). Tìm theo mã
+  mẫu vẫn ra (VD "TT-000005").
+- **S2 Kanban:** thẻ mẫu nằm đúng cột giai đoạn của nó, kèm chip MẪU.
+  Kéo-thả thẻ mẫu được như thẻ thật.
+- **S3 Chi tiết việc:** việc mẫu hiện đủ checklist, ảnh mẫu (ghi rõ
+  "Ảnh mẫu — giữ chỗ"), vật tư mẫu, nghiệm thu mẫu. Ảnh mẫu không được
+  dùng làm bằng chứng nghiệm thu thật — khi việc mẫu được duyệt thì đó
+  là duyệt mẫu, không có giá trị thật.
+- **S4 Tổng quan dự án:** dự án mẫu có đủ 4 thẻ số + danh sách việc;
+  số liệu tổng quan tính cả mẫu (vì đang test) — banner + chip MẪU
+  nhắc người xem đó là số mẫu.
+- **S6 Sao lưu:** sao lưu file DB khi đang có mẫu thì bản sao lưu chứa
+  cả mẫu (trạng thái đợt mẫu giữ nguyên như lúc sao lưu). Khôi phục từ
+  bản đó thì đợt mẫu về đúng trạng thái lúc sao lưu. Không có sao lưu
+  riêng cho mẫu.
+- **Web điện thoại (thợ):** thợ thấy tiền tố `[MẪU]` + chip MẪU trên
+  mọi việc mẫu, cập nhật việc mẫu được như việc thật (để test luồng
+  thợ). Thợ **không** thấy nhóm Dữ liệu mẫu trong Cài đặt, không thấy
+  nút tạo/xóa.
+
+## V1.1-9. Những gì Gemini tổng hợp sai — đã sửa trong bản này
+
+1. **Gemini xếp nhóm mẫu thành 3 vùng (menu phụ trái + thẻ giữa +
+   hướng dẫn phải). SAI.** S6 đã có đủ 3 vùng (thanh trên + sidebar +
+   vùng chính); nhóm mẫu chỉ là 1 nhóm thu gọn trong vùng chính, không
+   thêm menu phụ, không thêm cột hướng dẫn.
+2. **Gemini nói nút xóa là "Màu Đỏ/Cam" (nút chính đỏ). SAI quy tắc
+   màu.** Nút xóa là kiểu nguy hiểm (chữ đỏ, nền thẻ), không phải nút
+   chính tím, không nền đỏ đặc, không màu cam (mục V1.1-4).
+3. **Gemini bắt nhập chữ "XOA" để xác nhận xóa. KHÔNG có trong mẫu
+   1.1.8.** Bản này dùng 1 hộp xác nhận đúng chữ + kiểm tra nhiễm
+   (mục V1.1-6), không bắt gõ chữ xác nhận.
+4. **Gemini nói banner "dải mỏng 24px màu Cyan". SAI.** Banner cao
+   40px, nền thẻ, viền trái vàng (mục V1.1-7). Cyan chỉ cho tiến độ.
+5. **Gemini nói huy hiệu MẪU "nền Cyan, chữ trắng" và "chữ dự án mẫu
+   nhạt hơn 20%". SAI cả hai.** Huy hiệu nền vàng, chữ đen; chữ mẫu
+   giữ đúng màu chữ chuẩn, không làm nhạt (mục V1.1-7) — chữ nhạt vi
+   phạm tương phản tối thiểu 4.5:1.
+6. **Gemini nói số dòng "25 dòng" / "05 việc/dự án" không khớp nhau,
+   và đặt nút tạo mẫu lên màn trống S0. SAI.** Số chốt trong bản này:
+   18 dòng gốc (2 dự án + 12 việc + 4 vật tư) + ~49 dòng con
+   (mục V1.1-3). Nút tạo mẫu chỉ ở S6, không ở S0 (mục V1.1-2).
+7. **Gemini không nêu kiểm tra nhiễm cụ thể và xóa lũy đẳng.** Bản này
+   bổ sung đầy đủ ở mục V1.1-6.
+
+## V1.1-10. KHÔNG làm ở V1.1 — chốt cứng
+
+- Không tự seed dưới mọi hình thức (cài đặt, migrate, lần chạy đầu,
+  `DataSeeder`). Không dùng AI tạo dữ liệu mẫu.
+- Không thêm dashboard (làm sau ở V1.2 — màn mới, không sửa S0/S4).
+- Không thêm kho (phiếu nhập/xuất/chuyển/kiểm kê/tồn kho) hay báo giá /
+  hợp đồng trong Task Tracker Pro. Nhu cầu "vật tư này còn hay hết" đã
+  có ở V1 (xem + báo thiếu); tồn kho và báo giá/hợp đồng chỉ cầu nối
+  đọc từ InteriorERP ở V2, theo P3.
+- Không tạo người dùng / vai trò mẫu. Không tạo dữ liệu cho module ẩn.
+- Không đổi định nghĩa số liệu, trạng thái, mã việc (`TT-000001`),
+  hay quy tắc ảnh bắt buộc khi tạo mẫu. Không đổi hành vi DB trống
+  (dashboard 0 vẫn đúng khi chưa có mẫu).
+- Không thêm thư viện mới chỉ vì dữ liệu mẫu.
+
+## V1.1-11. Câu hỏi cho Giám đốc / Chủ tịch (đội thiết kế không tự quyết)
+
+1. **Số lượng đợt mẫu (V1.1-3):** 2 dự án + 12 việc + 4 vật tư + 9 ảnh
+   mẫu có duyệt không, hay muốn gọn hơn (1 dự án + 6 việc) / đầy hơn
+   (3 dự án)? Đề xuất: duyệt như bảng.
+2. **Ảnh mẫu giữ chỗ:** dùng khung màu + chữ "[MẪU]" do đội code tạo
+   tại chỗ có duyệt không, hay muốn dùng ảnh thật chụp tại 1 công
+   trình mẫu? Đề xuất: khung giữ chỗ (không giả vờ là ảnh thật).
+3. **Quyền tạo/xóa mẫu:** chỉ Admin (Quản lý) như bản này, hay mở thêm
+   cho vai trò quản lý dự án? Đề xuất: chỉ Admin.
+4. **Tạo mẫu chỉ trên WPF desktop** (V1.1) có duyệt không, hay cần cả
+   trên Web? Đề xuất: chỉ WPF (Web là màn của thợ).
+5. **Tên đợt mẫu `MAU-YYYYMMDD-01`** có duyệt không?
+
+---
+
+*Hết phần bổ sung V1.1. Chỉ làm thiết kế + tài liệu, không viết code.
 Bàn giao qua Giám đốc để trình Chủ tịch Trần duyệt.*

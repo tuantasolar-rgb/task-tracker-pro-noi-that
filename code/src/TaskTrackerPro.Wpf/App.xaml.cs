@@ -16,6 +16,8 @@ public static class AppState
     public static PhotoService Photos = null!;
     public static WebApi Web = null!;
     public static MainWindow Main = null!;
+    /// <summary>V1.1: dịch vụ dữ liệu mẫu (chỉ Admin dùng, chỉ chạy khi bấm nút — không tự seed).</summary>
+    public static SampleDataService Samples = null!;
     public static DateTime LastSavedAt { get; set; } = DateTime.Now;
 
     public static void MarkSaved() => LastSavedAt = DateTime.Now;
@@ -105,6 +107,8 @@ public partial class App : Application
         var current = users.First();
         AppState.Tasks = new TaskService(db, current);
         AppState.Photos = new PhotoService(AppState.Tasks);
+        // V1.1: dữ liệu mẫu dùng ảnh giữ chỗ do WPF render tại chỗ (không ảnh thật).
+        AppState.Samples = new SampleDataService(db, AppState.Tasks, AppState.Photos, SamplePlaceholderImage.Create);
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
         try

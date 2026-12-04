@@ -25,6 +25,11 @@ public partial class TaskListView : UserControl, IRefreshable
         foreach (var p in Enum.GetValues<Priority>())
             PriorityFilter.Items.Add(new ComboBoxItem { Content = PriorityNames.NameOf(p), Tag = p });
         ProjectFilter.SelectedIndex = 0; UserFilter.SelectedIndex = 0; StatusFilter.SelectedIndex = 0; PriorityFilter.SelectedIndex = 0;
+        // V1.1: lọc dữ liệu mẫu — mặc định hiện cả thật lẫn mẫu.
+        SampleFilterBox.Items.Add(new ComboBoxItem { Content = "Hiện cả thật và mẫu", Tag = SampleFilter.All });
+        SampleFilterBox.Items.Add(new ComboBoxItem { Content = "Chỉ hiện dữ liệu mẫu", Tag = SampleFilter.OnlySamples });
+        SampleFilterBox.Items.Add(new ComboBoxItem { Content = "Ẩn dữ liệu mẫu", Tag = SampleFilter.OnlyReal });
+        SampleFilterBox.SelectedIndex = 0;
     }
 
     public void Refresh()
@@ -53,6 +58,7 @@ public partial class TaskListView : UserControl, IRefreshable
             Overdue = OverdueOnly.IsChecked == true ? true : null,
             WaitingApproval = WaitingOnly.IsChecked == true ? true : null,
             Search = SearchBox.Text,
+            Sample = (SampleFilterBox.SelectedItem as ComboBoxItem)?.Tag as SampleFilter? ?? SampleFilter.All,
             Page = _page, PageSize = 50
         };
         var (items, total) = svc.ListTasks(f);

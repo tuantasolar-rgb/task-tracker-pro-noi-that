@@ -22,7 +22,7 @@ có ảnh tiến độ, có vật tư liên quan — và có bằng chứng khi 
 **Vấn đề nó giải quyết:** hiện tại việc giao việc nằm rải rác ở Zalo, giấy,
 Excel, trí nhớ. Việc ẩn (điện nước đi ngầm), việc thay đổi bằng miệng, ảnh
 không gắn với đúng đầu việc là 3 nguồn tranh chấp và trễ tiến độ thường gặp
-nhất. Giao việc v1 của InteriorERP chỉ giải được một nửa: giao + nhắc việc,
+nhất. Giao việc v1 của ERP cũ chỉ giải được một nửa: giao + nhắc việc,
 chưa có ảnh tiến độ, checklist, vật tư, nghiệm thu.
 
 **Phạm vi V1 (đề xuất):** dự án → công việc → checklist → ảnh tiến độ
@@ -34,7 +34,7 @@ Desktop offline-first, tiếng Việt, miễn phí mặc định, chạy máy y�
 email/SMS/push, AI/VR, báo cáo tài chính. Xem mục 7.3.
 
 **Điểm cần Trần chốt (mục 11):** (1) độc lập hay tích hợp vào module Giao
-việc của InteriorERP; (2) nền tảng; (3) có app mobile cho thợ ở V1 hay chỉ
+việc của ERP cũ; (2) nền tảng; (3) có app mobile cho thợ ở V1 hay chỉ
 desktop + Web; (4) lưu ảnh ở đâu, giới hạn ra sao.
 
 ---
@@ -49,13 +49,12 @@ desktop + Web; (4) lưu ảnh ở đâu, giới hạn ra sao.
   giá/FAQ chính thức qua kết quả tìm kiếm ngày 02/12/2026 (xem mục Nguồn).
   Giá có thể đổi — ghi rõ ngày kiểm chứng, không dùng giá này để lập ngân
   sách mà không kiểm tra lại.
-- **Nguồn nội bộ đã đọc:** `~/workspace/interior-erp/GIAO-VIEC-SPEC.md`
-  (Giao việc v1: thực thể `TaskAssignment`, mã `NV-000001`, luồng
-  Todo → InProgress → Done/Cancelled, 3 mã quyền `ASSIGNMENT_*`,
-  nhắc việc chỉ trong app, Web-only ở v1).
+- **Nguồn nội bộ đã đọc:** đặc tả nội bộ của module Giao việc cũ
+  (Giao việc v1: luồng trạng thái cơ bản, nhắc việc chỉ trong app,
+  Web-only ở v1).
 - **CHƯA XÁC MINH — không được coi là sự thật khi giao code:**
-  1. Động cơ DB thật của InteriorERP (đặc tả chỉ nhắc `AppDbContext`,
-     không nêu rõ SQL Server hay SQLite trong các file đã đọc).
+  1. Động cơ DB thật của ERP cũ (đặc tả đã đọc không nêu rõ
+     SQL Server hay SQLite).
   2. Giá ClickUp hiện tại (xem mục 1.4 — các nguồn tháng 8 và tháng 11/2026
      mâu thuẫn nhau, hãng đã đổi tên gói).
   3. Giới hạn gói miễn phí của Todoist cho nhóm (Gemini nói "thường chỉ
@@ -180,7 +179,7 @@ chứng nghiệm thu** — chứ không phải nhiều tính năng hơn ClickUp/
 
 ## 2. Đội thi công / thiết kế nội thất thực sự cần theo dõi gì
 
-### 2.1. Chuỗi nghiệp vụ (kế thừa InteriorERP)
+### 2.1. Chuỗi nghiệp vụ (kế thừa ERP cũ)
 
 Khách hàng → Báo giá → Hợp đồng → Dự án → Đặt hàng (PO) → Kho/Vật tư →
 Thi công → Nghiệm thu → Thanh toán. Task Tracker Pro sống ở khâu
@@ -203,12 +202,12 @@ dự án + vật tư từ các khâu trước, thay vì bắt người dùng nh�
 |---|---|---|
 | Dự án + vị trí (VD: Chung cư X — Phòng khách) | Bắt buộc | Vị trí là phòng/khu vực, không chỉ tên dự án chung |
 | Tiêu đề việc | Bắt buộc | Ngắn, động từ + đối tượng: "Lắp tủ bếp dưới" |
-| Người làm chính (+ người hỗ trợ, tùy chọn) | Bắt buộc | Link tài khoản người dùng, không gõ text tự do (bài học từ `ProjectTask` của InteriorERP: text tự gõ thì không lọc được "việc của tôi", không nhắc đúng người) |
+| Người làm chính (+ người hỗ trợ, tùy chọn) | Bắt buộc | Link tài khoản người dùng, không gõ text tự do (bài học từ bảng việc của ERP cũ: text tự gõ thì không lọc được "việc của tôi", không nhắc đúng người) |
 | Người giao | Tự lấy từ tài khoản đăng nhập | Không cho chọn người giao khác để khỏi giả mạo (theo quy ước Giao việc) |
-| Hạn bắt đầu / hạn xong | Hạn xong bắt buộc ở V1; hạn bắt đầu tùy chọn | Quá hạn tính theo ngày (quy ước UTC như InteriorERP — ghi rõ giới hạn lệch ngày vào ban đêm, xem mục 10) |
+| Hạn bắt đầu / hạn xong | Hạn xong bắt buộc ở V1; hạn bắt đầu tùy chọn | Quá hạn tính theo ngày (quy ước UTC như ERP cũ — ghi rõ giới hạn lệch ngày vào ban đêm, xem mục 10) |
 | Trạng thái | Bắt buộc | Đề xuất V1: Mới → Đang làm → Chờ nghiệm thu → Hoàn thành; + Hủy (giữ lịch sử, không xóa). Mở lại được từ Hoàn thành → Đang làm khi làm nhầm |
 | Ưu tiên | Bắt buộc, mặc định Thường | Thấp / Thường / Cao |
-| Checklist (việc con) | Tùy chọn | VD sơn: Bả → Xả nhám → Sơn lót → Sơn phủ. Tick từng bước, % xong = số bước đã tick / tổng bước (không nhập tay % như `ProjectTask`) |
+| Checklist (việc con) | Tùy chọn | VD sơn: Bả → Xả nhám → Sơn lót → Sơn phủ. Tick từng bước, % xong = số bước đã tick / tổng bước (không nhập tay %) |
 | Ảnh tiến độ | Bắt buộc khi bấm Hoàn thành | Ít nhất 1 ảnh "sau khi xong"; việc ẩn bắt buộc ảnh "trước khi lấp". Mỗi ảnh có ngày giờ + người chụp + ghi chú ngắn |
 | Vật tư liên quan | Tùy chọn | Link tới vật tư trong kho/PO (xem, không sửa kho từ đây ở V1); + nút "Đề xuất vật tư / Báo thiếu vật tư" nhanh từ công trường |
 | Ghi chú thay đổi (change note) | Khi có thay đổi | Khách đổi thiết kế bằng miệng → phải ghi lại thành văn bản + ảnh xác nhận, nếu không khi tính tiền sẽ tranh cãi. Đây là trường riêng, không trộn vào ghi chú chung |
@@ -253,7 +252,7 @@ chiếu tại công trình khi không có máy.
 **Để V2 (không làm ở V1):** Gantt/timeline; nhiệm vụ lặp lại theo lịch;
 bình luận + file đính kèm ngoài ảnh; mẫu việc; báo cáo tiến độ theo dự án;
 badge số lượng trên sidebar; nhắc qua email/push (cần hạ tầng gửi + job
-nền — hiện InteriorERP chưa có hạ tầng này, xem GIAO-VIEC-SPEC mục 0);
+nền — hiện ERP cũ chưa có hạ tầng này, xem đặc tả Giao việc cũ mục 0);
 đồng bộ nhiều máy qua mạng nội bộ/cloud (xem mục 4.4).
 
 **Không làm (kể cả V2, trừ khi Trần đổi ý):** kế toán chuyên sâu, chấm
@@ -262,11 +261,11 @@ quan trọng vào app), AI/VR.
 
 ---
 
-## 3. So với module Giao việc của InteriorERP — điểm giao và điểm khác
+## 3. So với module Giao việc của ERP cũ — điểm giao và điểm khác
 
-| Mặt | Giao việc v1 (InteriorERP, đã có đặc tả) | Task Tracker Pro (sản phẩm này) |
+| Mặt | Giao việc v1 (ERP cũ, đã có đặc tả) | Task Tracker Pro (sản phẩm này) |
 |---|---|---|
-| Thực thể | `TaskAssignment`, mã `NV-000001` | Task theo dõi thi công, mã đề xuất `TT-000001` (chốt khi duyệt — giữ quy ước mã 6 số như `PO-`/`PN-`/`NV-`) |
+| Thực thể | Thực thể việc giao riêng, mã riêng | Task theo dõi thi công, mã đề xuất `TT-000001` (chốt khi duyệt — giữ quy ước mã 6 số) |
 | Trạng thái | Todo / InProgress / Done / Cancelled | Mới / Đang làm / Chờ nghiệm thu / Hoàn thành / Hủy (+ mở lại) |
 | Người giao / nhận | Có, link `User` | Có, link `User` — dùng chung khái niệm, không gõ text tự do |
 | Hạn + nhắc việc | Có, nhắc trong app (quá hạn / hôm nay / 1–3 ngày tới), không email/push | Kế thừa đúng cơ chế nhắc này; thêm nhắc "chờ nghiệm thu quá lâu" và "thiếu vật tư" |
@@ -275,8 +274,8 @@ quan trọng vào app), AI/VR.
 | Vật tư | Không có | Có (xem + đề xuất/báo thiếu; không sửa kho ở V1) |
 | Nghiệm thu | Không có (Done là xong) | Có cửa nghiệm thu Duyệt / Trả lại sửa |
 | Bình luận, đính kèm ngoài ảnh, import Excel, task lặp lại | Không làm ở v1 | Không làm ở V1 (để V2) — trùng nhau, không được tự thêm |
-| Nền tảng v1 | Web-only (`/tasks`), WPF chưa có | Xem mục 4 — phụ thuộc phương án Trần chọn |
-| Quyền | 3 mã `ASSIGNMENT_VIEW/CREATE/EDIT` | Nếu tích hợp: tái dùng + thêm mã cho nghiệm thu/ảnh/vật tư (chốt khi duyệt). Nếu độc lập: quyền riêng, đơn giản hơn (xem mục 8) |
+| Nền tảng v1 | Web-only, WPF chưa có | Xem mục 4 — phụ thuộc phương án Trần chọn |
+| Quyền | 3 mã quyền riêng cho xem/tạo/sửa | Nếu tích hợp: tái dùng + thêm mã cho nghiệm thu/ảnh/vật tư (chốt khi duyệt). Nếu độc lập: quyền riêng, đơn giản hơn (xem mục 8) |
 
 **Kết luận phần này:** Giao việc là "giao + nhắc". Task Tracker Pro là
 "giao + làm + chứng minh đã làm + nghiệm thu". Hai cái chồng nhau ở
@@ -296,20 +295,19 @@ Tiêu chí chấm (theo thứ tự): (1) desktop offline-first, (2) chạy máy 
 
 | Phương án | Offline | Máy yếu | Dev / đóng gói | Giấy phép | Nhận xét |
 |---|---|---|---|---|---|
-| **A1. WPF + SQLite, app desktop Windows** | Tốt nhất — dữ liệu ở file SQLite trên máy, không cần mạng | Tốt nhất — WPF nhẹ, RAM thấp, chạy mượt Intel UHD (ước tính, cần test máy thật) | Thấp–vừa: đội đã quen WPF qua InteriorERP (WPF có sẵn ở đó, dù Web mới là chính); đóng gói 1 file cài như các app khác của công ty | An toàn (MIT/Apache cho thư viện thường dùng) | Nhẹ nhất, đúng tiêu chí offline + máy yếu. Nhược: UI hiện đại kém hơn web; chỉ Windows; không dùng chung code với phần Web của InteriorERP |
-| **A2. Tái dùng stack InteriorERP: React Web + API .NET 9, chạy local trên 1 máy** | Được nếu đóng gói kèm server local + DB local; nhưng nặng hơn A1 và dễ lỗi cài đặt hơn | Trung bình — chạy cả trình duyệt + API nền | Vừa: tái dùng được nhiều code/quy ước (quyền, audit, mã sinh) nếu đi hướng tích hợp (mục 8) | An toàn | Chỉ hợp lý khi Trần chọn tích hợp (P2). Không nên chọn A2 cho bản độc lập chỉ vì "giống stack" |
+| **A1. WPF + SQLite, app desktop Windows** | Tốt nhất — dữ liệu ở file SQLite trên máy, không cần mạng | Tốt nhất — WPF nhẹ, RAM thấp, chạy mượt Intel UHD (ước tính, cần test máy thật) | Thấp–vừa: đội đã quen WPF qua ERP cũ (WPF có sẵn ở đó, dù Web mới là chính); đóng gói 1 file cài như các app khác của công ty | An toàn (MIT/Apache cho thư viện thường dùng) | Nhẹ nhất, đúng tiêu chí offline + máy yếu. Nhược: UI hiện đại kém hơn web; chỉ Windows; không dùng chung code với phần Web của ERP cũ |
+| **A2. Tái dùng stack của ERP cũ (Web + API, chạy local trên 1 máy)** | Được nếu đóng gói kèm server local + DB local; nhưng nặng hơn A1 và dễ lỗi cài đặt hơn | Trung bình — chạy cả trình duyệt + API nền | Vừa: tái dùng được nhiều code/quy ước (quyền, audit, mã sinh) nếu đi hướng tích hợp (mục 8) | An toàn | Chỉ hợp lý khi Trần chọn tích hợp (P2). Không nên chọn A2 cho bản độc lập chỉ vì "giống stack" |
 | **B. .NET MAUI / WinUI 3** | Tốt | Trung bình — WinUI 3 tốn tài nguyên hơn WPF trên máy cũ | Trung bình; MAUI/WinUI còn lỗi vặt trên Windows cũ (theo tổng hợp Gemini) | An toàn (MIT) | Không ưu tiên cho máy yếu; để vòng sau nếu cần chạy đa nền tảng |
 | **C. Tauri (web UI + Rust, WebView2 hệ thống) + SQLite** | Tốt | Tốt — nhẹ hơn Electron nhiều vì dùng WebView2 có sẵn | Trung bình — cần biết JS + một ít Rust; đội hiện chưa có kinh nghiệm Tauri đã kiểm chứng | An toàn (MIT/Apache) | Phương án dự phòng tốt nếu muốn UI hiện đại mà vẫn nhẹ; cần vòng thử nghiệm nhỏ trước khi chốt |
 | **D. Web app + server local (Node/Docker) trên 1 máy** | Kém — cần cài môi trường, dễ lỗi với người không rành kỹ thuật | Kém — chạy cả browser + server nền, máy 4 GB dễ lag | Cao — khó đóng gói installer 1 chạm | Tùy framework | **Không khuyến nghị** cho người dùng cuối là đội thi công |
 | **E. Electron** | Tốt | Kém — Electron nặng, RAM cao | Thấp (web tech quen thuộc) | An toàn | **Không khuyến nghị** cho máy yếu — đúng tiêu chí thì loại |
 
 **Đính chính quan trọng:** tổng hợp Gemini gọi WPF + SQLite là "stack
-InteriorERP". Điều này **chưa đúng hoàn toàn**: InteriorERP MVP là
-Web-first (React + API .NET 9), WPF chỉ là phần đi sau V1 Web. Vì vậy
-trong tài liệu này A1 được trình bày là "stack desktop nhẹ, đội đã biết
-WPF", không phải "tái dùng stack InteriorERP". Động cơ DB của InteriorERP
-cũng chưa xác minh (mục Phương pháp) — đội code không được giả định là
-SQLite khi làm phương án tích hợp.
+của ERP cũ". Điều này **chưa đúng hoàn toàn**: ERP cũ là Web-first,
+WPF chỉ là phần đi sau V1 Web. Vì vậy trong tài liệu này A1 được trình
+bày là "stack desktop nhẹ, đội đã biết WPF", không phải "tái dùng stack
+ERP cũ". Động cơ DB của ERP cũ cũng chưa xác minh (mục Phương pháp) —
+đội code không được giả định là SQLite khi làm phương án tích hợp.
 
 ### 4.2. Học từ mã nguồn mở — ranh giới đỏ
 
@@ -340,7 +338,7 @@ mới gặp mạng). Các lựa chọn để V2, không hứa ở V1:
 (a) file SQLite + sao lưu/copy tay (đơn giản nhất, dễ mất mát);
 (b) đồng bộ qua mạng nội bộ/LAN khi về văn phòng;
 (c) server trung tâm tự host (đi ngược "miễn phí mặc định, không server");
-(d) dùng chung DB của InteriorERP nếu tích hợp (P2) — đây là lợi thế lớn
+(d) dùng chung DB của ERP cũ nếu tích hợp (P2) — đây là lợi thế lớn
 nhất của phương án tích hợp, xem mục 8.
 **V1 chốt:** 1 máy 1 DB, có xuất/import + sao lưu file. Không hứa đồng bộ
 thời gian thực ở V1.
@@ -382,15 +380,15 @@ vòng đặc tả sau khi Trần duyệt hướng đi.
 
 | Thực thể | Trường chính | Liên hệ |
 |---|---|---|
-| Project (Dự án) | Id, Code, Tên, Khách hàng, Địa chỉ/công trình, Ngày bắt đầu/kết thúc, Trạng thái, Người phụ trách | 1–n Task; link tới Khách hàng/Hợp đồng của InteriorERP nếu tích hợp |
+| Project (Dự án) | Id, Code, Tên, Khách hàng, Địa chỉ/công trình, Ngày bắt đầu/kết thúc, Trạng thái, Người phụ trách | 1–n Task; link tới Khách hàng/Hợp đồng của ERP cũ nếu tích hợp |
 | Task (Công việc) | Id, Code `TT-000001`, Tiêu đề, Mô tả, ProjectId, Vị trí (phòng/khu vực), AssignerId, AssigneeId, Priority, Status, DueDate, StartDate, CompletedAt, CreatedAt/UpdatedAt | n–1 Project; n–1 User (giao/nhận); 1–n ChecklistItem, Photo, MaterialRequest, ChangeNote, Approval |
 | ChecklistItem | Id, TaskId, Tiêu đề, Thứ tự, IsDone, DoneAt, DoneBy | n–1 Task |
 | Photo | Id, TaskId, Đường dẫn file/thumbnail, Loại (Trước/Trong/Sau), Chụp lúc, Người chụp, Ghi chú | n–1 Task; file lưu ngoài DB, DB chỉ lưu đường dẫn + metadata (tránh phình file DB) |
 | MaterialRequest | Id, TaskId, Tên vật tư, Số lượng, Đơn vị, Trạng thái (Đề xuất / Đã duyệt / Đã xuất kho / Thiếu), Người đề xuất, Ngày đề xuất | n–1 Task; link tới kho/PO nếu tích hợp |
 | ChangeNote | Id, TaskId, Nội dung thay đổi, Ảnh xác nhận, Người ghi, Ngày ghi | n–1 Task |
 | Approval (Nghiệm thu) | Id, TaskId, Người nghiệm thu, Kết quả (Duyệt / Trả lại sửa), Lý do, Ngày nghiệm thu | n–1 Task |
-| User / Role | Tái dùng tài khoản + vai trò của InteriorERP nếu tích hợp; nếu độc lập thì bảng người dùng riêng, tối giản (tên, vai trò, tài khoản đang hoạt động hay không) | — |
-| AuditLog | Ai, làm gì (tạo/sửa/bắt đầu/hoàn thành/nghiệm thu/hủy/mở lại), lúc nào, snapshot đủ trường | Theo mẫu AuditLog sẵn có của InteriorERP nếu tích hợp |
+| User / Role | Tái dùng tài khoản + vai trò của ERP cũ nếu tích hợp; nếu độc lập thì bảng người dùng riêng, tối giản (tên, vai trò, tài khoản đang hoạt động hay không) | — |
+| AuditLog | Ai, làm gì (tạo/sửa/bắt đầu/hoàn thành/nghiệm thu/hủy/mở lại), lúc nào, snapshot đủ trường | Theo mẫu AuditLog sẵn có của ERP cũ nếu tích hợp |
 
 **Quy ước kế thừa (nếu tích hợp):** mã sinh tăng tuần tự 6 số; ngày so
 sánh theo ngày UTC (ghi rõ giới hạn lệch ngày ban đêm); không xóa việc —
@@ -439,7 +437,7 @@ theo quy ước chung, trừ khi Trần chốt đổi).
 
 ---
 
-## 8. Quan hệ với module Giao việc của InteriorERP — 3 phương án, Trần quyết
+## 8. Quan hệ với module Giao việc của ERP cũ — 3 phương án, Trần quyết
 
 > **Không tự quyết.** Phần này chỉ trình bày phương án + ưu/nhược điểm.
 > Phòng Nghiên cứu không chọn thay Chủ tịch.
@@ -447,28 +445,28 @@ theo quy ước chung, trừ khi Trần chốt đổi).
 ### P1 — Sản phẩm độc lập hoàn toàn
 
 **Làm gì:** app riêng, DB riêng, tài khoản riêng, mã `TT-000001` riêng.
-Giao việc của InteriorERP giữ nguyên, không đụng tới. Sau này có thể thêm
+Giao việc của ERP cũ giữ nguyên, không đụng tới. Sau này có thể thêm
 xuất/import để chuyển việc qua lại (không hứa ở V1).
 
 | Ưu điểm | Nhược điểm |
 |---|---|
-| Làm nhanh nhất, không chờ vòng Giao việc / Thông tin công ty / sidebar hover; không xung đột code với InteriorERP | Người dùng có 2 nơi giao việc: Giao việc trong ERP + Task Tracker — dễ nhập trùng, dễ quên việc nằm ở đâu |
+| Làm nhanh nhất, không chờ vòng Giao việc / Thông tin công ty / sidebar hover; không xung đột code với ERP cũ | Người dùng có 2 nơi giao việc: Giao việc trong ERP + Task Tracker — dễ nhập trùng, dễ quên việc nằm ở đâu |
 | Chọn nền tảng nhẹ nhất (A1 WPF + SQLite) không bị ràng buộc stack Web của ERP | Tài khoản, dự án, vật tư phải nhập lại (hoặc đồng bộ tay); không đọc được báo giá/hợp đồng/kho thật |
 | Bán riêng được ngay như 1 sản phẩm độc lập, giá/key riêng | Bảo trì 2 sản phẩm song song; sửa 1 khái niệm (VD trạng thái việc) phải sửa 2 nơi |
 | Rủi ro thấp với dữ liệu ERP đang chạy (không chạm DB ERP) | Đồng bộ sau này tốn thêm 1 vòng; nếu sau này mới quyết gộp thì công gộp lớn hơn làm chung từ đầu |
 
-### P2 — Tích hợp vào InteriorERP, mở rộng module Giao việc
+### P2 — Tích hợp vào ERP cũ, mở rộng module Giao việc
 
 **Làm gì:** Task Tracker là module mở rộng của Giao việc: tái dùng
-`TaskAssignment` làm lõi (hoặc mở rộng nó thành Task đầy đủ — chốt kỹ
-thuật ở vòng đặc tả, không phá `ProjectTask` trong Dự án), tái dùng tài
+thực thể việc giao hiện có làm lõi (hoặc mở rộng nó thành Task đầy đủ
+— chốt kỹ thuật ở vòng đặc tả, không phá bảng việc trong Dự án), tái dùng tài
 khoản/quyền/dự án/kho của ERP, thêm checklist + ảnh + vật tư + nghiệm thu.
 Route Web `/tasks` mở rộng; WPF theo quyết định riêng sau khi Web chạy.
 
 | Ưu điểm | Nhược điểm |
 |---|---|
-| Một nơi duy nhất giao + theo dõi + nghiệm thu — không trùng việc, không nhập lại dự án/người/vật tư | Chậm nhất để bắt đầu: phải chờ vòng Thông tin công ty + sidebar hover xong (cùng đụng `Layout.jsx`, `auth.jsx`, menu) theo thứ tự đã chốt ở GIAO-VIEC-SPEC mục 6 |
-| Tái dùng quyền (`ASSIGNMENT_*` + thêm mã nghiệm thu/ảnh), AuditLog, nhắc việc, tài khoản — ít code mới về hạ tầng | Bị ràng buộc stack Web-first (React + API .NET 9) — không chọn được nền tảng desktop nhẹ nhất A1 nếu muốn chung code |
+| Một nơi duy nhất giao + theo dõi + nghiệm thu — không trùng việc, không nhập lại dự án/người/vật tư | Chậm nhất để bắt đầu: phải chờ vòng Thông tin công ty + sidebar hover xong (cùng đụng layout, auth, menu) theo thứ tự đã chốt ở đặc tả nội bộ mục 6 |
+| Tái dùng quyền (các mã quyền giao việc sẵn có + thêm mã nghiệm thu/ảnh), AuditLog, nhắc việc, tài khoản — ít code mới về hạ tầng | Bị ràng buộc stack Web-first của ERP — không chọn được nền tảng desktop nhẹ nhất A1 nếu muốn chung code |
 | Đồng bộ nhiều máy "miễn phí" theo hạ tầng ERP sẵn có (nếu ERP đã có server/DB chung) | Rủi ro chạm vào ERP đang chạy: sai 1 chỗ có thể vỡ module khác; test hồi quy nặng hơn nhiều |
 | Khách ERP hiện tại dùng được ngay, không mua/cài thêm app | Không bán riêng dễ như P1 — phải tách gói/key riêng cho module, cần quyết định thương mại riêng |
 
@@ -538,7 +536,7 @@ không báo lẻ từng vòng.
 ## 11. Những điểm trình Chủ tịch Trần chốt
 
 > **ĐÃ CHỐT ngày 02/12/2026 — Chủ tịch Trần chốt P3:** Task Tracker Pro
-> làm **độc lập trước, có cầu nối sang module Giao việc của InteriorERP,
+> làm **độc lập trước, có cầu nối sang module Giao việc của ERP cũ,
 > gộp sau** (mục 8). Các phương án P1/P2 không chọn.
 >
 > **ĐÃ CHỐT ĐỦ ngày 02/12/2026 — cả 6 điểm, Chủ tịch Trần chốt:**
@@ -587,8 +585,7 @@ không báo lẻ từng vòng.
 - Quy trình thi công — theo dõi tiến độ + ảnh:
   https://buildbite.com/insights/construction-progress-monitoring ,
   https://companycam.com/resources/blog/how-to-track-construction-job-progress-without-driving-to-every-site
-- Đặc tả nội bộ: `~/workspace/interior-erp/GIAO-VIEC-SPEC.md`
-  (Giao việc v1, TaskAssignment, mã NV-, quyền ASSIGNMENT_*).
+- Đặc tả nội bộ của module Giao việc cũ (đã đọc khi lập kế hoạch).
 
 ---
 

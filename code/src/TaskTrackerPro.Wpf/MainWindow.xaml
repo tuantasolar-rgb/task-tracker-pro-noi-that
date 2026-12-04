@@ -5,6 +5,7 @@
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="56"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -25,7 +26,15 @@
       </Grid>
     </Border>
 
-    <Grid Grid.Row="1">
+    <!-- V1.1: banner dữ liệu mẫu — 40px, nền thẻ, viền trái vàng 3px, hiện trên mọi màn khi có đợt mẫu đang bật -->
+    <Border x:Name="SampleBanner" Grid.Row="1" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Yellow}" BorderThickness="3,0,0,0" Height="40" Visibility="Collapsed">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
+        <TextBlock x:Name="SampleBannerText" Text="" FontSize="14" VerticalAlignment="Center"/>
+        <Button Content="Xóa dữ liệu mẫu" Style="{StaticResource DangerTextButton}" VerticalAlignment="Center" Margin="8,0,0,0" Click="SampleBannerDelete_Click"/>
+      </StackPanel>
+    </Border>
+
+    <Grid Grid.Row="2">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="200"/>
         <ColumnDefinition Width="*"/>
@@ -46,14 +55,19 @@
     </Grid>
 
     <!-- Thanh trạng thái dưới: chỉ hiện khi đang có tác vụ chạy -->
-    <Border x:Name="ProgressBar" Grid.Row="2" Background="{StaticResource CardBg}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorder}" Padding="16,8" Visibility="Collapsed">
+    <Border x:Name="ProgressBar" Grid.Row="3" Background="{StaticResource CardBg}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorder}" Padding="16,8" Visibility="Collapsed">
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <ProgressBar x:Name="TaskProgress" Height="6" Foreground="{StaticResource Cyan}" Background="{StaticResource CardBorder}" BorderThickness="0"/>
-        <Button Content="Hủy" Style="{StaticResource DangerTextButton}" Grid.Column="1" Click="CancelTask_Click"/>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="ProgressText" Grid.Row="0" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,0,0,6"/>
+        <ProgressBar x:Name="TaskProgress" Grid.Row="1" Height="6" Foreground="{StaticResource Cyan}" Background="{StaticResource CardBorder}" BorderThickness="0"/>
+        <Button Content="Hủy" Style="{StaticResource DangerTextButton}" Grid.Column="1" Grid.RowSpan="2" Click="CancelTask_Click"/>
       </Grid>
     </Border>
   </Grid>

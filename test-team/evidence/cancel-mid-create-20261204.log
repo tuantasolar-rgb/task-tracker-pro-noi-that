@@ -1,0 +1,3 @@
+PASS  Hủy giữa lúc tạo: ném OperationCanceledException
+PASS  Hủy giữa lúc tạo: rollback toàn bộ (đợt đang bật: không, việc mẫu còn: 0)
+CANCEL TEST DONE

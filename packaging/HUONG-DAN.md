@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v1.0.0
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v1.1.0
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v1.0.0.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v1.1.0.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -27,6 +27,19 @@ Dữ liệu: `%LocalAppData%\TaskTrackerPro` (file `tasktracker.db`, thư mục
 **Cài đè không mất dữ liệu** — dữ liệu nằm riêng khỏi thư mục cài; bộ cài tự
 tắt app cũ trước khi ghi đè, tự kiểm tra bản mới sau khi cài, lỗi thì khôi
 phục bản cũ.
+
+## Dữ liệu mẫu để test (mới ở v1.1.0)
+
+- Màn Cài đặt → nhóm "Dữ liệu mẫu" (chỉ tài khoản Quản lý mới thấy).
+- Bấm "Tạo dữ liệu mẫu" để tạo 1 đợt mẫu: 2 dự án, 12 việc, 4 vật tư,
+  9 ảnh mẫu (ảnh giữ chỗ, có chữ [MẪU]) + checklist và nghiệm thu kèm theo.
+  Việc/dự án mẫu có tiền tố `[MẪU]` và chip MẪU, dùng như việc thật để test.
+- Xóa toàn bộ dữ liệu mẫu trong 1 lần bằng nút "Xóa toàn bộ dữ liệu mẫu"
+  trong cùng nhóm (hoặc link "Xóa dữ liệu mẫu" trên dải vàng đầu màn hình).
+  Dữ liệu thật không bị ảnh hưởng; nếu còn dữ liệu thật gắn vào dữ liệu mẫu
+  thì app chặn xóa và liệt kê rõ.
+- Dữ liệu mẫu không tự tạo khi cài/mở app — chỉ tạo khi Quản lý bấm nút và
+  xác nhận.
 
 ## Web cho thợ trên điện thoại
 
@@ -43,7 +56,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v1.0.0)
+## Giới hạn đã biết (v1.1.0)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng

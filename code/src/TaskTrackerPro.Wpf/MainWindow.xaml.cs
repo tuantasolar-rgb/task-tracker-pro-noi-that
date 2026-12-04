@@ -35,11 +35,32 @@ public partial class MainWindow : Window
         UserPicker.ItemsSource = AppState.Tasks.ListUsers();
         UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
         RefreshSaveStatus();
+        RefreshSampleBanner();
         (_today as IRefreshable)?.Refresh();
         (_kanban as IRefreshable)?.Refresh();
         (_list as IRefreshable)?.Refresh();
         (_projects as IRefreshable)?.Refresh();
         (_settings as IRefreshable)?.Refresh();
+    }
+
+    /// <summary>V1.1: banner dữ liệu mẫu — hiện trên mọi màn khi có đợt mẫu đang bật.
+    /// Chữ: "Đang hiển thị dữ liệu mẫu — đợt MAU-YYYYMMDD-01 (18 bản ghi) — [Xóa dữ liệu mẫu]".</summary>
+    public void RefreshSampleBanner()
+    {
+        var batch = AppState.Samples?.GetActiveBatch();
+        if (batch is null)
+        {
+            SampleBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SampleBannerText.Text = $"Đang hiển thị dữ liệu mẫu — đợt {batch.Code} ({batch.RootCount} bản ghi) — ";
+        SampleBanner.Visibility = Visibility.Visible;
+    }
+
+    private void SampleBannerDelete_Click(object sender, RoutedEventArgs e)
+    {
+        Show("Settings");
+        _settings.FocusSampleGroup();
     }
 
     public void RefreshSaveStatus()
@@ -84,11 +105,37 @@ public partial class MainWindow : Window
             AppState.SwitchUser(u);
     }
 
-    private void CancelTask_Click(object sender, RoutedEventArgs e) => ProgressBar.Visibility = Visibility.Collapsed;
+    private void CancelTask_Click(object sender, RoutedEventArgs e)
+    {
+        // V1.1: tác vụ đang chạy (VD tạo dữ liệu mẫu) nhận tín hiệu hủy qua hook này.
+        OnProgressCancel?.Invoke();
+        ProgressBar.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>V1.1: hook hủy tác vụ đang chạy ở thanh trạng thái dưới (VD hủy tạo dữ liệu mẫu → rollback).</summary>
+    public Action? OnProgressCancel { get; set; }
 
     public void ShowProgress(bool show)
     {
         ProgressBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show) TaskProgress.IsIndeterminate = true;
+    }
+
+    /// <summary>V1.1: thanh trạng thái dưới có chữ + % (dùng khi tạo dữ liệu mẫu). percent &lt; 0 = không xác định.</summary>
+    public void ShowProgress(bool show, string text, int percent = -1)
+    {
+        ProgressBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        ProgressText.Text = text;
+        if (percent < 0)
+        {
+            TaskProgress.IsIndeterminate = true;
+        }
+        else
+        {
+            TaskProgress.IsIndeterminate = false;
+            TaskProgress.Value = percent;
+            TaskProgress.Maximum = 100;
+        }
     }
 }

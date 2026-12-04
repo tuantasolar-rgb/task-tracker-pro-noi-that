@@ -140,12 +140,14 @@ public sealed class WebApi : IDisposable
             dueDate = t.DueDate.ToString("dd/MM/yyyy"), overdue = t.IsOverdue,
             checklistPercent = t.ChecklistPercent, t.ChecklistTotal, t.ChecklistDone,
             hasMaterialShortage = t.HasMaterialShortage,
+            isSample = t.IsSample, // V1.1: Web hiển thị chip MẪU; không có nút tạo/xóa mẫu trên Web
             checklist = _svc.ListChecklist(t.Id).Select(c => new { c.Id, c.Title, c.IsDone }),
             photos = _svc.ListPhotos(t.Id).Select(p => new
             {
                 p.Id, kind = PhotoKindNames.NameOf(p.Kind),
                 url = "/photos/" + p.RelativePath.Replace(Path.DirectorySeparatorChar, '/'),
-                takenAt = p.TakenAtUtc.ToString("dd/MM/yyyy HH:mm"), by = _svc.UserName(p.TakenById), p.Note
+                takenAt = p.TakenAtUtc.ToString("dd/MM/yyyy HH:mm"), by = _svc.UserName(p.TakenById), p.Note,
+                isSample = p.IsSample // V1.1: ảnh mẫu hiển thị nhãn "Ảnh mẫu — giữ chỗ"
             }),
             materials = _svc.ListMaterials(t.Id).Select(m => new
             {

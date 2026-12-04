@@ -26,6 +26,8 @@ public partial class TaskDetailView : UserControl, IRefreshable
         if (_task is null) return;
         var t = _task;
         HeaderTitle.Text = $"{t.Code} — {t.Title}";
+        // V1.1: chip MẪU ở đầu màn chi tiết khi việc là mẫu.
+        SampleChip.Visibility = t.IsSample ? Visibility.Visible : Visibility.Collapsed;
         Body.Children.Clear();
 
         // 1. Đầu việc
@@ -98,7 +100,8 @@ public partial class TaskDetailView : UserControl, IRefreshable
                     bmp.BeginInit(); bmp.UriSource = new Uri(full); bmp.DecodePixelWidth = 320; bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.EndInit();
                     img.Source = bmp;
                 }
-                var cap = new TextBlock { Text = $"{PhotoKindNames.NameOf(p.Kind)} · {p.TakenAtUtc:dd/MM HH:mm} · {svc.UserName(p.TakenById)}", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
+                // V1.1: ảnh mẫu ghi rõ "Ảnh mẫu — giữ chỗ" (không phải ảnh thật).
+                var cap = new TextBlock { Text = $"{PhotoKindNames.NameOf(p.Kind)} · {p.TakenAtUtc:dd/MM HH:mm} · {svc.UserName(p.TakenById)}" + (p.IsSample ? " · Ảnh mẫu — giữ chỗ" : ""), FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
                 // O4: xóa ảnh (thiết kế §5 có nhắc hộp xác nhận "Xóa ảnh") — chỉ người làm/giao/quản lý (luật F5 trong Core).
                 var delBtn = new Button { Content = "Xóa ảnh", Style = (Style)Application.Current.Resources["DangerTextButton"], HorizontalAlignment = HorizontalAlignment.Left };
                 delBtn.Click += (_, _) =>

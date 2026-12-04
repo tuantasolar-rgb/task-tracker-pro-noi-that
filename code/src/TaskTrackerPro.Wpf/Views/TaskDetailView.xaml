@@ -8,7 +8,13 @@
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
-      <TextBlock x:Name="HeaderTitle" Text="Chi tiết việc" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock x:Name="HeaderTitle" Text="Chi tiết việc" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
+        <!-- V1.1: chip MẪU ở đầu màn chi tiết khi việc là mẫu -->
+        <Border x:Name="SampleChip" Background="#F59E0B" CornerRadius="4" Padding="6,2" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+          <TextBlock Text="MẪU" FontSize="13" FontWeight="Bold" Foreground="#0F1117"/>
+        </Border>
+      </StackPanel>
       <Button x:Name="PrimaryAction" Content="Bắt đầu làm" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Primary_Click"/>
     </DockPanel>
     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">

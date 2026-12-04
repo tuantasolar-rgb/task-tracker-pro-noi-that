@@ -13,6 +13,9 @@ public sealed class RuleException : Exception
     public RuleException(string message) : base(message) { }
 }
 
+/// <summary>V1.1: lọc dữ liệu mẫu trong S1. Mặc định All = hiện cả thật lẫn mẫu (đang test).</summary>
+public enum SampleFilter { All = 0, OnlySamples = 1, OnlyReal = 2 }
+
 public sealed class TaskFilter
 {
     public long? ProjectId { get; set; }
@@ -23,8 +26,18 @@ public sealed class TaskFilter
     public bool? WaitingApproval { get; set; }
     public bool? MaterialShortage { get; set; }
     public string? Search { get; set; }
+    public SampleFilter Sample { get; set; } = SampleFilter.All;
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
+}
+
+/// <summary>V1.1: tiền tố hiển thị của dữ liệu mẫu. Chỉ là hiển thị thêm — khóa phạm vi là SampleBatchId.</summary>
+public static class SamplePrefix
+{
+    public const string Text = "[MẪU] ";
+    public static string Ensure(string name) =>
+        string.IsNullOrWhiteSpace(name) ? name
+        : name.StartsWith(Text, StringComparison.Ordinal) ? name : Text + name.TrimStart();
 }
 
 public sealed class TaskService
@@ -114,7 +127,7 @@ public sealed class TaskService
     public List<Project> ListProjects()
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status FROM Projects ORDER BY Id DESC;";
+        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status, SampleBatchId FROM Projects ORDER BY Id DESC;";
         using var r = cmd.ExecuteReader();
         var list = new List<Project>();
         while (r.Read()) list.Add(new Project
@@ -123,7 +136,8 @@ public sealed class TaskService
             Customer = r.GetString(3), Address = r.GetString(4),
             StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
             EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
-            Manager = r.GetString(7), Status = r.GetString(8)
+            Manager = r.GetString(7), Status = r.GetString(8),
+            SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         });
         return list;
     }
@@ -131,7 +145,7 @@ public sealed class TaskService
     public Project? GetProject(long id)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status FROM Projects WHERE Id = $id;";
+        cmd.CommandText = "SELECT Id, Code, Name, Customer, Address, StartDate, EndDate, Manager, Status, SampleBatchId FROM Projects WHERE Id = $id;";
         cmd.Parameters.AddWithValue("$id", id);
         using var r = cmd.ExecuteReader();
         if (!r.Read()) return null;
@@ -141,7 +155,8 @@ public sealed class TaskService
             Customer = r.GetString(3), Address = r.GetString(4),
             StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
             EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
-            Manager = r.GetString(7), Status = r.GetString(8)
+            Manager = r.GetString(7), Status = r.GetString(8),
+            SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         };
     }
 
@@ -154,11 +169,13 @@ public sealed class TaskService
         if ((long)cmd.ExecuteScalar()! == 0) throw new RuleException(message);
     }
 
-    /// <summary>Sửa dự án (7.1.1: tạo/xem/sửa dự án). Chỉ người giao / quản lý mới sửa — giữ cùng quy tắc với sửa việc.</summary>
+    /// <summary>Sửa dự án (7.1.1: tạo/xem/sửa dự án). Chỉ người giao / quản lý mới sửa — giữ cùng quy tắc với sửa việc.
+    /// V1.1: dự án mẫu giữ lại tiền tố [MẪU] khi lưu (người dùng gỡ tay thì hệ thống thêm lại).</summary>
     public void UpdateProject(long projectId, string name, string customer, string address, DateOnly? start, DateOnly? end, string manager)
     {
-        if (GetProject(projectId) is null) throw new RuleException("Dự án không tồn tại.");
+        var existing = GetProject(projectId) ?? throw new RuleException("Dự án không tồn tại.");
         if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên dự án không được để trống.");
+        if (existing.IsSample) name = SamplePrefix.Ensure(name);
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = "UPDATE Projects SET Name=$n, Customer=$cu, Address=$a, StartDate=$s, EndDate=$e, Manager=$m WHERE Id=$id;";
         cmd.Parameters.AddWithValue("$n", name.Trim());
@@ -245,6 +262,8 @@ public sealed class TaskService
         var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
         RequireCanEdit(task);
         if (string.IsNullOrWhiteSpace(title)) throw new RuleException("Tiêu đề việc không được để trống.");
+        // V1.1: việc mẫu giữ lại tiền tố [MẪU] khi lưu (người dùng gỡ tay thì hệ thống thêm lại).
+        if (task.IsSample) title = SamplePrefix.Ensure(title);
         if (string.IsNullOrWhiteSpace(location)) throw new RuleException("Vị trí (phòng/khu vực) không được để trống.");
         RequireUserExists(assigneeId, "Người làm không tồn tại.");
         if (supporterId is not null) RequireUserExists(supporterId.Value, "Người hỗ trợ không tồn tại.");
@@ -278,7 +297,8 @@ public sealed class TaskService
                 (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
                 (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
                 (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
-                EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)
+                EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),
+                t.SampleBatchId
             FROM Tasks t WHERE t.Id = $id;
             """;
         cmd.Parameters.AddWithValue("$id", id);
@@ -299,7 +319,8 @@ public sealed class TaskService
         CreatedAtUtc = DateTime.Parse(r.GetString(14)), UpdatedAtUtc = DateTime.Parse(r.GetString(15)),
         CompletedAtUtc = r.IsDBNull(16) ? null : DateTime.Parse(r.GetString(16)),
         ChecklistTotal = r.GetInt32(17), ChecklistDone = r.GetInt32(18),
-        PhotoCount = r.GetInt32(19), HasMaterialShortage = r.GetInt32(20) == 1
+        PhotoCount = r.GetInt32(19), HasMaterialShortage = r.GetInt32(20) == 1,
+        SampleBatchId = r.IsDBNull(21) ? null : r.GetInt64(21)
     };
 
     private const string TaskSelect = """
@@ -309,7 +330,8 @@ public sealed class TaskService
             (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
             (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
             (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
-            EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)
+            EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),
+            t.SampleBatchId
         FROM Tasks t
         """;
 
@@ -325,6 +347,8 @@ public sealed class TaskService
         if (f.Overdue == true) { where.Add("t.Status NOT IN (3,4) AND t.DueDate < $today"); p.Add(("$today", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))); }
         if (f.WaitingApproval == true) { where.Add("t.Status = 2"); }
         if (f.MaterialShortage == true) { where.Add("EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)"); }
+        if (f.Sample == SampleFilter.OnlySamples) { where.Add("t.SampleBatchId IS NOT NULL"); }
+        if (f.Sample == SampleFilter.OnlyReal) { where.Add("t.SampleBatchId IS NULL"); }
         if (!string.IsNullOrWhiteSpace(f.Search))
         {
             where.Add("(t.Code LIKE $q OR t.Title LIKE $q)");
@@ -485,7 +509,7 @@ public sealed class TaskService
     public List<ChecklistItem> ListChecklist(long taskId)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, TaskId, Title, [Order], IsDone, DoneAtUtc, DoneById FROM ChecklistItems WHERE TaskId=$t ORDER BY [Order], Id;";
+        cmd.CommandText = "SELECT Id, TaskId, Title, [Order], IsDone, DoneAtUtc, DoneById, SampleBatchId FROM ChecklistItems WHERE TaskId=$t ORDER BY [Order], Id;";
         cmd.Parameters.AddWithValue("$t", taskId);
         using var r = cmd.ExecuteReader();
         var list = new List<ChecklistItem>();
@@ -494,7 +518,8 @@ public sealed class TaskService
             Id = r.GetInt64(0), TaskId = r.GetInt64(1), Title = r.GetString(2), Order = r.GetInt32(3),
             IsDone = r.GetInt32(4) == 1,
             DoneAtUtc = r.IsDBNull(5) ? null : DateTime.Parse(r.GetString(5)),
-            DoneById = r.IsDBNull(6) ? null : r.GetInt64(6)
+            DoneById = r.IsDBNull(6) ? null : r.GetInt64(6),
+            SampleBatchId = r.IsDBNull(7) ? null : r.GetInt64(7)
         });
         return list;
     }
@@ -542,7 +567,7 @@ public sealed class TaskService
     public List<Photo> ListPhotos(long taskId)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, TaskId, RelativePath, ThumbnailPath, Kind, TakenAtUtc, TakenById, Note, FileSizeBytes FROM Photos WHERE TaskId=$t ORDER BY TakenAtUtc;";
+        cmd.CommandText = "SELECT Id, TaskId, RelativePath, ThumbnailPath, Kind, TakenAtUtc, TakenById, Note, FileSizeBytes, SampleBatchId FROM Photos WHERE TaskId=$t ORDER BY TakenAtUtc;";
         cmd.Parameters.AddWithValue("$t", taskId);
         using var r = cmd.ExecuteReader();
         var list = new List<Photo>();
@@ -550,7 +575,8 @@ public sealed class TaskService
         {
             Id = r.GetInt64(0), TaskId = r.GetInt64(1), RelativePath = r.GetString(2), ThumbnailPath = r.GetString(3),
             Kind = (PhotoKind)r.GetInt32(4), TakenAtUtc = DateTime.Parse(r.GetString(5)),
-            TakenById = r.GetInt64(6), Note = r.GetString(7), FileSizeBytes = r.GetInt64(8)
+            TakenById = r.GetInt64(6), Note = r.GetString(7), FileSizeBytes = r.GetInt64(8),
+            SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         });
         return list;
     }
@@ -610,7 +636,7 @@ public sealed class TaskService
     public List<MaterialRequest> ListMaterials(long taskId)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, TaskId, Name, Quantity, Unit, Status, RequestedById, RequestedAtUtc FROM MaterialRequests WHERE TaskId=$t ORDER BY RequestedAtUtc;";
+        cmd.CommandText = "SELECT Id, TaskId, Name, Quantity, Unit, Status, RequestedById, RequestedAtUtc, SampleBatchId FROM MaterialRequests WHERE TaskId=$t ORDER BY RequestedAtUtc;";
         cmd.Parameters.AddWithValue("$t", taskId);
         using var r = cmd.ExecuteReader();
         var list = new List<MaterialRequest>();
@@ -618,7 +644,8 @@ public sealed class TaskService
         {
             Id = r.GetInt64(0), TaskId = r.GetInt64(1), Name = r.GetString(2), Quantity = r.GetDouble(3),
             Unit = r.GetString(4), Status = (MaterialStatus)r.GetInt32(5),
-            RequestedById = r.GetInt64(6), RequestedAtUtc = DateTime.Parse(r.GetString(7))
+            RequestedById = r.GetInt64(6), RequestedAtUtc = DateTime.Parse(r.GetString(7)),
+            SampleBatchId = r.IsDBNull(8) ? null : r.GetInt64(8)
         });
         return list;
     }
@@ -653,14 +680,15 @@ public sealed class TaskService
     public List<Approval> ListApprovals(long taskId)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, TaskId, ApproverId, Approved, Reason, DecidedAtUtc FROM Approvals WHERE TaskId=$t ORDER BY DecidedAtUtc;";
+        cmd.CommandText = "SELECT Id, TaskId, ApproverId, Approved, Reason, DecidedAtUtc, SampleBatchId FROM Approvals WHERE TaskId=$t ORDER BY DecidedAtUtc;";
         cmd.Parameters.AddWithValue("$t", taskId);
         using var r = cmd.ExecuteReader();
         var list = new List<Approval>();
         while (r.Read()) list.Add(new Approval
         {
             Id = r.GetInt64(0), TaskId = r.GetInt64(1), ApproverId = r.GetInt64(2),
-            Approved = r.GetInt32(3) == 1, Reason = r.GetString(4), DecidedAtUtc = DateTime.Parse(r.GetString(5))
+            Approved = r.GetInt32(3) == 1, Reason = r.GetString(4), DecidedAtUtc = DateTime.Parse(r.GetString(5)),
+            SampleBatchId = r.IsDBNull(6) ? null : r.GetInt64(6)
         });
         return list;
     }

@@ -100,8 +100,40 @@ public sealed class AppDb : IDisposable
                 Action TEXT NOT NULL, Detail TEXT NOT NULL DEFAULT '', AtUtc TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS Settings (
                 Key TEXT PRIMARY KEY, Value TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS SampleBatches (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Code TEXT NOT NULL, CreatedAtUtc TEXT NOT NULL,
+                CreatedById INTEGER NOT NULL REFERENCES Users(Id),
+                Status INTEGER NOT NULL DEFAULT 0, DeletedAtUtc TEXT,
+                RootCount INTEGER NOT NULL DEFAULT 0, DeletedCount INTEGER NOT NULL DEFAULT 0);
             """;
         cmd.ExecuteNonQuery();
+
+        // V1.1: cột SampleBatchId cho DB đã có từ V1 (migrate tại chỗ, không tạo DB mới).
+        // Thêm cột chỉ khi chưa có — ALTER TABLE trên SQLite không có IF NOT EXISTS.
+        foreach (var table in new[] { "Projects", "Tasks", "ChecklistItems", "Photos", "MaterialRequests", "Approvals" })
+        {
+            using var info = _conn.CreateCommand();
+            info.CommandText = $"PRAGMA table_info({table});";
+            var has = false;
+            using (var r = info.ExecuteReader())
+                while (r.Read())
+                    if (r.GetString(1) == "SampleBatchId") { has = true; break; }
+            if (has) continue;
+            using var add = _conn.CreateCommand();
+            add.CommandText = $"ALTER TABLE {table} ADD COLUMN SampleBatchId INTEGER REFERENCES SampleBatches(Id);";
+            add.ExecuteNonQuery();
+        }
+        using (var idx = _conn.CreateCommand())
+        {
+            idx.CommandText = """
+                CREATE INDEX IF NOT EXISTS IX_Tasks_Sample ON Tasks(SampleBatchId);
+                CREATE INDEX IF NOT EXISTS IX_Projects_Sample ON Projects(SampleBatchId);
+                CREATE INDEX IF NOT EXISTS IX_Photos_Sample ON Photos(SampleBatchId);
+                CREATE INDEX IF NOT EXISTS IX_Materials_Sample ON MaterialRequests(SampleBatchId);
+                """;
+            idx.ExecuteNonQuery();
+        }
 
         // Người dùng mặc định duy nhất khi mở app lần đầu (không phải dữ liệu mẫu nghiệp vụ):
         // 1 tài khoản Quản lý để đăng nhập / giao việc. Đổi tên + thêm người ở Cài đặt (S6).

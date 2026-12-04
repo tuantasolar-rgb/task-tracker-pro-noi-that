@@ -46,11 +46,28 @@ public static class ViewHelper
         return chip;
     }
 
+    /// <summary>V1.1: chip "MẪU" — nền vàng #F59E0B, chữ đen #0F1117, 13px đậm, bo 4px.
+    /// Chữ mẫu KHÔNG nhạt hơn chữ thật (giữ màu chuẩn) — chip là dấu hiệu duy nhất.</summary>
+    public static Border SampleChip()
+    {
+        return new Border
+        {
+            Background = new SolidColorBrush(Rgb(0xF59E0B)),
+            CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2),
+            Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "MẪU", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Rgb(0x0F1117)) }
+        };
+    }
+
     /// <summary>Dòng việc dùng chung (S0/S1/S2/S4): tiêu đề + mã + dự án + người làm + hạn + % + cờ.</summary>
     public static Border TaskRow(WorkTask t, TaskService svc, Action<WorkTask>? onOpen = null, bool showActions = false)
     {
         var title = new TextBlock { Text = t.Title, FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
         if (t.Status == WorkTaskStatus.Huy) title.TextDecorations = TextDecorations.Strikethrough;
+        // V1.1: chip MẪU ngay sau tiêu đề việc mẫu.
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
+        titleRow.Children.Add(title);
+        if (t.IsSample) titleRow.Children.Add(SampleChip());
         var sub = new TextBlock
         {
             Text = $"{t.Code} · {svc.GetProject(t.ProjectId)?.Name ?? ""} — {t.Location}",
@@ -66,7 +83,7 @@ public static class ViewHelper
                 ? (SolidColorBrush)Application.Current.Resources["Red"]
                 : (SolidColorBrush)Application.Current.Resources["TextSub"]
         };
-        var left = new StackPanel { Children = { title, sub, meta } };
+        var left = new StackPanel { Children = { titleRow, sub, meta } };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Children = { left } };
         var top = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(StatusChip(t.Status), Dock.Right);

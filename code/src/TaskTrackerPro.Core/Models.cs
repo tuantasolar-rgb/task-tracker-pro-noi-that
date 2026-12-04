@@ -2,7 +2,7 @@
 // Mô hình dữ liệu theo KE-HOACH.md mục 6 + mục 11 (đã chốt 02/12/2026).
 // KHÔNG có ChangeNote ở V1 ("Ghi chú thay đổi" để V2).
 // Mã việc TT-000001, trạng thái Mới → Đang làm → Chờ nghiệm thu → Hoàn thành / Hủy.
-// Ngày so sánh theo ngày UTC (quy ước chung InteriorERP); hiển thị giờ VN.
+// Ngày so sánh theo ngày UTC (quy ước chung); hiển thị giờ VN.
 
 namespace TaskTrackerPro.Core;
 
@@ -144,6 +144,9 @@ public sealed class Project
     public DateOnly? EndDate { get; set; }
     public string Manager { get; set; } = "";
     public string Status { get; set; } = "Đang làm";
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Đánh dấu theo Id, không theo tên.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
 }
 
 public sealed class WorkTask
@@ -165,6 +168,9 @@ public sealed class WorkTask
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Đánh dấu theo Id, không theo tên.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
 
     // Trường tính toán (không lưu DB)
     public int ChecklistTotal { get; set; }
@@ -188,6 +194,9 @@ public sealed class ChecklistItem
     public bool IsDone { get; set; }
     public DateTime? DoneAtUtc { get; set; }
     public long? DoneById { get; set; }
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Kế thừa từ việc cha.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
 }
 
 public sealed class Photo
@@ -202,6 +211,9 @@ public sealed class Photo
     public long TakenById { get; set; }
     public string Note { get; set; } = "";
     public long FileSizeBytes { get; set; }
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Ảnh mẫu là ảnh giữ chỗ do code tạo.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
 }
 
 public sealed class MaterialRequest
@@ -214,6 +226,9 @@ public sealed class MaterialRequest
     public MaterialStatus Status { get; set; } = MaterialStatus.DeXuat;
     public long RequestedById { get; set; }
     public DateTime RequestedAtUtc { get; set; }
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
 }
 
 public sealed class Approval
@@ -224,6 +239,29 @@ public sealed class Approval
     public bool Approved { get; set; }          // true = Duyệt, false = Trả lại sửa
     public string Reason { get; set; } = "";    // Bắt buộc khi trả lại sửa
     public DateTime DecidedAtUtc { get; set; }
+    /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật.</summary>
+    public long? SampleBatchId { get; set; }
+    public bool IsSample => SampleBatchId.HasValue;
+}
+
+/// <summary>V1.1: trạng thái đợt mẫu. Đã xóa vẫn giữ header làm vết audit, không xóa header.</summary>
+public enum SampleBatchStatus { Active = 0, Deleted = 1 }
+
+/// <summary>V1.1: 1 đợt dữ liệu mẫu (tối đa 1 đợt đang bật tại 1 thời điểm).
+/// Mã đợt MAU-YYYYMMDD-NN (NN = số thứ tự đợt trong ngày, đợt đầu là 01).</summary>
+public sealed class SampleBatch
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+    public long CreatedById { get; set; }
+    public SampleBatchStatus Status { get; set; } = SampleBatchStatus.Active;
+    public DateTime? DeletedAtUtc { get; set; }
+    /// <summary>Số dòng gốc của đợt (dự án + việc + vật tư). V1.1: 18.</summary>
+    public int RootCount { get; set; }
+    /// <summary>Số dòng đã xóa khi xóa đợt (để đối chiếu tóm tắt). 0 khi chưa xóa.</summary>
+    public int DeletedCount { get; set; }
+    public bool IsActive => Status == SampleBatchStatus.Active;
 }
 
 public sealed class AuditLog

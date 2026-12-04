@@ -20,6 +20,8 @@
       <ComboBox x:Name="UserFilter" Width="170" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
       <ComboBox x:Name="StatusFilter" Width="170" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
       <ComboBox x:Name="PriorityFilter" Width="130" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
+      <!-- V1.1: lọc dữ liệu mẫu — mặc định hiện cả thật lẫn mẫu -->
+      <ComboBox x:Name="SampleFilterBox" Width="190" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
       <CheckBox x:Name="OverdueOnly" Content="Quá hạn" VerticalAlignment="Center" Margin="0,0,12,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
       <CheckBox x:Name="WaitingOnly" Content="Chờ nghiệm thu" VerticalAlignment="Center" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
     </StackPanel>

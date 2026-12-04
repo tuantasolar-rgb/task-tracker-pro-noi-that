@@ -1,0 +1,8 @@
+WEBHOST READY batch=MAU-20261204-01 moiSample=2 realT=1 adminId=1
+W1 /api/today?userId=1: sample 8 (overdue 2, today 1, upcoming 3, waiting 2), real 0; all sample titles start with [MẪU]
+W2 GET /api/samples: HTTP 404
+W3 POST /api/samples: HTTP 404
+W4 GET /photos/mau/mau_truoc_01.png: HTTP 200
+W5 GET /api/tasks/2: isSample true, title "[MẪU] Đi dây điện âm tường phòng khách"
+W6 POST /api/tasks/2/start (CL:0): HTTP 200, status after start: Đang làm
+W7 GET / and /app.js: 0 matches for "Tạo dữ liệu mẫu" / "Xóa dữ liệu mẫu"

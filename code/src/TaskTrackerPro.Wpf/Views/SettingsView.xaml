@@ -11,7 +11,7 @@
       <TextBlock Text="Cài đặt &amp; Sao lưu" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="Sao lưu ngay" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Backup_Click"/>
     </DockPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+    <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
       <StackPanel x:Name="Body" MaxWidth="760" HorizontalAlignment="Left"/>
     </ScrollViewer>
   </Grid>
