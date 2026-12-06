@@ -27,6 +27,13 @@ public sealed class TaskFilter
     public bool? MaterialShortage { get; set; }
     public string? Search { get; set; }
     public SampleFilter Sample { get; set; } = SampleFilter.All;
+    /// <summary>V1.2 (drill-down BĐ3): lọc theo ngày hoàn thành (date(CompletedAtUtc)).
+    /// Việc chưa hoàn thành (CompletedAtUtc NULL) tự loại. Null = không lọc.</summary>
+    public DateOnly? CompletedFrom { get; set; }
+    public DateOnly? CompletedTo { get; set; }
+    /// <summary>V1.2 (drill-down + phạm vi quyền dashboard): chỉ việc user tham gia
+    /// (AssigneeId / AssignerId / SupporterId). Null = không lọc.</summary>
+    public long? VisibleToUserId { get; set; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
 }
@@ -361,6 +368,10 @@ public sealed class TaskService
             where.Add("(t.Code LIKE $q OR t.Title LIKE $q)");
             p.Add(("$q", "%" + f.Search.Trim() + "%"));
         }
+        // V1.2: date(NULL) = NULL nên việc chưa hoàn thành tự loại khỏi cả 2 chiều.
+        if (f.CompletedFrom is not null) { where.Add("date(t.CompletedAtUtc) >= $cf"); p.Add(("$cf", f.CompletedFrom.Value.ToString("yyyy-MM-dd"))); }
+        if (f.CompletedTo is not null) { where.Add("date(t.CompletedAtUtc) <= $ct"); p.Add(("$ct", f.CompletedTo.Value.ToString("yyyy-MM-dd"))); }
+        if (f.VisibleToUserId is not null) { where.Add("(t.AssigneeId = $vu OR t.AssignerId = $vu OR t.SupporterId = $vu)"); p.Add(("$vu", f.VisibleToUserId.Value)); }
         var w = where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "";
 
         using var cnt = _db.Conn.CreateCommand();

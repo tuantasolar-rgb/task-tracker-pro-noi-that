@@ -1,0 +1,28 @@
+PASS  Q1 sửa việc: tiêu đề rỗng đã chặn
+PASS  Q1b sửa việc: vị trí rỗng đã chặn
+PASS  Q2 thợ (người nhận, không phải người giao) sửa việc của mình (đã chặn: Chỉ người giao / quản lý mới sửa việc của người khác.)
+PASS  Q3 tick checklist việc người khác đã chặn
+PASS  Q4 số lượng âm đã chặn
+PASS  Q5 người không tồn tại đã chặn bằng RuleException: Người làm không tồn tại.
+INFO  Q6 file -wal tồn tại sau khi ghi: True, backup = /home/hatch/tmp-install/ttpro-qa-75d71ba4/Backups/tasktracker-backup-20261206-045444.db
+PASS  Q6 mở file sao lưu đọc được đủ số việc — đọc được 2/2 việc
+PASS  Q7 lưu 2 ảnh Sau liên tiếp không lỗi trùng tên file — 2 ảnh: TT-000001/20261206-045444-587-Sau-4992650b.jpg / TT-000001/20261206-045444-608-Sau-c215f1ca.jpg
+INFO  Q8 TaskService.WeekStart() cho tuần 30/11–06/12/2026:
+      Monday 30/11/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Tuesday 01/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Wednesday 02/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Thursday 03/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Friday 04/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Saturday 05/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+      Sunday 06/12/2026 -> WeekStart = 30/11/2026 đúng (thứ 2 30/11)
+PASS  Q8 TaskService.WeekStart đúng cả 7 ngày (kể cả Chủ nhật)
+PASS  Q9 việc Chờ nghiệm thu hạn +10 ngày vẫn hiện trong danh sách S0 — TodayFor trả 2 việc, ListTasks WaitingApproval trả 2 việc, t3 có trong TodayFor
+PASS  Q10 PriorityNames hiển thị tiếng Việt (Thường, không phải Thuong) — NameOf: Thap='Thấp', Thuong='Thường', Cao='Cao'
+PASS  Q11 thợ (người nhận) hủy việc của mình (đã chặn: Chỉ người giao / quản lý mới sửa việc của người khác.)
+PASS  Q12 giám sát tự duyệt việc do chính mình làm (ghi nhận, chưa có quy định cấm) — cho phép — cần Trần/đội thiết kế chốt có cấm hay không
+PASS  Q13 file xuất cầu nối ghi ưu tiên tiếng Việt (đọc bằng JSON parser) — ưu tiên trong file: Cao,Thường,Thường,Thường
+PASS  Q13 nhập cầu nối đủ việc, giữ mã TT gốc — nhập 4/4, bỏ qua 0, mã: TT-000001,TT-000002,TT-000003,TT-000004
+PASS  Q13 nhập cầu nối giữ đúng trạng thái gốc (Mới/Chờ nghiệm thu/Hoàn thành) — TT-000001=Moi, TT-000002=ChoNghiemThu, TT-000003=ChoNghiemThu, TT-000004=HoanThanh
+PASS  Q13 nhập lần 2 bỏ qua toàn bộ mã đã có — nhập 0, bỏ qua 4
+
+PROBE ĐỘC LẬP: 17 PASS, 0 FAIL

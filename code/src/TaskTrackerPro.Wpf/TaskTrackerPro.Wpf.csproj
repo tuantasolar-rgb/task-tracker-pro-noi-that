@@ -12,6 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\TaskTrackerPro.Core\TaskTrackerPro.Core.csproj" />
+    <!-- V1.2: biểu đồ Dashboard (S7) — OxyPlot.Wpf 2.2.0, LICENSE MIT đã kiểm chứng (xem nuspec trong cache NuGet). -->
+    <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- Web cho thợ trên điện thoại: copy cùng thư mục chạy để HttpListener phục vụ -->

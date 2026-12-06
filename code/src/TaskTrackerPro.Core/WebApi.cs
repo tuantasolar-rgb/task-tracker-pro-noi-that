@@ -3,6 +3,7 @@
 // qua HttpListener, cùng 1 DB SQLite, không server riêng, không đồng bộ cloud.
 // Mở trên điện thoại bằng địa chỉ LAN của máy desktop, VD http://192.168.1.10:8080/
 
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -14,14 +15,21 @@ public sealed class WebApi : IDisposable
     private readonly TaskService _svc;
     private readonly PhotoService _photos;
     private readonly string _webRoot;
+    // V1.2: DashboardService do app desktop (composition root) truyền vào — WebApi không giữ
+    // AppDb nên không tự tạo được (TaskService._db là private, cố tạo TaskService mới cũng
+    // thiếu AppDb). App.xaml.cs phải truyền `new DashboardService(AppState.Db, AppState.Tasks)`
+    // làm tham số thứ 4; tham số tùy chọn để các call-site cũ (selfcheck, SmokeTest) vẫn biên
+    // dịch. Khi chưa được truyền, endpoint dashboard trả 503 tiếng Việt thay vì 500 thô.
+    private readonly DashboardService? _dashboard;
     private HttpListener? _listener;
     private CancellationTokenSource? _cts;
 
-    public WebApi(TaskService svc, PhotoService photos, string webRoot)
+    public WebApi(TaskService svc, PhotoService photos, string webRoot, DashboardService? dashboard = null)
     {
         _svc = svc;
         _photos = photos;
         _webRoot = webRoot;
+        _dashboard = dashboard;
     }
 
     public void Start(string prefix = "http://localhost:8080/")
@@ -121,6 +129,78 @@ public sealed class WebApi : IDisposable
     private JsonElement ReadBodyIfNeeded(HttpListenerRequest req, bool needed)
         => needed ? ReadBody(req) : default;
 
+    /// <summary>V1.2: ngày yyyy-MM-dd từ query string — sai định dạng thì 400 tiếng Việt.</summary>
+    private static DateOnly? ParseQueryDate(string? s, string label)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return null;
+        if (!DateOnly.TryParseExact(s.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            throw new RuleException($"Ngày {label} không hợp lệ (định dạng yyyy-MM-dd).");
+        return d;
+    }
+
+    /// <summary>V1.2: bộ lọc dashboard từ query string — GET không đọc body (F3).
+    /// range: thisweek / last4weeks / last8weeks / custom (mặc định last4weeks); from/to
+    /// yyyy-MM-dd chỉ dùng khi custom. userId sai định dạng → 400 tiếng Việt như /today.</summary>
+    private (DashboardFilter Filter, User Viewer) ParseDashboardQuery(HttpListenerRequest req)
+    {
+        var q = req.QueryString["userId"];
+        long userId;
+        if (q is null) userId = _svc.CurrentUser.Id;
+        else if (!long.TryParse(q, out userId)) throw new RuleException("Mã người dùng không hợp lệ.");
+        // Viewer cho phạm vi quyền: DashboardService tự dùng viewerOverride (Quản lý thấy tất
+        // cả, người khác chỉ việc mình tham gia) — không tạo TaskService mới (thiếu AppDb).
+        var viewer = _svc.ListUsers().FirstOrDefault(u => u.Id == userId) ?? _svc.CurrentUser;
+        var range = req.QueryString["range"]?.ToLowerInvariant() switch
+        {
+            "thisweek" => DashboardDateRange.ThisWeek,
+            "last8weeks" => DashboardDateRange.Last8Weeks,
+            "custom" => DashboardDateRange.Custom,
+            _ => DashboardDateRange.Last4Weeks,
+        };
+        var filter = new DashboardFilter
+        {
+            ProjectId = long.TryParse(req.QueryString["projectId"], out var pj) ? pj : null,
+            AssigneeId = long.TryParse(req.QueryString["assigneeId"], out var ae) ? ae : null,
+            Range = range,
+            From = ParseQueryDate(req.QueryString["from"], "bắt đầu"),
+            To = ParseQueryDate(req.QueryString["to"], "kết thúc"),
+        };
+        return (filter, viewer);
+    }
+
+    /// <summary>V1.2: mô tả bộ lọc in kèm PDF (DashboardPdfWriter strip dấu khi in).</summary>
+    private string DashboardFilterDescription(DashboardFilter f)
+    {
+        var project = f.ProjectId is null ? "Tất cả dự án" : _svc.GetProject(f.ProjectId.Value)?.Name ?? $"Dự án #{f.ProjectId.Value}";
+        var person = f.AssigneeId is null ? "Tất cả người làm" : _svc.UserName(f.AssigneeId.Value);
+        var (from, to) = f.ResolveRange(DateOnly.FromDateTime(DateTime.Now));
+        var range = f.Range switch
+        {
+            DashboardDateRange.ThisWeek => "Tuần này",
+            DashboardDateRange.Last8Weeks => "8 tuần qua",
+            DashboardDateRange.Custom => $"Tùy chọn {from:dd/MM/yyyy}–{to:dd/MM/yyyy}",
+            _ => "4 tuần qua",
+        };
+        return $"{project} · {person} · {range}";
+    }
+
+    /// <summary>V1.2: DashboardData → JSON camelCase như các endpoint khác.</summary>
+    private static object DashboardJson(DashboardData d) => new
+    {
+        computedAt = d.ComputedAtUtc.ToString("o"),
+        d.IsEmpty,
+        d.HasActiveSampleBatch,
+        d.OpenTotal,
+        byStatus = d.ByStatus.Select(s => new { statusId = (int)s.Status, status = TaskStatusNames.NameOf(s.Status), s.Count, s.Percent }),
+        overdueByPerson = d.OverdueByPerson.Select(p => new { p.UserId, name = p.UserName, p.Count }),
+        completedByWeek = d.CompletedByWeek.Select(w => new { weekStart = w.WeekStart.ToString("yyyy-MM-dd"), w.Count }),
+        d.WaitingTotal,
+        waitingTop = d.WaitingTop.Select(w => new { w.TaskId, w.Title, project = w.ProjectName, w.DaysWaiting, w.TooLong }),
+        byProject = d.ByProject.Select(p => new { p.ProjectId, name = p.ProjectName, p.Percent, p.OverdueCount }),
+        shortages = d.Shortages.Select(s => new { s.Name, s.Count, s.TaskId }),
+        materialSummary = new { proposed = d.MaterialProposed, approved = d.MaterialApproved, shortage = d.MaterialShortage },
+    };
+
     private void HandleApi(HttpListenerContext ctx)
     {
         var req = ctx.Request;
@@ -197,12 +277,43 @@ public sealed class WebApi : IDisposable
                 });
                 return;
             }
+            case ["dashboard"]:
+            {
+                if (_dashboard is null) { SendJson(res, 503, new { error = "Dashboard chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ dashboard." }); return; }
+                var (filter, viewer) = ParseDashboardQuery(req);
+                SendJson(res, 200, DashboardJson(_dashboard.GetDashboard(filter, viewer)));
+                return;
+            }
+            case ["dashboard", "export"]:
+            {
+                // V1.2: bản PDF web CHỈ có bảng số (không có hình biểu đồ) và chữ không dấu —
+                // giới hạn của PDF tự viết (font Helvetica WinAnsi). Tải file về máy, không mở
+                // cửa sổ in của trình duyệt. GET không đọc body (F3).
+                if (_dashboard is null) { SendJson(res, 503, new { error = "Dashboard chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ dashboard." }); return; }
+                var (filter, viewer) = ParseDashboardQuery(req);
+                var data = _dashboard.GetDashboard(filter, viewer);
+                var pdf = DashboardPdfWriter.Build(data, DashboardFilterDescription(filter), DateTime.Now);
+                res.StatusCode = 200;
+                res.ContentType = "application/pdf";
+                res.AddHeader("Content-Disposition", $"attachment; filename=dashboard-{DateTime.Now:yyyyMMdd}.pdf");
+                res.ContentLength64 = pdf.Length;
+                res.OutputStream.Write(pdf, 0, pdf.Length);
+                res.Close();
+                return;
+            }
             case ["tasks"]:
             {
                 var f = new TaskFilter
                 {
                     ProjectId = long.TryParse(req.QueryString["projectId"], out var pj) ? pj : null,
+                    AssigneeId = long.TryParse(req.QueryString["assigneeId"], out var ae) ? ae : null,
                     Status = int.TryParse(req.QueryString["status"], out var st) ? (WorkTaskStatus)st : null,
+                    // V1.2: drill-down từ dashboard web — lọc quá hạn / hoàn thành trong khoảng
+                    // ngày / thiếu vật tư. Không có tham số mới thì hành vi như cũ.
+                    Overdue = bool.TryParse(req.QueryString["overdue"], out var od) && od ? true : null,
+                    CompletedFrom = ParseQueryDate(req.QueryString["completedFrom"], "hoàn thành từ"),
+                    CompletedTo = ParseQueryDate(req.QueryString["completedTo"], "hoàn thành đến"),
+                    MaterialShortage = bool.TryParse(req.QueryString["materialShortage"], out var ms) && ms ? true : null,
                     Search = req.QueryString["search"],
                     Page = int.TryParse(req.QueryString["page"], out var pg) ? pg : 1,
                     PageSize = 50

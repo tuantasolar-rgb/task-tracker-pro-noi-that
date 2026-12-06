@@ -413,5 +413,138 @@ else
         startResp.IsSuccessStatusCode && svc.GetTask(moiSample2.Id)!.Status == WorkTaskStatus.DangLam);
 }
 
+// 15. V1.2: Dashboard (S7) — Core (DB tạm riêng chỉ có đợt mẫu)
+Console.WriteLine("--- V1.2 Dashboard ---");
+var dToday = DateOnly.FromDateTime(DateTime.UtcNow);
+var tmp5 = Path.Combine(Path.GetTempPath(), "ttpro-smoke5-" + Guid.NewGuid().ToString("N")[..8]);
+AppPaths.BaseDir = tmp5; AppPaths.Ensure();
+using var db5 = new AppDb(AppPaths.DbPath);
+var admin5 = new TaskService(db5, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers()[0];
+var svc5 = new TaskService(db5, admin5);
+var photos5 = new PhotoService(svc5);
+var samples5 = new SampleDataService(db5, svc5, photos5, StubPlaceholderPng);
+var batch5 = samples5.CreateBatch(admin5);
+var dashSvc5 = new DashboardService(db5, svc5);
+var sampleProjects5 = svc5.ListProjects().Where(p => p.IsSample).ToList();
+var allSample5 = svc5.ListTasks(new TaskFilter { Sample = SampleFilter.OnlySamples, PageSize = 100 }).Item1;
+Check("V1.2: DB tạm riêng chỉ có đợt mẫu (12 việc, 2 dự án)",
+    allSample5.Count == 12 && sampleProjects5.Count == 2 && batch5.Id > 0);
+var d = dashSvc5.GetDashboard(DashboardFilter.Default);
+Check("V1.2 BĐ1 mẫu: Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3, đúng thứ tự",
+    d.ByStatus.Count == 4 &&
+    d.ByStatus[0].Status == WorkTaskStatus.Moi && d.ByStatus[0].Count == 2 &&
+    d.ByStatus[1].Status == WorkTaskStatus.DangLam && d.ByStatus[1].Count == 4 &&
+    d.ByStatus[2].Status == WorkTaskStatus.ChoNghiemThu && d.ByStatus[2].Count == 2 &&
+    d.ByStatus[3].Status == WorkTaskStatus.HoanThanh && d.ByStatus[3].Count == 3);
+Check("V1.2 BĐ1: OpenTotal 8, Percent làm tròn đúng (2/11→18, 4/11→36, 3/11→27)",
+    d.OpenTotal == 8 &&
+    d.ByStatus[0].Percent == (int)Math.Round(100.0 * 2 / 11) &&
+    d.ByStatus[1].Percent == (int)Math.Round(100.0 * 4 / 11) &&
+    d.ByStatus[2].Percent == (int)Math.Round(100.0 * 2 / 11) &&
+    d.ByStatus[3].Percent == (int)Math.Round(100.0 * 3 / 11));
+Check("V1.2 BĐ2: quá hạn 2, cả 2 của Quản lý (1 hàng)",
+    d.OverdueByPerson.Count == 1 && d.OverdueByPerson[0].UserName == "Quản lý" && d.OverdueByPerson[0].Count == 2);
+Check("V1.2 BĐ3: tổng hoàn thành 3, 4 bucket mặc định, tuần cuối là tuần hiện tại",
+    d.CompletedByWeek.Count == 4 && d.CompletedByWeek.Sum(w => w.Count) == 3 &&
+    d.CompletedByWeek[^1].WeekStart == TaskService.WeekStart(dToday));
+// BĐ4: TooLong hay không thì đối chiếu từ UpdatedAtUtc thật, không hardcode.
+var expectedWaiting = svc5.ListTasks(new TaskFilter { Status = WorkTaskStatus.ChoNghiemThu, PageSize = 100 }).Item1
+    .Select(t => (Id: t.Id, Days: dToday.DayNumber - DateOnly.FromDateTime(t.UpdatedAtUtc).DayNumber)).ToList();
+Check("V1.2 BĐ4: chờ 2, DaysWaiting/TooLong đối chiếu từ UpdatedAtUtc thật",
+    d.WaitingTotal == 2 && d.WaitingTop.Count == 2 &&
+    d.WaitingTop.All(w => expectedWaiting.Any(e => e.Id == w.TaskId && e.Days == w.DaysWaiting && (e.Days > 3) == w.TooLong)) &&
+    d.WaitingTop.SequenceEqual(d.WaitingTop.OrderByDescending(w => w.DaysWaiting)));
+var shortageTaskId5 = allSample5
+    .SelectMany(t => svc5.ListMaterials(t.Id).Where(m => m.Status == MaterialStatus.Thieu).Select(_ => t.Id))
+    .First();
+Check("V1.2 BĐ6: báo thiếu 1 (gạch men), TaskId là việc gắn đề xuất đó; tóm tắt Đề xuất 2 · Đã duyệt 1 · Thiếu 1",
+    d.Shortages.Count == 1 && d.Shortages[0].Count == 1 && d.Shortages[0].Name.Contains("Gạch men") &&
+    d.Shortages[0].TaskId == shortageTaskId5 &&
+    d.MaterialProposed == 2 && d.MaterialApproved == 1 && d.MaterialShortage == 1);
+// BĐ5: % từng dự án đối chiếu lại từ ListTasks (Hoàn thành/tổng không tính Hủy) — KHÔNG hardcode %.
+var bđ5ok = d.ByProject.Count == 2 && d.ByProject.All(p =>
+{
+    var ts = allSample5.Where(t => t.ProjectId == p.ProjectId).ToList();
+    var denom = ts.Count(t => t.Status != WorkTaskStatus.Huy);
+    var done = ts.Count(t => t.Status == WorkTaskStatus.HoanThanh);
+    var pct = denom == 0 ? 0 : (int)Math.Round(100.0 * done / denom);
+    var od = ts.Count(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy) && t.DueDate < dToday);
+    return p.Percent == pct && p.OverdueCount == od;
+}) && d.ByProject.SequenceEqual(d.ByProject.OrderBy(p => p.Percent).ThenBy(p => p.ProjectName));
+Check("V1.2 BĐ5: % + quá hạn từng dự án đối chiếu từ ListTasks, xếp % tăng dần", bđ5ok);
+Check("V1.2 dashboard mẫu: IsEmpty false, HasActiveSampleBatch true, ComputedAtUtc gần hiện tại",
+    !d.IsEmpty && d.HasActiveSampleBatch && (DateTime.UtcNow - d.ComputedAtUtc).TotalMinutes < 5);
+// Bộ lọc: ResolveRange.
+Check("V1.2 ResolveRange: ThisWeek từ thứ Hai tuần này; Last4Weeks today-27; Last8Weeks today-55",
+    new DashboardFilter { Range = DashboardDateRange.ThisWeek }.ResolveRange(dToday) == (TaskService.WeekStart(dToday), dToday) &&
+    new DashboardFilter { Range = DashboardDateRange.Last4Weeks }.ResolveRange(dToday) == (dToday.AddDays(-27), dToday) &&
+    new DashboardFilter { Range = DashboardDateRange.Last8Weeks }.ResolveRange(dToday) == (dToday.AddDays(-55), dToday));
+Check("V1.2 ResolveRange: Custom giữ From..To; thiếu From/To fallback Last4Weeks; Default là Last4Weeks",
+    new DashboardFilter { Range = DashboardDateRange.Custom, From = dToday.AddDays(-9), To = dToday }.ResolveRange(dToday) == (dToday.AddDays(-9), dToday) &&
+    new DashboardFilter { Range = DashboardDateRange.Custom, From = dToday.AddDays(-9) }.ResolveRange(dToday) == (dToday.AddDays(-27), dToday) &&
+    new DashboardFilter { Range = DashboardDateRange.Custom }.ResolveRange(dToday) == (dToday.AddDays(-27), dToday) &&
+    DashboardFilter.Default.Range == DashboardDateRange.Last4Weeks);
+var dProj = dashSvc5.GetDashboard(new DashboardFilter { ProjectId = sampleProjects5[0].Id });
+Check("V1.2 lọc ProjectId (1 dự án mẫu) → BĐ5 chỉ còn 1 hàng, BĐ1 chỉ đếm việc dự án đó",
+    dProj.ByProject.Count == 1 && dProj.ByProject[0].ProjectId == sampleProjects5[0].Id &&
+    dProj.ByStatus.Sum(s => s.Count) == allSample5.Count(t => t.ProjectId == sampleProjects5[0].Id && t.Status != WorkTaskStatus.Huy));
+var dAsg = dashSvc5.GetDashboard(new DashboardFilter { AssigneeId = admin5.Id });
+Check("V1.2 lọc AssigneeId (Quản lý) → BĐ2 chỉ còn 1 hàng",
+    dAsg.OverdueByPerson.Count == 1 && dAsg.OverdueByPerson[0].UserId == admin5.Id && dAsg.OverdueByPerson[0].Count == 2);
+var dWeek = dashSvc5.GetDashboard(new DashboardFilter { Range = DashboardDateRange.ThisWeek });
+Check("V1.2 lọc khoảng ThisWeek → BĐ3 chỉ còn 1 bucket, tổng vẫn 3",
+    dWeek.CompletedByWeek.Count == 1 && dWeek.CompletedByWeek.Sum(w => w.Count) == 3);
+// DB trống: DB tạm mới không có việc nào.
+var tmp6 = Path.Combine(Path.GetTempPath(), "ttpro-smoke6-" + Guid.NewGuid().ToString("N")[..8]);
+AppPaths.BaseDir = tmp6; AppPaths.Ensure();
+using var db6 = new AppDb(AppPaths.DbPath);
+var admin6 = new TaskService(db6, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers()[0];
+var svc6 = new TaskService(db6, admin6);
+var dEmpty = new DashboardService(db6, svc6).GetDashboard(DashboardFilter.Default);
+Check("V1.2 DB trống → IsEmpty true, không có mẫu, ByStatus toàn 0, WaitingTotal 0, Shortages rỗng",
+    dEmpty.IsEmpty && !dEmpty.HasActiveSampleBatch &&
+    dEmpty.ByStatus.Count == 4 && dEmpty.ByStatus.All(s => s.Count == 0 && s.Percent == 0) &&
+    dEmpty.OpenTotal == 0 && dEmpty.WaitingTotal == 0 && dEmpty.Shortages.Count == 0 &&
+    dEmpty.OverdueByPerson.Count == 0 && dEmpty.CompletedByWeek.Sum(w => w.Count) == 0 && dEmpty.ByProject.Count == 0);
+AppPaths.BaseDir = tmp5;
+// Lọc ra 0: dự án rỗng (không có việc).
+var emptyProj = svc5.AddProject("Dự án rỗng (test lọc)", "", "", null, null, "Quản lý");
+var dZero = dashSvc5.GetDashboard(new DashboardFilter { ProjectId = emptyProj.Id });
+Check("V1.2 lọc ra 0 (dự án rỗng) → ByStatus toàn 0, ByProject rỗng, Shortages rỗng, IsEmpty false",
+    dZero.ByStatus.All(s => s.Count == 0) && dZero.ByProject.Count == 0 && dZero.Shortages.Count == 0 &&
+    !dZero.IsEmpty && dZero.WaitingTotal == 0);
+// Quyền xem: thêm user Thợ + 1 việc thật giao cho Thợ đó vào DB mẫu.
+var tho5 = svc5.AddUser("Thợ Năm", Role.Tho);
+var realTask5 = svc5.AddTask("Việc thật của Thợ Năm", sampleProjects5[0].Id, "Phòng khách", tho5.Id,
+    dToday.AddDays(5), null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+var dTho = dashSvc5.GetDashboard(DashboardFilter.Default, tho5);
+Check("V1.2 quyền xem: Thợ chỉ thấy việc của mình (BĐ1 Mới 1, OpenTotal 1, không thấy việc mẫu)",
+    dTho.ByStatus.Single(s => s.Status == WorkTaskStatus.Moi).Count == 1 &&
+    dTho.ByStatus.Where(s => s.Status != WorkTaskStatus.Moi).All(s => s.Count == 0) &&
+    dTho.OpenTotal == 1 && dTho.WaitingTotal == 0 && dTho.Shortages.Count == 0 && dTho.OverdueByPerson.Count == 0);
+var dMgr = dashSvc5.GetDashboard(DashboardFilter.Default, admin5);
+Check("V1.2 quyền xem: Quản lý thấy tất cả (Mới 3 = 2 mẫu + 1 thật, OpenTotal 9)",
+    dMgr.ByStatus.Single(s => s.Status == WorkTaskStatus.Moi).Count == 3 && dMgr.OpenTotal == 9);
+// Drill-down TaskFilter.
+var (doneInWeek, doneInWeekTotal) = svc5.ListTasks(new TaskFilter { Status = WorkTaskStatus.HoanThanh, CompletedFrom = TaskService.WeekStart(dToday), CompletedTo = dToday, PageSize = 100 });
+var doneOldTotal = svc5.ListTasks(new TaskFilter { Status = WorkTaskStatus.HoanThanh, CompletedFrom = dToday.AddDays(-30), CompletedTo = dToday.AddDays(-8), PageSize = 100 }).Item2;
+var doneFutureTotal = svc5.ListTasks(new TaskFilter { CompletedFrom = dToday.AddDays(1), PageSize = 100 }).Item2;
+Check("V1.2 drill-down CompletedFrom/To: tuần này 3 việc Hoàn thành, khoảng cũ 0, từ mai trở đi 0",
+    doneInWeekTotal == 3 && doneInWeek.Count == 3 && doneOldTotal == 0 && doneFutureTotal == 0);
+var (thoTasks, thoTotal) = svc5.ListTasks(new TaskFilter { VisibleToUserId = tho5.Id, PageSize = 100 });
+var mgrTotal = svc5.ListTasks(new TaskFilter { VisibleToUserId = admin5.Id, PageSize = 100 }).Item2;
+Check("V1.2 drill-down VisibleToUserId: Thợ chỉ thấy 1 việc của mình, Quản lý thấy cả 13 việc",
+    thoTotal == 1 && thoTasks[0].Id == realTask5.Id && mgrTotal == 13);
+// PDF.
+var pdfBytes = DashboardPdfWriter.Build(d, "Tất cả dự án - 4 tuần qua", DateTime.UtcNow);
+var pdfText = System.Text.Encoding.ASCII.GetString(pdfBytes);
+Check("V1.2 PDF: bắt đầu bằng %PDF-, chứa tiêu đề + BẢN MẪU + /Type /Catalog + /Type /Pages",
+    pdfBytes.Length > 100 && System.Text.Encoding.ASCII.GetString(pdfBytes, 0, 5) == "%PDF-" &&
+    pdfText.Contains("Bao cao Dashboard") && pdfText.Contains("BAN MAU") &&
+    pdfText.Contains("/Type /Catalog") && pdfText.Contains("/Type /Pages"));
+Check("V1.2 StripDiacritics: 'Nghiệm thu' → 'Nghiem thu'",
+    DashboardPdfWriter.StripDiacritics("Nghiệm thu") == "Nghiem thu");
+AppPaths.BaseDir = oldBase;
+
 Console.WriteLine(failures == 0 ? "\nSMOKE TEST: TẤT CẢ PASS" : $"\nSMOKE TEST: {failures} FAIL");
 return failures == 0 ? 0 : 1;

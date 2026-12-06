@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v1.1.1
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v1.2.0
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v1.1.1.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v1.2.0.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -43,6 +43,19 @@ phục bản cũ.
 - Dữ liệu mẫu không tự tạo khi cài/mở app — chỉ tạo khi Quản lý bấm nút và
   xác nhận.
 
+## Dashboard (mới ở v1.2.0)
+
+- Màn Dashboard ở sidebar (mục thứ 2, sau "Việc hôm nay"): tổng quan tiến độ
+  toàn bộ dự án bằng 6 biểu đồ — việc mở theo trạng thái, quá hạn theo người,
+  hoàn thành mỗi tuần (8 tuần gần nhất), việc chờ nghiệm thu, tiến độ theo dự
+  án, vật tư báo thiếu.
+- Lọc chung cho cả 6 biểu đồ: Dự án · Người làm · Khoảng ngày (mặc định 4 tuần
+  qua). Bấm 1 cột/hàng/dòng trên biểu đồ để xuống xem chi tiết việc đó.
+- Nút "Xuất báo cáo (in/PDF)" ở góc phải thanh trên: xuất bản tóm tắt theo bộ
+  lọc đang chọn, mỗi biểu đồ kèm bảng số liệu để đọc được cả khi in đen trắng.
+- Thợ xem Dashboard trên điện thoại trong phạm vi quyền của mình; Quản lý thấy
+  toàn bộ.
+
 ## Web cho thợ trên điện thoại
 
 - App tự mở Web thợ ở `http://localhost:8080/` trên máy tính.
@@ -58,7 +71,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v1.1.1)
+## Giới hạn đã biết (v1.2.0)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng

@@ -6,18 +6,21 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
       <TextBlock Text="Bảng tiến độ" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="+ Tạo việc" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Create_Click"/>
     </DockPanel>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,16">
+    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
+    <TextBlock Grid.Row="1" Text="Kéo-thả thẻ sang cột khác để đổi giai đoạn thi công." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,16">
       <TextBlock Text="Dự án:" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <ComboBox x:Name="ProjectPicker" Width="300" SelectionChanged="ProjectPicker_Changed"/>
       <TextBlock Text="Cột = giai đoạn thi công, chip trên thẻ = trạng thái." Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="16,0,0,0"/>
     </StackPanel>
-    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
       <StackPanel x:Name="ColumnsPanel" Orientation="Horizontal"/>
     </ScrollViewer>
   </Grid>

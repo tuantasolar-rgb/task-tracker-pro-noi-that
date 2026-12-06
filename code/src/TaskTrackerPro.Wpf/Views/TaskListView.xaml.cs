@@ -11,6 +11,11 @@ public partial class TaskListView : UserControl, IRefreshable
     private int _page = 1;
     private int _total = 0;
     private bool _reloadingFilters;
+    private bool _applyingPreset;
+    // V1.2: preset drill-down từ Dashboard — các trường không có control lọc trên S1
+    // (CompletedFrom/To, VisibleToUserId) lưu ở đây để Refresh() dùng khi build TaskFilter.
+    // Bất kỳ Filter_Changed nào của người dùng cũng xóa _preset.
+    private TaskFilter? _preset;
 
     public TaskListView()
     {
@@ -59,6 +64,10 @@ public partial class TaskListView : UserControl, IRefreshable
             WaitingApproval = WaitingOnly.IsChecked == true ? true : null,
             Search = SearchBox.Text,
             Sample = (SampleFilterBox.SelectedItem as ComboBoxItem)?.Tag as SampleFilter? ?? SampleFilter.All,
+            // V1.2: trường chỉ có trong preset drill-down (không có control trên S1).
+            CompletedFrom = _preset?.CompletedFrom,
+            CompletedTo = _preset?.CompletedTo,
+            VisibleToUserId = _preset?.VisibleToUserId,
             Page = _page, PageSize = 50
         };
         var (items, total) = svc.ListTasks(f);
@@ -66,11 +75,53 @@ public partial class TaskListView : UserControl, IRefreshable
         ListPanel.Children.Clear();
         foreach (var t in items)
             ListPanel.Children.Add(ViewHelper.TaskRow(t, svc, onOpen: x => AppState.Main.Show("Detail", x.Id)));
-        EmptyText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyPanel.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PageText.Text = $"Trang {_page} — tổng {_total} việc";
     }
 
-    private void Filter_Changed(object sender, RoutedEventArgs e) { if (_reloadingFilters) return; _page = 1; if (IsLoaded) Refresh(); }
+    private void Filter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_reloadingFilters || _applyingPreset) return;
+        _preset = null; // Người dùng lọc tay → bỏ preset drill-down, lọc theo tay như bình thường.
+        _page = 1; if (IsLoaded) Refresh();
+    }
+
+    /// <summary>V1.2: hiện S1 với bộ lọc preset sẵn (drill-down từ Dashboard S7).
+    /// Đặt các control lọc khớp preset; trường không có control thì giữ trong _preset.
+    /// Không đổi hành vi S1 khi mở từ sidebar (không preset).</summary>
+    public void ApplyPreset(TaskFilter preset)
+    {
+        _preset = preset;
+        _applyingPreset = true;
+        try
+        {
+            SelectByTag(ProjectFilter, preset.ProjectId, id => AppState.Tasks.GetProject(id)?.Name);
+            SelectByTag(UserFilter, preset.AssigneeId, id => AppState.Tasks.UserName(id));
+            SelectByTag(StatusFilter, preset.Status, null);
+            OverdueOnly.IsChecked = preset.Overdue == true;
+            WaitingOnly.IsChecked = preset.WaitingApproval == true;
+            _page = 1;
+        }
+        finally { _applyingPreset = false; }
+        Refresh();
+    }
+
+    /// <summary>Chọn item theo Tag; nếu chưa có trong danh sách (VD Refresh chưa nạp dự án/người
+    /// mới) thì thêm tạm 1 item — Refresh() nạp lại danh sách và giữ lựa chọn theo Tag.</summary>
+    private static void SelectByTag(ComboBox box, object? tag, Func<long, string?>? nameForId)
+    {
+        foreach (var item in box.Items.Cast<ComboBoxItem>())
+            if (Equals(item.Tag, tag)) { box.SelectedItem = item; return; }
+        if (tag is long id && nameForId?.Invoke(id) is string name)
+        {
+            var temp = new ComboBoxItem { Content = name, Tag = tag };
+            box.Items.Add(temp);
+            box.SelectedItem = temp;
+            return;
+        }
+        box.SelectedIndex = 0;
+    }
+
     private void Create_Click(object sender, RoutedEventArgs e) => AppState.Main.Show("Edit");
     private void Prev_Click(object sender, RoutedEventArgs e) { if (_page > 1) { _page--; Refresh(); } }
     private void Next_Click(object sender, RoutedEventArgs e) { if (_page * 50 < _total) { _page++; Refresh(); } }

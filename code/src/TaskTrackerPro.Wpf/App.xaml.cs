@@ -114,9 +114,12 @@ public partial class App : Application
         AppState.Samples = new SampleDataService(db, AppState.Tasks, AppState.Photos, SamplePlaceholderImage.Create);
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
+        // V1.2: truyền DashboardService vào WebApi — nếu không, endpoint /api/dashboard trả 503
+        // (WebApi không giữ AppDb nên không tự tạo được DashboardService).
         try
         {
-            AppState.Web = new WebApi(AppState.Tasks, AppState.Photos, AppPaths.WebRoot);
+            AppState.Web = new WebApi(AppState.Tasks, AppState.Photos, AppPaths.WebRoot,
+                new DashboardService(AppState.Db, AppState.Tasks));
             AppState.Web.Start("http://localhost:8080/");
         }
         catch (Exception ex)

@@ -1,0 +1,32 @@
+/home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/probe-v5/Program.cs(98,5): warning CS8602: Dereference of a possibly null reference. [/home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/probe-v5/ProbeV5.csproj]
+/home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/probe-v5/Program.cs(98,29): warning CS8602: Dereference of a possibly null reference. [/home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/probe-v5/ProbeV5.csproj]
+PASS  V5-A0 tạo được đợt mẫu V1.1
+PASS  V5-A1 BĐ1: Mới 2 · Đang làm 4 · Chờ NT 2 · Hoàn thành 3, mở 8 — Mới 2, Đang làm 4, Chờ NT 2, Hoàn thành 3, mở 8
+PASS  V5-A1b BĐ1: đủ 4 dòng đúng thứ tự, % 18/36/18/27 (làm tròn, tổng 11, Hủy không tính) — % 18/36/18/27
+PASS  V5-A2 quy tắc Giám đốc duyệt: BĐ1 KHÔNG đổi khi đổi khoảng ngày (ThisWeek/8 tuần/tùy chọn 2020)
+PASS  V5-A3 BĐ2: quá hạn 2, cả 2 của Quản lý, đúng 1 hàng — hàng: 1, Quản lý=2, đếm trực tiếp=2
+PASS  V5-A4 BĐ3: tổng hoàn thành 3; mặc định 4 bucket, tuần cuối = tuần hiện tại, tổng bucket = 3 — bucket: 0,0,0,3, CompletedAtUtc: 06/12,06/12,06/12
+PASS  V5-A4b BĐ3: ThisWeek → 1 bucket; Custom 8 tuần → 8 bucket; công thức (To-From)/7+1 — ThisWeek=1, 8w=8
+PASS  V5-A5 BĐ4: chờ nghiệm thu 2; DaysWaiting = hôm nay UTC − ngày UpdatedAtUtc; TooLong=false cả 2 — chờ: [MẪU] Sơn lót tường phòng ngủ=0d,[MẪU] Lắp đèn sân thượng=0d
+PASS  V5-A6 BĐ5: 2 dự án, 33% (2/6) và 20% (1/5), xếp % tăng dần — [MẪU] Nhà phố 3 tầng — Đường Y=20% | [MẪU] Căn hộ 2PN — Chung cư X=33%
+PASS  V5-A6b BĐ5: mẫu số KHÔNG tính Hủy (dự án 20%: 6 việc nhưng mẫu số 5); quá hạn mỗi dự án 1 — P1: 6 việc, P2: 6 việc (Hủy 1)
+PASS  V5-A7 BĐ6: báo thiếu 1 (gạch men), TaskId trỏ đúng việc có đề xuất Thiếu; tóm tắt Đề xuất 2 · Đã duyệt 1 · Thiếu 1 — thiếu: [MẪU] Gạch men 60×60 — thiếu 20 m² x1, task 4
+PASS  V5-A8 trạng thái: HasActiveSampleBatch=true, IsEmpty=false, ComputedAtUtc mới
+PASS  V5-B1 quyền xem: Thợ chỉ thấy việc mình (BĐ1 Mới 1, mở 1) — Thợ: tổng 1, mở 1
+PASS  V5-B2 quyền xem: Quản lý thấy tất cả (Mới 3, mở 9 = mẫu 8 + thật 1)
+PASS  V5-B3 drill-down quyền: ListTasks VisibleToUserId=Thợ chỉ trả đúng việc của Thợ
+PASS  V5-B4 quyền xem + lọc dự án mẫu: Thợ không có việc nào trong dự án mẫu → toàn 0
+PASS  V5-C1 BĐ4 nhánh vàng: việc chờ 5 ngày → DaysWaiting=5, TooLong=true, đứng đầu danh sách — DaysWaiting=5, TooLong=True
+PASS  V5-D1 drill-down BĐ1: bấm Chờ nghiệm thu → S1 lọc Status đó ra đúng 2 việc
+PASS  V5-D2 drill-down BĐ2: bấm hàng Quản lý → S1 lọc quá hạn + người đó ra đúng 2 việc
+PASS  V5-D3 drill-down BĐ3: bấm cột tuần này → S1 lọc Hoàn thành + khoảng tuần ra đúng 3; khoảng cũ 2 tháng trước → 0
+PASS  V5-D4 drill-down BĐ6: TaskId của hàng thiếu → đúng việc có đề xuất Thiếu tên đó
+PASS  V5-E1 DB trống: IsEmpty=true, HasActiveSampleBatch=false, cả 6 biểu đồ 0
+PASS  V5-E2 lọc ra 0 (dự án rỗng): IsEmpty=false (DB có việc), các biểu đồ 0
+PASS  V5-F1 PDF: bắt đầu %PDF-, có 'Bao cao Dashboard' + 'BAN MAU', đủ 6 mục — PDF 2581 byte
+PASS  V5-G1 nhánh 503: WebApi KHÔNG truyền DashboardService → /api/dashboard 503 tiếng Việt
+PASS  V5-G1b nhánh 503: /api/dashboard/export cũng 503 (không 500 thô)
+PASS  V5-G2 WebApi CÓ truyền DashboardService → /api/dashboard 200, BĐ1 + chờ khớp service trực tiếp (dữ liệu mới nhất) — HTTP 200, openTotal live vs service
+GHI NHẬN  V5-G3 WebApi.Dispose lần 2 ném ObjectDisposedException (không lũy thừa)
+
+PROBE V5: 27 PASS, 0 FAIL

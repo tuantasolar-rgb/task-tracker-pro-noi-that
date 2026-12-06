@@ -1,5 +1,5 @@
-// Khung chung: thanh trên + sidebar 5 mục + vùng làm việc 1 nhiệm vụ.
-// Điều hướng giữa 7 màn S0–S6 (Chi tiết/Tạo việc mở từ các màn khác, không có nút sidebar riêng).
+// Khung chung: thanh trên + sidebar 6 mục + vùng làm việc 1 nhiệm vụ.
+// Điều hướng giữa 8 màn S0–S7 (Chi tiết/Tạo việc mở từ các màn khác, không có nút sidebar riêng).
 
 using System.Windows;
 using System.Windows.Controls;
@@ -12,6 +12,7 @@ namespace TaskTrackerPro.Wpf;
 public partial class MainWindow : Window
 {
     private readonly TodayView _today = new();
+    private readonly DashboardView _dashboard = new();
     private readonly KanbanView _kanban = new();
     private readonly TaskListView _list = new();
     private readonly ProjectOverviewView _projects = new();
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         RefreshSaveStatus();
         RefreshSampleBanner();
         (_today as IRefreshable)?.Refresh();
+        (_dashboard as IRefreshable)?.Refresh();
         (_kanban as IRefreshable)?.Refresh();
         (_list as IRefreshable)?.Refresh();
         (_projects as IRefreshable)?.Refresh();
@@ -77,12 +79,14 @@ public partial class MainWindow : Window
 
     public void Show(string screen, long? taskId = null, long? projectId = null, bool quickCreate = false)
     {
-        foreach (var b in new[] { NavToday, NavKanban, NavList, NavProjects, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavSettings })
             b.Background = Brushes.Transparent;
         switch (screen)
         {
             case "Today":
                 MainContent.Content = _today; ScreenTitle.Text = "Việc hôm nay"; NavToday.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _today.Refresh(); break;
+            case "Dashboard":
+                MainContent.Content = _dashboard; ScreenTitle.Text = "Dashboard"; NavDashboard.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _dashboard.Refresh(); break;
             case "Kanban":
                 MainContent.Content = _kanban; ScreenTitle.Text = "Bảng tiến độ"; NavKanban.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _kanban.Refresh(); break;
             case "List":
@@ -96,6 +100,20 @@ public partial class MainWindow : Window
             case "Edit":
                 MainContent.Content = _edit; ScreenTitle.Text = taskId is null ? "Tạo việc" : "Sửa việc"; _edit.Refresh(taskId, projectId, quickCreate); break;
         }
+        AppState.MarkSaved();
+        RefreshSaveStatus();
+    }
+
+    /// <summary>V1.2: hiện S1 Danh sách việc với bộ lọc preset sẵn (drill-down từ Dashboard).
+    /// Mở S1 từ sidebar vẫn đi qua Show("List") — không preset, hành vi cũ giữ nguyên.</summary>
+    public void ShowList(TaskFilter preset)
+    {
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavSettings })
+            b.Background = Brushes.Transparent;
+        MainContent.Content = _list;
+        ScreenTitle.Text = "Danh sách việc";
+        NavList.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!;
+        _list.ApplyPreset(preset);
         AppState.MarkSaved();
         RefreshSaveStatus();
     }

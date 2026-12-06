@@ -6,14 +6,17 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
       <TextBlock Text="Việc hôm nay của tôi" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="+ Tạo việc nhanh" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="QuickCreate_Click"/>
     </DockPanel>
+    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
+    <TextBlock Grid.Row="1" Text="Việc cần làm hôm nay — quá hạn, hôm nay, sắp tới và chờ nghiệm thu." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
     <!-- Dải 3 thẻ số: bấm để lọc danh sách dưới -->
-    <UniformGrid Grid.Row="1" Columns="3" Margin="0,16,0,16">
+    <UniformGrid Grid.Row="2" Columns="3" Margin="0,16,0,16">
       <Button x:Name="CardOverdue" Margin="0,0,8,0" Padding="16" Click="CardOverdue_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Red}" BorderThickness="0,4,0,0">
         <StackPanel><TextBlock Text="Việc quá hạn" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumOverdue" Text="0" Foreground="{StaticResource Red}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
       </Button>
@@ -24,7 +27,7 @@
         <StackPanel><TextBlock Text="Việc chờ nghiệm thu" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumWaiting" Text="0" Foreground="{StaticResource Yellow}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
       </Button>
     </UniformGrid>
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
       <StackPanel>
         <TextBlock x:Name="EmptyText" Text="Chưa có việc nào hôm nay." FontSize="16" Foreground="{StaticResource TextSub}" Visibility="Collapsed" Margin="0,24,0,0"/>
         <TextBlock Text="Quá hạn" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Red}" Margin="0,8,0,8"/>

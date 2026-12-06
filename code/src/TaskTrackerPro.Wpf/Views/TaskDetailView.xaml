@@ -5,6 +5,7 @@
   <Grid Margin="24">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
@@ -17,7 +18,9 @@
       </StackPanel>
       <Button x:Name="PrimaryAction" Content="Bắt đầu làm" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Primary_Click"/>
     </DockPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
+    <TextBlock Grid.Row="1" Text="Tiến độ, ảnh, vật tư và lịch sử của một việc." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
       <StackPanel x:Name="Body" MaxWidth="900" HorizontalAlignment="Left"/>
     </ScrollViewer>
   </Grid>

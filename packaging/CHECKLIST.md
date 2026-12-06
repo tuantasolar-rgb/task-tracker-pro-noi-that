@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.1.1.exe — v1.1.1 (bản Inno Setup, 06/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.0.exe — v1.2.0 (bản Inno Setup, 06/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.1.1 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.1.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v1.2.0 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v1.2.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.1.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v1.2.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,21 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 1.2.0 (06/12/2026 — V1.2 Dashboard)
+
+- **Mới: màn Dashboard S7** — 6 biểu đồ cố định + bộ lọc chung + drill-down +
+  nút "Xuất báo cáo (in/PDF)" + gói polish P-1..P-8 cho S0–S7 + Dashboard trên
+  Web điện thoại. Thư viện biểu đồ OxyPlot.Wpf 2.2.0 (LICENSE MIT đã kiểm chứng
+  cả file LICENSE gốc lẫn .nuspec trong gói NuGet). Giữ nguyên 10 mục V1 + dữ
+  liệu mẫu V1.1, không migration mới.
+- Kiểm thử độc lập kết luận ĐẠT (build 0/0, SmokeTest 111/111,
+  DashboardWebProbe 27/27, probe v5 27/27, hồi quy v3 43/43, v2 17/17,
+  web-live 7/7).
+- Ghi nhận để vòng sau (không chặn 1.2.0): O-1 chốt chặn license lúc restore
+  chưa tự động (chỉ có chú thích trong csproj) — làm tự động trước vòng thêm
+  gói NuGet mới; O-2 WebApi.Dispose gọi 2 lần ném lỗi — thêm cờ đã-dispose
+  ở vòng sau.
 
 ## ĐÃ SỬA ở 1.1.1 (06/12/2026 — Chủ tịch báo 1.1.0 nhìn không khác 1.0.0)
 

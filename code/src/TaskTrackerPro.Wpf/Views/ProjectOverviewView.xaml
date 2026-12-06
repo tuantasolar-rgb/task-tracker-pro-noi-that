@@ -6,18 +6,21 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
       <TextBlock Text="Dự án" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="Xuất danh sách (in/PDF)" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Export_Click"/>
     </DockPanel>
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,16">
+    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
+    <TextBlock Grid.Row="1" Text="Tổng quan một dự án — tiến độ, việc đang tắc và vật tư." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,16">
       <ComboBox x:Name="ProjectPicker" Width="320" SelectionChanged="ProjectPicker_Changed"/>
       <Button Content="+ Tạo dự án" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Click="CreateProject_Click"/>
       <Button Content="Sửa dự án" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Click="EditProject_Click"/>
     </StackPanel>
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="Body"/>
     </ScrollViewer>
   </Grid>

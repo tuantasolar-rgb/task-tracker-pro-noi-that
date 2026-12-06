@@ -17,6 +17,10 @@ public partial class TaskDetailView : UserControl, IRefreshable
 
     public TaskDetailView() => InitializeComponent();
 
+    /// <summary>P-6 (V1.2): số lượng không thập phân thừa — 2 → "2", 1.5 → "1,5".</summary>
+    private static string FormatQty(double q) =>
+        q == Math.Truncate(q) ? ((long)q).ToString() : q.ToString("0.##");
+
     public void Refresh() { if (_task is not null) Refresh(_task.Id); }
 
     public void Refresh(long taskId)
@@ -101,7 +105,8 @@ public partial class TaskDetailView : UserControl, IRefreshable
                     img.Source = bmp;
                 }
                 // V1.1: ảnh mẫu ghi rõ "Ảnh mẫu — giữ chỗ" (không phải ảnh thật).
-                var cap = new TextBlock { Text = $"{PhotoKindNames.NameOf(p.Kind)} · {p.TakenAtUtc:dd/MM HH:mm} · {svc.UserName(p.TakenById)}" + (p.IsSample ? " · Ảnh mẫu — giữ chỗ" : ""), FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
+                // P-6 (V1.2): ngày giờ cùng dạng dd/MM/yyyy HH:mm như mọi màn.
+                var cap = new TextBlock { Text = $"{PhotoKindNames.NameOf(p.Kind)} · {p.TakenAtUtc:dd/MM/yyyy HH:mm} · {svc.UserName(p.TakenById)}" + (p.IsSample ? " · Ảnh mẫu — giữ chỗ" : ""), FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
                 // O4: xóa ảnh (thiết kế §5 có nhắc hộp xác nhận "Xóa ảnh") — chỉ người làm/giao/quản lý (luật F5 trong Core).
                 var delBtn = new Button { Content = "Xóa ảnh", Style = (Style)Application.Current.Resources["DangerTextButton"], HorizontalAlignment = HorizontalAlignment.Left };
                 delBtn.Click += (_, _) =>
@@ -126,7 +131,8 @@ public partial class TaskDetailView : UserControl, IRefreshable
         var mat = new StackPanel();
         mat.Children.Add(new TextBlock { Text = "Vật tư", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
         foreach (var m in svc.ListMaterials(t.Id))
-            mat.Children.Add(new TextBlock { Text = $"{m.Name} x{m.Quantity} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            // P-6 (V1.2): số lượng không thập phân thừa — số nguyên thì không hiện .0.
+            mat.Children.Add(new TextBlock { Text = $"{m.Name} x{FormatQty(m.Quantity)} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
         var matRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var matName = new TextBox { Width = 220, Margin = new Thickness(0, 0, 12, 0) };
         var matQty = new TextBox { Width = 80, Text = "1", Margin = new Thickness(0, 0, 12, 0) };

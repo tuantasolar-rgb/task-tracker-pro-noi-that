@@ -5,13 +5,16 @@
   <Grid Margin="24">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
       <TextBlock x:Name="FormTitle" Text="Tạo việc" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="Lưu việc" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="Save_Click"/>
     </DockPanel>
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
+    <TextBlock Grid.Row="1" Text="Nhập thông tin việc rồi lưu — việc mới hiện ngay ở Việc hôm nay." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
       <StackPanel x:Name="Form" MaxWidth="640" HorizontalAlignment="Left"/>
     </ScrollViewer>
   </Grid>

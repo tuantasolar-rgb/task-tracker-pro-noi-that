@@ -1,0 +1,45 @@
+PASS  V1 R1: DB mới không có đợt mẫu nào
+PASS  V1 R1: DB mới không có việc mẫu nào
+PASS  V2 mã đợt MAU-YYYYMMDD-01 — mã thật: MAU-20261206-01
+PASS  V2 đợt đang bật + RootCount 18
+PASS  V3 12 việc mẫu, trạng thái Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3 · Hủy 1 — thật: tổng 12, Mới 2, Đang làm 4, Chờ NT 2, Hoàn thành 3, Hủy 1
+PASS  V4 nhóm nhắc việc: quá hạn 2 · hôm nay 2 · sắp tới (+1..3) 3 · xa (+7) 1 · xong 3 · hủy 1
+PASS  V3 2 dự án mẫu, tên [MẪU], mã DA-
+PASS  V5 checklist 36 dòng, mọi dòng mang SampleBatchId — thật: 36 dòng
+PASS  V5 9 ảnh mẫu (Trước 3 · Trong 3 · Sau 3), file tồn tại trên đĩa — thật: 9 ảnh, file tồn tại: 9/9
+PASS  V5 4 vật tư mẫu (Đề xuất 2 · Đã duyệt 1 · Thiếu 1, gạch men thiếu 20 m²)
+PASS  V5a nghiệm thu 4 dòng theo THIẾT KẾ V1.1-3 (Duyệt 3 · Trả lại 1, lý do 'mặt đá bếp chưa phẳng') — thật: 4 dòng (Duyệt 3, Trả lại 1)
+PASS  V5b nghiệm thu 4 dòng theo ĐÍNH CHÍNH CỦA GIÁM ĐỐC (3 Duyệt + 1 Trả lại) — thật: 4 dòng (Duyệt 3)
+PASS  V6 mọi dòng mẫu mang đúng SampleBatchId (SQL trực tiếp, 6 bảng) — tổng dòng mẫu: 67 (kỳ vọng 67 nếu nghiệm thu 4 dòng)
+PASS  V6 mọi tiêu đề việc mẫu + tên dự án mẫu đều có tiền tố [MẪU]
+PASS  V6 TodayFor xếp việc mẫu đúng nhóm (quá hạn 2 · hôm nay 1 · sắp tới 5 gồm 2 chờ NT) — quá hạn mẫu 2, hôm nay mẫu 1, sắp tới mẫu 5
+PASS  V7 tạo lại khi đang bật thì bị chặn (đã chặn: Đã có dữ liệu mẫu, xóa trước khi tạo lại.)
+PASS  V7 Thợ không được tạo dữ liệu mẫu (đã chặn: Chỉ Quản lý mới được tạo dữ liệu mẫu.)
+PASS  V7 Thợ không được xóa dữ liệu mẫu (đã chặn: Chỉ Quản lý mới được xóa dữ liệu mẫu.)
+PASS  V9 sửa việc mẫu đã có tiền tố thì không nhân đôi [MẪU] — thật: [MẪU] Đi dây điện âm tường phòng khách
+PASS  V9 sửa việc mẫu gỡ tiền tố thì hệ thống thêm lại
+PASS  V10 bản sao lưu chứa đủ mẫu (đợt đang bật + 12 việc mẫu + dữ liệu thật) — bản sao lưu: đợt MAU-20261206-01, mẫu 12, thật 2
+PASS  V10 khôi phục từ bản sao lưu: đợt mẫu về đúng trạng thái (đang bật, 12 việc)
+PASS  V11 xóa đợt khi 1 file ảnh mẫu đã mất tay trước vẫn xong, đúng 67 dòng — thật: 67 dòng
+PASS  V11 sau xóa không còn dòng mẫu nào, dữ liệu thật còn nguyên (2 việc)
+PASS  V11 các file ảnh mẫu còn lại đã bị xóa khỏi đĩa — còn 0 file
+PASS  V11 header đợt giữ lại làm audit (Đã xóa + ngày xóa + 67 dòng)
+PASS  V12 xóa lại lũy đẳng không lỗi, trả 0
+PASS  V13 tạo lại sau xóa được, mã đợt mới MAU-YYYYMMDD-02
+PASS  V8a nhiễm: vật tư thật trên việc mẫu bị phát hiện
+PASS  V8a xóa đợt khi còn vật tư thật thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:)
+PASS  V8a gỡ vật tư thật xong thì sạch
+PASS  V8b nhiễm: checklist thật trên việc mẫu bị phát hiện
+PASS  V8b xóa đợt khi còn checklist thật thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:)
+PASS  V8b gỡ checklist thật xong thì sạch
+PASS  V8c nhiễm: nghiệm thu thật trên việc mẫu bị phát hiện
+PASS  V8c xóa đợt khi còn nghiệm thu thật thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:)
+PASS  V8c gỡ nghiệm thu thật xong thì sạch
+PASS  V8d nhiễm: việc thật trong dự án mẫu bị phát hiện
+PASS  V8d xóa đợt khi còn việc thật trong dự án mẫu thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:)
+PASS  V8d gỡ việc thật xong thì xóa đợt được
+PASS  V14 migrate DB V1: thêm cột SampleBatchId cho đủ 6 bảng + bảng SampleBatches
+PASS  V14 migrate DB V1: dữ liệu thật cũ còn nguyên (1 dự án, 1 việc TT-000001)
+PASS  V14 migrate DB V1: tạo đợt mẫu được trên DB đã migrate (12 việc mẫu, mã -01)
+
+PROBE V1.1 ĐỘC LẬP: 43 PASS, 0 FAIL

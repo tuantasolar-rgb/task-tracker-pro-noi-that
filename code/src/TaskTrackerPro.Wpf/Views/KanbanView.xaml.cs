@@ -37,7 +37,7 @@ public partial class KanbanView : UserControl, IRefreshable
                 Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                 BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                Width = 300, Margin = new Thickness(0, 0, 16, 0), Padding = new Thickness(12),
+                Width = 300, Margin = new Thickness(0, 0, 16, 0), Padding = new Thickness(16),
                 AllowDrop = true, Tag = stage
             };
             col.Drop += Column_Drop;

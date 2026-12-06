@@ -17,6 +17,7 @@
 
 <nav class="tabs">
   <button id="tabToday" class="active">Việc hôm nay</button>
+  <button id="tabDashboard">Dashboard</button>
   <button id="tabDetail">Chi tiết việc</button>
 </nav>
 
@@ -29,10 +30,69 @@
   <div id="taskList"><p class="muted">Đang tải…</p></div>
 </main>
 
+<!-- V1.2-6: Dashboard trên Web — cùng 6 biểu đồ, cùng thứ tự BĐ1..BĐ6, cùng bộ lọc
+     như desktop, chỉ đổi bố cục thành 1 cột duy nhất, 6 thẻ xếp dọc, thẻ nào cũng rộng
+     toàn màn hình. Biểu đồ vẽ bằng CSS thuần (div thanh ngang/dọc theo tỉ lệ), không
+     thêm thư viện JS. -->
+<main id="dashboardView" hidden>
+  <h2 class="screen-title">Dashboard</h2>
+  <p class="screen-desc">Tổng quan tiến độ toàn bộ dự án — xem rồi bấm biểu đồ để xuống chi tiết.</p>
+  <div class="filter-row">
+    <button id="filterBtn" class="secondary">Lọc</button>
+    <span id="filterSummary" class="muted">Tất cả · Tất cả · 4 tuần qua</span>
+  </div>
+  <p id="dashStatus" class="muted small"></p>
+  <p id="dashSample"></p>
+  <div id="dashCreateFirst" hidden><button id="createFirstBtn" class="primary">+ Tạo việc đầu tiên</button></div>
+  <div id="dashCards"><p class="muted">Đang tải…</p></div>
+  <div class="sticky-primary">
+    <button id="exportBtn" class="primary">Xuất báo cáo (PDF)</button>
+    <p class="sticky-note">Bản PDF chỉ có bảng số liệu, không có hình biểu đồ.</p>
+  </div>
+</main>
+
+<!-- Màn danh sách việc cho drill-down từ Dashboard (BĐ1/BĐ2/BĐ3/BĐ5/BĐ6).
+     Web V1 không có màn danh sách riêng nên màn này chỉ là danh sách lọc sẵn dùng lại
+     taskCard có sẵn — không phải màn S mới, không tạo/sửa việc trên web. -->
+<main id="tasksView" hidden>
+  <button id="tasksBackBtn" class="secondary">← Về Dashboard</button>
+  <h2 id="tasksTitle" class="screen-title">Danh sách việc</h2>
+  <p id="tasksNotice" class="warn" hidden></p>
+  <div id="tasksList"><p class="muted">Đang tải…</p></div>
+</main>
+
 <main id="detailView" hidden>
   <button id="backBtn" class="secondary">← Về việc hôm nay</button>
   <div id="detailBody"><p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p></div>
 </main>
+
+<!-- V1.2-6: drawer lọc Dashboard — chọn xong drawer tự đóng, áp dụng ngay.
+     Nút "Xóa bộ lọc" trong drawer về lại mặc định (Tất cả · Tất cả · 4 tuần qua). -->
+<div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+<aside id="filterDrawer" class="drawer" hidden aria-label="Lọc Dashboard">
+  <h3>Lọc Dashboard</h3>
+  <label for="fProject">Dự án</label>
+  <select id="fProject"><option value="">Tất cả dự án</option></select>
+  <label for="fAssignee">Người làm</label>
+  <select id="fAssignee"></select>
+  <label for="fRange">Khoảng ngày</label>
+  <select id="fRange">
+    <option value="thisweek">Tuần này</option>
+    <option value="last4weeks" selected>4 tuần qua</option>
+    <option value="last8weeks">8 tuần qua</option>
+    <option value="custom">Tùy chọn</option>
+  </select>
+  <div id="fCustomDates" hidden>
+    <label for="fFrom">Từ ngày</label>
+    <input type="date" id="fFrom">
+    <label for="fTo">Đến ngày</label>
+    <input type="date" id="fTo">
+  </div>
+  <div class="drawer-actions">
+    <button id="fClear" class="secondary">Xóa bộ lọc</button>
+    <button id="fDone" class="primary">Xong</button>
+  </div>
+</aside>
 
 <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
 <script src="app.js"></script>

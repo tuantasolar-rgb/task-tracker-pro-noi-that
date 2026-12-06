@@ -8,15 +8,33 @@ const api = (p, opts) => fetch(p, opts).then(async r => {
 });
 const $ = s => document.querySelector(s);
 let currentUser = null, currentTask = null, pendingPhotoKind = 2;
+// V1.2: Dashboard web — detailReturn nhớ màn quay về sau drill-down.
+let detailReturn = 'today';
+let allUsers = [], allProjects = [];
+let lastTasks = { title: 'Danh sách việc', query: '' };
+let dashFilter = { projectId: '', assigneeId: '', range: 'last4weeks', from: '', to: '' };
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 async function loadUsers() {
   const users = await api('/api/users');
+  allUsers = users;
   $('#userPicker').innerHTML = users.map(u => `<option value="${u.id}">${esc(u.name)} — ${esc(u.role)}</option>`).join('');
+  $('#fAssignee').innerHTML = '<option value="">Tất cả người làm</option>' +
+    users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
   currentUser = users[0]?.id;
   $('#userPicker').value = currentUser;
-  $('#userPicker').onchange = e => { currentUser = +e.target.value; loadToday(); };
+  $('#userPicker').onchange = e => { currentUser = +e.target.value; loadToday(); if (!$('#dashboardView').hidden) loadDashboard(); };
+}
+
+// V1.2 P-8: các màn V1 giữ nguyên bố cục 1 cột, nút chính dính đáy 56px (đã đúng từ V1:
+// nút chính trong chi tiết việc nằm trong .sticky-primary cao 56px) — chỉ thêm hàm chuyển
+// màn dùng chung để Dashboard / danh sách drill-down quay về đúng chỗ.
+function showToday() {
+  $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  $('#todayView').hidden = false;
+  $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabToday').classList.add('active');
+  loadToday();
 }
 
 function taskCard(t) {
@@ -53,8 +71,9 @@ async function loadToday() {
 
 function showDetail(t) {
   currentTask = t;
-  $('#todayView').hidden = true; $('#detailView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.add('active');
+  $('#todayView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  $('#detailView').hidden = false;
+  $('#tabToday').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabDetail').classList.add('active');
   const photos = kind => t.photos.filter(p => p.kind === kind).map(p =>
     `<figure><img src="${esc(p.url)}" alt="Ảnh ${esc(p.kind)}"><figcaption>${esc(p.kind)} · ${esc(p.takenAt)} · ${esc(p.by)}${p.isSample ? ' · Ảnh mẫu — giữ chỗ' : ''}</figcaption></figure>`).join('');
   const warnSau = t.statusId === 1 && !t.photos.some(p => p.kind === 'Sau')
@@ -175,17 +194,284 @@ document.addEventListener('click', async e => {
   try {
     if (act === 'start') { await api(`/api/tasks/${id}/start`, { method: 'POST', body: '' }); loadToday(); }
     else if (act === 'submit') { await api(`/api/tasks/${id}/submit`, { method: 'POST', body: '' }); loadToday(); }
-    else if (act === 'open') { openTask(id); }
-    else if (act === 'photo') { currentTask = await api(`/api/tasks/${id}`); pendingPhotoKind = 2; $('#photoInput').click(); }
+    // V1.2: mở chi tiết từ màn nào thì nút "Về" quay lại màn đó.
+    else if (act === 'open') { detailReturn = !$('#tasksView').hidden ? 'tasks' : (!$('#dashboardView').hidden ? 'dashboard' : 'today'); openTask(id); }
+    else if (act === 'photo') { detailReturn = !$('#tasksView').hidden ? 'tasks' : (!$('#dashboardView').hidden ? 'dashboard' : 'today'); currentTask = await api(`/api/tasks/${id}`); pendingPhotoKind = 2; $('#photoInput').click(); }
   } catch (err) { alert(err.message); }
 });
 
 $('#backBtn').onclick = () => {
-  $('#detailView').hidden = true; $('#todayView').hidden = false;
-  $('#tabDetail').classList.remove('active'); $('#tabToday').classList.add('active');
-  loadToday();
+  $('#detailView').hidden = true;
+  $('#tabDetail').classList.remove('active');
+  if (detailReturn === 'dashboard') showDashboard();
+  else if (detailReturn === 'tasks') showTasksList(lastTasks.title, lastTasks.query);
+  else showToday();
 };
-$('#tabToday').onclick = () => $('#backBtn').click();
+$('#tabToday').onclick = () => showToday();
+$('#tabDashboard').onclick = () => showDashboard();
 $('#tabDetail').onclick = () => { if (currentTask) showDetail(currentTask); };
+$('#tasksBackBtn').onclick = () => { $('#tasksView').hidden = true; showDashboard(); };
 
-loadUsers().then(loadToday).catch(e => { $('#taskList').innerHTML = `<p class="warn">Không tải được dữ liệu — ${esc(e.message)}</p>`; });
+// ---------- V1.2: Dashboard web (S7) — V1.2-6 ----------
+// Cùng 6 biểu đồ, cùng thứ tự BĐ1..BĐ6, cùng bộ lọc như desktop; bố cục 1 cột duy nhất.
+// Biểu đồ vẽ bằng CSS thuần (div thanh ngang/dọc theo tỉ lệ), không thêm thư viện JS.
+// Drill-down dùng màn danh sách việc (showTasksList, dùng lại taskCard) và màn chi tiết
+// đã có — không tạo màn mới ngoài Dashboard. Web không có màn S4 tổng quan dự án nên
+// BĐ5 bấm hàng → danh sách việc của dự án đó (không phải S4).
+
+function dashQuery() {
+  const q = new URLSearchParams({ userId: currentUser, range: dashFilter.range });
+  if (dashFilter.projectId) q.set('projectId', dashFilter.projectId);
+  if (dashFilter.assigneeId) q.set('assigneeId', dashFilter.assigneeId);
+  if (dashFilter.range === 'custom') {
+    if (dashFilter.from) q.set('from', dashFilter.from);
+    if (dashFilter.to) q.set('to', dashFilter.to);
+  }
+  return q.toString();
+}
+
+function filterSummaryText() {
+  const p = dashFilter.projectId ? (allProjects.find(x => String(x.id) === dashFilter.projectId)?.name || 'Dự án') : 'Tất cả';
+  const a = dashFilter.assigneeId ? (allUsers.find(x => String(x.id) === dashFilter.assigneeId)?.name || 'Người làm') : 'Tất cả';
+  const r = { thisweek: 'Tuần này', last4weeks: '4 tuần qua', last8weeks: '8 tuần qua', custom: 'Tùy chọn' }[dashFilter.range] || '4 tuần qua';
+  return `${p} · ${a} · ${r}`;
+}
+
+function showDashboard() {
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#tasksView').hidden = true;
+  $('#dashboardView').hidden = false;
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.add('active');
+  loadDashboard();
+}
+
+function dashCard(title, desc, inner) {
+  return `<section class="dash-card"><h3>${esc(title)}</h3><p class="desc">${esc(desc)}</p>${inner}</section>`;
+}
+const dashEmpty = '<p class="muted">Chưa có việc nào để thống kê.</p>';
+const dashNoData = '<p class="muted">Không có dữ liệu theo bộ lọc hiện tại.</p>';
+const dashErr = `<p class="warn">Không tải được dữ liệu — Thử lại</p><button class="secondary dash-retry">Thử lại</button>`;
+
+function barRows(rows, max, valHtml, drill) {
+  // rows: [{label, value, cls, drillAttrs}] — thanh ngang, rộng theo tỉ lệ với giá trị lớn nhất.
+  return rows.map(r => {
+    const w = max > 0 ? Math.round(r.value / max * 100) : 0;
+    const attrs = drill ? `data-drill="${drill}" ${r.drillAttrs || ''}` : '';
+    return `<button type="button" class="bar-row" ${attrs}><span class="bar-label">${esc(r.label)}</span>` +
+      `<span class="bar-track"><span class="bar-fill ${r.cls || ''}" style="display:block;width:${w}%"></span></span>` +
+      `<span class="bar-value">${valHtml(r)}</span></button>`;
+  }).join('');
+}
+
+function fmtDateLocal(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+function addDaysIso(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function renderDashboard(d) {
+  $('#filterSummary').textContent = filterSummaryText();
+  // Dòng trạng thái nhỏ: "Dữ liệu tính tới HH:MM hôm nay · Đã lưu trên máy".
+  const at = new Date(d.computedAt);
+  const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  $('#dashStatus').textContent = `Dữ liệu tính tới ${hhmm} hôm nay · Đã lưu trên máy`;
+  // V1.2-5: dữ liệu mẫu được tính vào dashboard — chip MẪU như các màn khác.
+  $('#dashSample').innerHTML = d.hasActiveSampleBatch
+    ? '<span class="chip sample">MẪU</span> <span class="muted small">Đang hiển thị dữ liệu mẫu</span>' : '';
+  // V1.2-5: DB trống → 6 thẻ "Chưa có việc nào để thống kê." + nút "+ Tạo việc đầu tiên".
+  $('#dashCreateFirst').hidden = !d.isEmpty;
+  if (d.isEmpty) {
+    $('#dashCards').innerHTML = [
+      ['Việc mở theo trạng thái', 'Còn bao nhiêu việc đang mở, ở trạng thái nào?'],
+      ['Quá hạn theo người', 'Ai đang quá tải vì quá hạn?'],
+      ['Hoàn thành mỗi tuần', 'Tuần này đội làm xong bao nhiêu, so với các tuần trước?'],
+      ['Việc chờ nghiệm thu', 'Việc nào đang chờ duyệt, chờ bao lâu rồi?'],
+      ['Tiến độ theo dự án', 'Dự án nào trễ, dự án nào sắp xong?'],
+      ['Vật tư báo thiếu', 'Vật tư nào đang thiếu, thiếu bao nhiêu?'],
+    ].map(([t, s]) => dashCard(t, s, dashEmpty)).join('');
+    return;
+  }
+  // BĐ1: việc mở theo trạng thái (không tính Hủy — API đã loại).
+  const max1 = Math.max(0, ...d.byStatus.map(s => s.count));
+  const b1 = d.byStatus.length ? barRows(
+    d.byStatus.map(s => ({ label: s.status, value: s.count, cls: '', drillAttrs: `data-status="${s.statusId}"` })),
+    max1, r => `${r.value} <span class="pct">(${d.openTotal ? Math.round(r.value / d.openTotal * 100) : 0}%)</span>`, 'status') : dashNoData;
+  // BĐ2: quá hạn theo người — cột quá hạn đỏ #EF4444.
+  const max2 = Math.max(0, ...d.overdueByPerson.map(p => p.count));
+  const b2 = d.overdueByPerson.length ? barRows(
+    d.overdueByPerson.map(p => ({ label: p.name, value: p.count, cls: 'red', drillAttrs: `data-user="${p.userId}"` })),
+    max2, r => `${r.value}`, 'overduePerson') : dashNoData;
+  // BĐ3: hoàn thành mỗi tuần — cột đứng, 8 tuần, tuần 0 vẫn hiện cột thấp.
+  const max3 = Math.max(0, ...d.completedByWeek.map(w => w.count));
+  const b3 = d.completedByWeek.length ? `<div class="cols">` + d.completedByWeek.map(w => {
+    const h = max3 > 0 ? Math.max(4, Math.round(w.count / max3 * 110)) : 4;
+    return `<button type="button" class="col-btn" data-drill="week" data-from="${w.weekStart}" data-to="${addDaysIso(w.weekStart, 6)}">` +
+      `<span class="col-count">${w.count}</span><span class="col-bar" style="height:${h}px"></span>` +
+      `<span class="col-label">${fmtDateLocal(w.weekStart)}</span></button>`;
+  }).join('') + `</div>` : dashNoData;
+  // BĐ4: việc chờ nghiệm thu — số lớn + tối đa 5 dòng, vàng nếu chờ quá 3 ngày.
+  const b4 = d.waitingTotal > 0
+    ? `<div class="big-num">${d.waitingTotal}</div>` + (d.waitingTop.length ? d.waitingTop.map(w =>
+        `<button type="button" class="wait-row" data-drill="task" data-id="${w.taskId}">${esc(w.title)}<br>` +
+        `<span class="wait-days${w.tooLong ? ' long' : ''}">${esc(w.project)} · Chờ ${w.daysWaiting} ngày</span></button>`).join('') : dashNoData)
+    : dashNoData;
+  // BĐ5: tiến độ theo dự án — thanh cyan #06B6D4 + % + số quá hạn đỏ.
+  // Web không có màn S4 tổng quan dự án — bấm hàng → danh sách việc của dự án đó.
+  const b5 = d.byProject.length ? d.byProject.map(p =>
+    `<button type="button" class="prog-row" data-drill="project" data-id="${p.projectId}">` +
+    `<span class="prog-head"><span>${esc(p.name)}</span><span class="prog-pct">${p.percent}%` +
+    (p.overdueCount > 0 ? ` · <span class="prog-overdue">Quá hạn ${p.overdueCount}</span>` : '') +
+    `</span></span><span class="prog-track"><span class="prog-fill" style="display:block;width:${p.percent}%"></span></span></button>`).join('') : dashNoData;
+  // BĐ6: vật tư báo thiếu — cột ngang, tối đa 5 hàng + dòng tóm tắt.
+  const max6 = Math.max(0, ...d.shortages.map(s => s.count));
+  const b6 = d.shortages.length
+    ? barRows(d.shortages.map(s => ({ label: s.name, value: s.count, cls: 'yellow', drillAttrs: `data-id="${s.taskId}"` })),
+        max6, r => `${r.value}`, 'task') +
+      `<button type="button" class="bar-row" data-drill="shortageList"><span class="bar-label">Tóm tắt</span>` +
+      `<span class="bar-value" style="font-weight:400">Đề xuất ${d.materialSummary.proposed} · Đã duyệt ${d.materialSummary.approved} · Thiếu ${d.materialSummary.shortage}</span></button>`
+    : dashNoData + `<p class="muted">Đề xuất ${d.materialSummary.proposed} · Đã duyệt ${d.materialSummary.approved} · Thiếu ${d.materialSummary.shortage}</p>`;
+  $('#dashCards').innerHTML =
+    dashCard('Việc mở theo trạng thái', 'Còn bao nhiêu việc đang mở, ở trạng thái nào?', b1) +
+    dashCard('Quá hạn theo người', 'Ai đang quá tải vì quá hạn?', b2) +
+    dashCard('Hoàn thành mỗi tuần', 'Tuần này đội làm xong bao nhiêu, so với các tuần trước?', b3) +
+    dashCard('Việc chờ nghiệm thu', 'Việc nào đang chờ duyệt, chờ bao lâu rồi?', b4) +
+    dashCard('Tiến độ theo dự án', 'Dự án nào trễ, dự án nào sắp xong?', b5) +
+    dashCard('Vật tư báo thiếu', 'Vật tư nào đang thiếu, thiếu bao nhiêu?', b6);
+}
+
+async function loadDashboard() {
+  $('#dashCards').innerHTML = '<p class="muted">Đang tải…</p>';
+  try {
+    const d = await api('/api/dashboard?' + dashQuery());
+    renderDashboard(d);
+  } catch (e) {
+    // V1.2-5: lỗi tải — giữ tiêu đề thẻ, hiện câu lỗi + nút "Thử lại", không lặng lẽ thành "không có dữ liệu".
+    $('#dashCards').innerHTML = [
+      ['Việc mở theo trạng thái', 'Còn bao nhiêu việc đang mở, ở trạng thái nào?'],
+      ['Quá hạn theo người', 'Ai đang quá tải vì quá hạn?'],
+      ['Hoàn thành mỗi tuần', 'Tuần này đội làm xong bao nhiêu, so với các tuần trước?'],
+      ['Việc chờ nghiệm thu', 'Việc nào đang chờ duyệt, chờ bao lâu rồi?'],
+      ['Tiến độ theo dự án', 'Dự án nào trễ, dự án nào sắp xong?'],
+      ['Vật tư báo thiếu', 'Vật tư nào đang thiếu, thiếu bao nhiêu?'],
+    ].map(([t, s]) => dashCard(t, s, dashErr)).join('');
+  }
+}
+
+// Drill-down: bấm 1 thanh/hàng/dòng → danh sách việc đã lọc sẵn / chi tiết việc.
+$('#dashCards').addEventListener('click', e => {
+  const retry = e.target.closest('.dash-retry');
+  if (retry) { loadDashboard(); return; }
+  const el = e.target.closest('[data-drill]');
+  if (!el) return;
+  const drill = el.dataset.drill;
+  if (drill === 'status') {
+    const s = el.dataset.status;
+    showTasksList(`Việc: ${STATUS_NAMES[s] || ''}`, `status=${s}`);
+  } else if (drill === 'overduePerson') {
+    showTasksList('Việc quá hạn', `overdue=true&assigneeId=${el.dataset.user}`);
+  } else if (drill === 'week') {
+    showTasksList('Việc hoàn thành', `status=3&completedFrom=${el.dataset.from}&completedTo=${el.dataset.to}`);
+  } else if (drill === 'project') {
+    showTasksList('Việc của dự án', `projectId=${el.dataset.id}`);
+  } else if (drill === 'shortageList') {
+    showTasksList('Việc thiếu vật tư', 'materialShortage=true');
+  } else if (drill === 'task') {
+    detailReturn = 'dashboard';
+    openTask(+el.dataset.id);
+  }
+});
+
+// Màn danh sách việc cho drill-down (dùng lại taskCard; không tạo/sửa việc trên web).
+function showTasksList(title, query, notice) {
+  lastTasks = { title, query };
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true;
+  $('#tasksView').hidden = false;
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active');
+  $('#tasksTitle').textContent = title;
+  const n = $('#tasksNotice');
+  if (notice) { n.textContent = notice; n.hidden = false; } else n.hidden = true;
+  $('#tasksList').innerHTML = '<p class="muted">Đang tải…</p>';
+  api(`/api/tasks?${query}`).then(d => {
+    $('#tasksList').innerHTML = d.items.map(taskCard).join('') || '<p class="muted">Không có việc nào theo bộ lọc này.</p>';
+    if (d.total > d.items.length) $('#tasksList').innerHTML += `<p class="muted">Hiện ${d.items.length}/${d.total} việc.</p>`;
+  }).catch(err => {
+    $('#tasksList').innerHTML = `<p class="warn">Không tải được dữ liệu — ${esc(err.message)}</p><button class="secondary dash-retry" id="tasksRetry">Thử lại</button>`;
+    $('#tasksRetry').onclick = () => showTasksList(title, query, notice);
+  });
+}
+
+// V1.2-5: DB trống — nút "+ Tạo việc đầu tiên" mở màn danh sách việc và hiện thông báo.
+// Web KHÔNG tạo việc mới — tạo việc mới trên app desktop.
+$('#createFirstBtn').onclick = () => showTasksList('Danh sách việc', '', 'Tạo việc mới trên app desktop.');
+
+// Nút "Xuất báo cáo" (tím, dính đáy 56px theo P-8) → tải file PDF từ
+// /api/dashboard/export (download, không mở cửa sổ in của trình duyệt).
+// Bản PDF chỉ có bảng số liệu, không có hình biểu đồ (ghi ngay dưới nút).
+$('#exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = '/api/dashboard/export?' + dashQuery();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+};
+
+// ---------- Drawer lọc Dashboard ----------
+async function loadFilterOptions() {
+  allProjects = await api('/api/projects');
+  $('#fProject').innerHTML = '<option value="">Tất cả dự án</option>' +
+    allProjects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+}
+function syncFilterControls() {
+  $('#fProject').value = dashFilter.projectId;
+  $('#fAssignee').value = dashFilter.assigneeId;
+  $('#fRange').value = dashFilter.range;
+  $('#fCustomDates').hidden = dashFilter.range !== 'custom';
+  $('#fFrom').value = dashFilter.from;
+  $('#fTo').value = dashFilter.to;
+}
+function openDrawer() {
+  syncFilterControls();
+  $('#drawerBackdrop').hidden = false;
+  $('#filterDrawer').hidden = false;
+}
+function closeDrawer() {
+  $('#drawerBackdrop').hidden = true;
+  $('#filterDrawer').hidden = true;
+}
+function applyFilter(close) {
+  $('#filterSummary').textContent = filterSummaryText();
+  if (close) closeDrawer();
+  loadDashboard();
+}
+$('#filterBtn').onclick = openDrawer;
+$('#drawerBackdrop').onclick = closeDrawer;
+$('#fDone').onclick = closeDrawer;
+$('#fProject').onchange = e => { dashFilter.projectId = e.target.value; applyFilter(true); };
+$('#fAssignee').onchange = e => { dashFilter.assigneeId = e.target.value; applyFilter(true); };
+$('#fRange').onchange = e => {
+  dashFilter.range = e.target.value;
+  if (dashFilter.range === 'custom') {
+    // Tùy chọn: mặc định sẵn 4 tuần qua để khoảng luôn hợp lệ, người dùng sửa lại nếu cần.
+    if (!dashFilter.from) dashFilter.from = addDaysIso(todayIso(), -27);
+    if (!dashFilter.to) dashFilter.to = todayIso();
+    syncFilterControls(); // hiện ô Từ ngày–Đến ngày, giữ drawer mở để chọn ngày
+  } else {
+    dashFilter.from = ''; dashFilter.to = '';
+    applyFilter(true);
+  }
+};
+$('#fFrom').onchange = e => { dashFilter.from = e.target.value; loadDashboard(); };
+$('#fTo').onchange = e => { dashFilter.to = e.target.value; loadDashboard(); };
+$('#fClear').onclick = () => {
+  dashFilter = { projectId: '', assigneeId: '', range: 'last4weeks', from: '', to: '' };
+  applyFilter(true);
+};
+
+loadUsers().then(() => { loadFilterOptions().catch(() => {}); loadToday(); }).catch(e => { $('#taskList').innerHTML = `<p class="warn">Không tải được dữ liệu — ${esc(e.message)}</p>`; });
