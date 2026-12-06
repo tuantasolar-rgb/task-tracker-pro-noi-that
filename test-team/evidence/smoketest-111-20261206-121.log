@@ -1,0 +1,118 @@
+PASS  thêm 3 người dùng
+PASS  người mặc định khi mở app là Quản lý (không phải người xếp tên đầu)
+PASS  không có Quản lý thì lấy người đầu tiên như trước
+PASS  mã dự án DA-000001
+PASS  mã việc TT-000001/2/3
+PASS  checklist 2/4 = 50%
+PASS  thợ bắt đầu việc của mình
+PASS  thợ khác không bắt đầu được việc không phải của mình (đã chặn: Chỉ người làm việc này (hoặc người giao / quản lý) mới bắt đầu được.)
+PASS  gửi nghiệm thu khi chưa có ảnh Sau thì bị chặn (đã chặn: Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.)
+PASS  có ảnh Sau thì gửi nghiệm thu được
+PASS  việc ẩn có ảnh Sau nhưng thiếu ảnh Trước thì bị chặn (đã chặn: Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp — chụp ít nhất 1 ảnh Trước rồi gửi nghiệm thu.)
+PASS  việc ẩn đủ ảnh Trước + Sau thì gửi được
+PASS  ảnh 2 MB vượt giới hạn thì bị chặn (đã chặn: Ảnh 1953 KB vượt giới hạn 1024 KB — nén lại rồi lưu lại.)
+PASS  ảnh đã lưu nằm ngoài DB (file tồn tại)
+PASS  thợ không được nghiệm thu (đã chặn: Chỉ Giám sát / Quản lý mới được nghiệm thu.)
+PASS  giám sát duyệt → Hoàn thành
+PASS  lịch sử nghiệm thu giữ lại
+PASS  mở lại Hoàn thành → Đang làm
+PASS  trả lại sửa không lý do thì bị chặn (đã chặn: Trả lại sửa phải nhập lý do.)
+PASS  trả lại sửa → về Đang làm
+PASS  báo thiếu vật tư gắn cờ
+PASS  nhắc quá hạn có việc Sơn lót
+PASS  việc hôm nay của An: quá hạn 1, hôm nay 0, sắp tới có việc chờ nghiệm thu
+PASS  tìm theo tiêu đề
+PASS  phân trang 2/trang, tổng 3
+PASS  hủy việc giữ lại trong DB
+PASS  lịch sử ghi đủ thao tác
+PASS  sao lưu tạo file DB
+PASS  mở file sao lưu đọc đủ 3 việc (F1)
+PASS  nhắc sao lưu hết quá hạn sau khi sao lưu
+PASS  xuất CSV có 3 việc
+PASS  cầu nối: Chờ nghiệm thu map InProgress + cờ
+PASS  map trạng thái ERP đúng
+PASS  tổng quan: 3 việc, 0 hoàn thành
+PASS  F2: 2 ảnh Sau liên tiếp có tên file khác nhau
+PASS  F5: thợ khác tick checklist việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F5: thợ khác thêm ảnh cho việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F5: thợ khác báo vật tư cho việc không phải của mình (đã chặn: Chỉ người làm / người giao / quản lý mới cập nhật việc này.)
+PASS  F7: sửa việc tiêu đề rỗng (đã chặn: Tiêu đề việc không được để trống.)
+PASS  F7: sửa việc vị trí rỗng (đã chặn: Vị trí (phòng/khu vực) không được để trống.)
+PASS  F10: báo vật tư số lượng âm (đã chặn: Số lượng vật tư phải lớn hơn 0.)
+PASS  F10: báo vật tư số lượng 0 (đã chặn: Số lượng vật tư phải lớn hơn 0.)
+PASS  F11: tạo việc cho người không tồn tại (đã chặn: Người làm không tồn tại.)
+PASS  F11: sửa việc giao cho người không tồn tại (đã chặn: Người làm không tồn tại.)
+PASS  F12: đầu tuần (thứ 2) đúng cả 7 ngày kể cả Chủ nhật
+PASS  F12: Chủ nhật 06/12 về đúng thứ 2 30/11
+PASS  F9: ưu tiên tiếng Việt Thấp/Thường/Cao
+PASS  F6: việc chờ nghiệm thu hạn +10 ngày có trong TodayFor
+PASS  F8: giám sát duyệt việc hạn xa → Hoàn thành
+PASS  F8: người làm mở lại việc của mình → Đang làm
+PASS  F4: nhập cầu nối đủ việc
+PASS  F4: nhập lần 2 bỏ qua toàn bộ mã đã có
+PASS  sửa dự án đổi được tên
+PASS  sửa dự án tên rỗng (đã chặn: Tên dự án không được để trống.)
+--- V1.1 dữ liệu mẫu ---
+PASS  V1.1: mã đợt MAU-YYYYMMDD-01
+PASS  V1.1: đợt đang bật
+PASS  V1.1: 12 việc mẫu
+PASS  V1.1: trạng thái mẫu Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3 · Hủy 1
+PASS  V1.1: nhóm nhắc việc quá hạn 2 · hôm nay 2 · sắp tới 3 · xa hơn (+7 ngày) 1
+PASS  V1.1: 2 dự án mẫu, tên có tiền tố [MẪU], mã DA- tăng tuần tự
+PASS  V1.1: checklist 36 dòng (3/việc), mọi dòng có SampleBatchId
+PASS  V1.1: checklist tick đúng — Hoàn thành 3/3, Đang làm 1–2/3, Mới/Hủy 0/3
+PASS  V1.1: 9 ảnh mẫu (Trước 3 · Trong 3 · Sau 3), file tồn tại trên đĩa
+PASS  V1.1: 4 vật tư mẫu (Đề xuất 2 · Đã duyệt 1 · Thiếu 1, gạch men thiếu 20 m²)
+PASS  V1.1: nghiệm thu 4 dòng (Duyệt 3 · Trả lại 1, lý do 'mặt đá bếp chưa phẳng')
+PASS  V1.1: việc ẩn (thi công thô, điện nước đi ngầm) có ảnh Trước
+PASS  V1.1: bộ lọc mẫu — chỉ mẫu 12, chỉ thật = tổng − 12, mặc định cả hai
+PASS  V1.1: tạo lại khi đang bật thì bị chặn (đã chặn: Đã có dữ liệu mẫu, xóa trước khi tạo lại.)
+PASS  V1.1: Thợ không được tạo dữ liệu mẫu (đã chặn: Chỉ Quản lý mới được tạo dữ liệu mẫu.)
+PASS  V1.1: kiểm tra nhiễm thấy ảnh thật trên việc mẫu
+PASS  V1.1: xóa đợt khi còn ảnh thật gắn vào thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:
+Việc mẫu “[MẪU] Đi dây điện âm tường phòng khách” đang có 1 ảnh thật — xóa ảnh thật trước.)
+PASS  V1.1: gỡ ảnh thật xong thì kiểm tra nhiễm sạch
+PASS  V1.1: sửa việc mẫu gỡ tiền tố thì hệ thống thêm lại
+PASS  V1.1: sửa dự án mẫu gỡ tiền tố thì hệ thống thêm lại
+PASS  V1.1: xóa đợt — 67 dòng mẫu
+PASS  V1.1: sau xóa không còn dòng mẫu nào
+PASS  V1.1: dữ liệu thật còn nguyên sau khi xóa mẫu
+PASS  V1.1: header đợt giữ lại làm audit (Đã xóa + số dòng)
+PASS  V1.1: xóa lại lũy đẳng không lỗi
+PASS  V1.1: tạo lại sau xóa được, mã đợt mới MAU-YYYYMMDD-02
+PASS  V1.1: kiểm tra nhiễm thấy việc thật trong dự án mẫu
+PASS  V1.1: xóa đợt khi còn việc thật trong dự án mẫu thì bị chặn (đã chặn: Không thể xóa dữ liệu mẫu vì còn dữ liệu thật gắn vào:
+Dự án mẫu “[MẪU] Nhà phố 3 tầng — Đường Y” đang chứa 1 việc thật — xóa việc thật khỏi dự án mẫu trước.)
+PASS  V1.1: gỡ việc thật xong thì xóa đợt được
+PASS  V1.1: mở DB mới không tự sinh dữ liệu mẫu (R1)
+--- V1.1 Web live ---
+PASS  V1.1 Web: /api/today có việc mẫu với tiền tố [MẪU] + isSample:true
+PASS  V1.1 Web: trang chính không có nút tạo/xóa dữ liệu mẫu
+PASS  V1.1 Web: app.js không có nút tạo/xóa dữ liệu mẫu
+PASS  V1.1 Web: ảnh mẫu giữ chỗ phục vụ được qua /photos/
+PASS  V1.1 Web: bắt đầu việc mẫu qua Web được (như việc thật)
+--- V1.2 Dashboard ---
+PASS  V1.2: DB tạm riêng chỉ có đợt mẫu (12 việc, 2 dự án)
+PASS  V1.2 BĐ1 mẫu: Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3, đúng thứ tự
+PASS  V1.2 BĐ1: OpenTotal 8, Percent làm tròn đúng (2/11→18, 4/11→36, 3/11→27)
+PASS  V1.2 BĐ2: quá hạn 2, cả 2 của Quản lý (1 hàng)
+PASS  V1.2 BĐ3: tổng hoàn thành 3, 4 bucket mặc định, tuần cuối là tuần hiện tại
+PASS  V1.2 BĐ4: chờ 2, DaysWaiting/TooLong đối chiếu từ UpdatedAtUtc thật
+PASS  V1.2 BĐ6: báo thiếu 1 (gạch men), TaskId là việc gắn đề xuất đó; tóm tắt Đề xuất 2 · Đã duyệt 1 · Thiếu 1
+PASS  V1.2 BĐ5: % + quá hạn từng dự án đối chiếu từ ListTasks, xếp % tăng dần
+PASS  V1.2 dashboard mẫu: IsEmpty false, HasActiveSampleBatch true, ComputedAtUtc gần hiện tại
+PASS  V1.2 ResolveRange: ThisWeek từ thứ Hai tuần này; Last4Weeks today-27; Last8Weeks today-55
+PASS  V1.2 ResolveRange: Custom giữ From..To; thiếu From/To fallback Last4Weeks; Default là Last4Weeks
+PASS  V1.2 lọc ProjectId (1 dự án mẫu) → BĐ5 chỉ còn 1 hàng, BĐ1 chỉ đếm việc dự án đó
+PASS  V1.2 lọc AssigneeId (Quản lý) → BĐ2 chỉ còn 1 hàng
+PASS  V1.2 lọc khoảng ThisWeek → BĐ3 chỉ còn 1 bucket, tổng vẫn 3
+PASS  V1.2 DB trống → IsEmpty true, không có mẫu, ByStatus toàn 0, WaitingTotal 0, Shortages rỗng
+PASS  V1.2 lọc ra 0 (dự án rỗng) → ByStatus toàn 0, ByProject rỗng, Shortages rỗng, IsEmpty false
+PASS  V1.2 quyền xem: Thợ chỉ thấy việc của mình (BĐ1 Mới 1, OpenTotal 1, không thấy việc mẫu)
+PASS  V1.2 quyền xem: Quản lý thấy tất cả (Mới 3 = 2 mẫu + 1 thật, OpenTotal 9)
+PASS  V1.2 drill-down CompletedFrom/To: tuần này 3 việc Hoàn thành, khoảng cũ 0, từ mai trở đi 0
+PASS  V1.2 drill-down VisibleToUserId: Thợ chỉ thấy 1 việc của mình, Quản lý thấy cả 13 việc
+PASS  V1.2 PDF: bắt đầu bằng %PDF-, chứa tiêu đề + BẢN MẪU + /Type /Catalog + /Type /Pages
+PASS  V1.2 StripDiacritics: 'Nghiệm thu' → 'Nghiem thu'
+
+SMOKE TEST: TẤT CẢ PASS

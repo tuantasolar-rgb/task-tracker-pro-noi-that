@@ -3,6 +3,7 @@
 // Không đồng bộ cloud, không tự nhận đã đồng bộ.
 
 using System.IO;
+using System.Text;
 using System.Windows;
 using TaskTrackerPro.Core;
 
@@ -52,6 +53,28 @@ public partial class App : Application
         catch { /* bỏ qua khi không ghi được log */ }
     }
 
+    /// <summary>Ghi toàn bộ chuỗi lỗi: lỗi ngoài + mọi InnerException (mỗi cấp gồm tên type đầy đủ,
+    /// message và stack trace). BẮT BUỘC dùng khi ghi log lỗi khởi động — lỗi hay gặp nhất là
+    /// TargetInvocationException khi tạo MainWindow qua StartupUri: message lớp ngoài chỉ là
+    /// "Exception has been thrown by the target of an invocation", nguyên nhân thật (tên type
+    /// đang tạo + chỗ ném lỗi) nằm ở InnerException và stack của nó. Trước 06/12/2026 code
+    /// chỉ ghi ex.Message + ex.StackTrace của lớp ngoài nên 3 lần crash trên máy thật
+    /// (04/12, 06/12 10:44, 06/12 14:48) đều không chẩn đoán được. Không bao giờ ném lỗi từ đây.</summary>
+    public static string FormatExceptionChain(Exception ex)
+    {
+        var sb = new StringBuilder();
+        var level = 0;
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            sb.AppendLine($"[Lỗi cấp {level}] {e.GetType().FullName}: {e.Message}");
+            if (!string.IsNullOrWhiteSpace(e.StackTrace))
+                sb.AppendLine(e.StackTrace);
+            level++;
+            if (level > 10) { sb.AppendLine("[...] chuỗi lỗi quá dài, cắt ở cấp 10."); break; }
+        }
+        return sb.ToString();
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         _selfCheck = e.Args.Any(a => a.Equals("--selfcheck", StringComparison.OrdinalIgnoreCase));
@@ -60,7 +83,7 @@ public partial class App : Application
         {
             var ex = args.ExceptionObject as Exception;
             var msg = "Lỗi không xử lý được: " + (ex?.Message ?? args.ExceptionObject.ToString());
-            LogStartupError(msg + Environment.NewLine + ex?.StackTrace);
+            LogStartupError(msg + Environment.NewLine + (ex is null ? "" : FormatExceptionChain(ex)));
             if (!_selfCheck)
                 MessageBox.Show(msg + "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
                     "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -68,7 +91,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             var msg = "Lỗi không xử lý được: " + args.Exception.Message;
-            LogStartupError(msg + Environment.NewLine + args.Exception.StackTrace);
+            LogStartupError(msg + Environment.NewLine + FormatExceptionChain(args.Exception));
             if (!_selfCheck)
                 MessageBox.Show(msg + "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
                     "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -87,7 +110,7 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            LogStartupError("Lỗi khởi động: " + ex.Message + Environment.NewLine + ex.StackTrace);
+            LogStartupError("Lỗi khởi động: " + FormatExceptionChain(ex));
             MessageBox.Show("Không khởi động được Task Tracker Pro:\n" + ex.Message +
                 "\nChi tiết đã ghi vào startup_error.log trong thư mục dữ liệu.",
                 "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -163,8 +186,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            try { File.WriteAllText(log, "SELFCHECK FAIL: " + ex.Message + Environment.NewLine + ex.StackTrace + Environment.NewLine); } catch { /* bỏ qua */ }
-            LogStartupError("Self-check thất bại: " + ex.Message + Environment.NewLine + ex.StackTrace);
+            try { File.WriteAllText(log, "SELFCHECK FAIL: " + FormatExceptionChain(ex)); } catch { /* bỏ qua */ }
+            LogStartupError("Self-check thất bại: " + FormatExceptionChain(ex));
             Shutdown(1);
         }
     }

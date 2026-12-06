@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.0.exe — v1.2.0 (bản Inno Setup, 06/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.1.exe — v1.2.1 (bản Inno Setup, 06/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.2.0 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.2.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v1.2.1 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v1.2.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.2.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v1.2.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,21 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 1.2.1 (06/12/2026 — sửa ghi log để chẩn đoán crash khi mở app)
+
+- **Chỉ sửa ghi log khởi động (1 file App.xaml.cs):** thêm `FormatExceptionChain`
+  ghi toàn bộ chuỗi lỗi (tên type đầy đủ + message + stack trace từng cấp, cắt
+  ở cấp 10) và nối vào cả 4 chỗ ghi log (UnhandledException,
+  DispatcherUnhandledException, catch StartApp, catch selfcheck). Trước đây chỉ
+  ghi message + stack của lỗi ngoài nên 3 lần crash trên máy thật (04/12, 06/12
+  10:44, 06/12 14:48 — TargetInvocationException khi tạo MainWindow) đều không
+  cho biết nguyên nhân thật. Không đổi hành vi nào khác ngoài nội dung log.
+- Kiểm thử độc lập kiểm nhanh kết luận ĐẠT (build 0/0, SmokeTest 111/111,
+  DashboardWebProbe 27/27, chương trình mẫu trích nguyên văn 9/9).
+- Bản này để Trần chạy lại lấy log chẩn đoán lỗi gốc; sửa crash thật làm sau
+  khi có log mới. Ghi nhận nhỏ N1 (HUONG-DAN viết "7 màn") đã sửa thành "8 màn"
+  ở bản này.
 
 ## ĐÃ SỬA ở 1.2.0 (06/12/2026 — V1.2 Dashboard)
 

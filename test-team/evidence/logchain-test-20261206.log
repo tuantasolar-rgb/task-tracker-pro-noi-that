@@ -1,0 +1,19 @@
+PASS  T1 chuỗi 3 cấp: đủ tên type đầy đủ 3 cấp
+PASS  T1b chuỗi 3 cấp: đủ message 3 cấp (kể cả message lớp ngoài vô nghĩa)
+PASS  T1c chuỗi 3 cấp: đủ stack trace 3 cấp (mỗi cấp có dòng stack riêng)
+PASS  T1d chuỗi 3 cấp: KHÔNG có dòng cắt (chuỗi ngắn không bị cắt)
+PASS  T2 chuỗi 12 cấp: ghi tới cấp 10 + dòng cắt
+PASS  T2b chuỗi 12 cấp: KHÔNG ghi cấp 11
+PASS  T3 ngoại lệ không stack: ghi cấp 0, không ném lỗi
+PASS  T4 đầu vào null: trả chuỗi rỗng, không ném lỗi
+PASS  T5 phương thức test là nguyên văn từ App.xaml.cs (không gõ lại)
+
+LOGCHAIN TEST: 9 PASS, 0 FAIL
+--- Mẫu output T1 (chuỗi 3 cấp) ---
+[Lỗi cấp 0] System.Reflection.TargetInvocationException: Exception has been thrown by the target of an invocation.
+   at Program.<<Main>$>g__BuildChain|0_1() in /home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/logchain-test/Program.cs:line 23
+[Lỗi cấp 1] System.InvalidOperationException: Không tạo được MainWindow: khởi tạo DB thất bại.
+   at Program.<<Main>$>g__BuildChain|0_1() in /home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/logchain-test/Program.cs:line 21
+[Lỗi cấp 2] System.ArgumentNullException: Đường dẫn DB null. (Parameter 'dbPath')
+   at Program.<<Main>$>g__BuildChain|0_1() in /home/hatch/workspace/task-tracker-pro-noi-that/test-team/evidence/logchain-test/Program.cs:line 20
+
