@@ -29,6 +29,18 @@ var giamSat = svc.AddUser("Giám sát Hà", Role.GiamSat);
 var thoAn = svc.AddUser("Thợ An", Role.Tho);
 var thoBinh = svc.AddUser("Thợ Bình", Role.Tho);
 Check("thêm 3 người dùng", svc.ListUsers().Count == 4);
+// V1.1 (04/12, Chủ tịch báo 1.1.0 nhìn không khác 1.0.0): ListUsers xếp theo Tên nên
+// First() có thể là thợ ("Giám sát Hà" xếp trước "Quản lý") — app mở với thợ thì
+// nhóm Dữ liệu mẫu (chỉ Admin) biến mất. Người mặc định khi mở app phải là Quản lý.
+Check("người mặc định khi mở app là Quản lý (không phải người xếp tên đầu)",
+    TaskService.PickDefaultUser(svc.ListUsers()).Role == Role.QuanLy &&
+    TaskService.PickDefaultUser(svc.ListUsers()).Name == "Quản lý");
+Check("không có Quản lý thì lấy người đầu tiên như trước",
+    TaskService.PickDefaultUser(new List<User>
+    {
+        new() { Id = 1, Name = "Thợ An", Role = Role.Tho },
+        new() { Id = 2, Name = "Thợ Bình", Role = Role.Tho }
+    }).Name == "Thợ An");
 var project = svc.AddProject("Chung cư X — Phòng khách", "Anh Tuấn", "123 Nguyễn Trãi", DateOnly.FromDateTime(DateTime.UtcNow), null, "Quản lý");
 Check("mã dự án DA-000001", project.Code == "DA-000001");
 

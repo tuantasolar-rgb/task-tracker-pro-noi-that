@@ -1,0 +1,9 @@
+PASS  F-D2a [Quản lý, An] → Quản lý
+PASS  F-D2b [An, Quản lý, Giám sát Hà] → Quản lý (dù An xếp đầu)
+PASS  F-D2c [An, Thợ Bình] không có Quản lý → An (fallback như trước)
+PASS  F-D2d [Giám sát Hà] → Giám sát Hà
+PASS  F-D2e [Quản lý] → Quản lý (DB mới)
+PASS  F-D2f Đối chiếu: First() trên [An, Quản lý] = An (đúng lỗi bản 1.1.0)
+PASS  F-D2g Người khởi động sau sửa là Quản lý → điều kiện nhóm S6 đúng → nhóm hiện
+
+PROBE V4b SỬA 1.1.1: 7 PASS, 0 FAIL

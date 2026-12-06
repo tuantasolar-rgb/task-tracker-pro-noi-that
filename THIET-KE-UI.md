@@ -462,9 +462,8 @@ Ghi rõ để Giám đốc / đội code không lấy lại bản nháp của Ge
 > **Căn cứ:** `NGHIEN-CUU-LIEN-TUC.md` — "Nghiên cứu lại" 04/12
 > (Giám đốc đã duyệt: dữ liệu mẫu làm trước ở V1.1, mức cần thiết CAO;
 > dashboard làm sau ở V1.2; kho + báo giá/hợp đồng không làm trong
-> Task Tracker Pro, chỉ cầu nối đọc từ InteriorERP ở V2, theo P3).
-> **Mẫu theo:** InteriorERP 1.1.8, Trần duyệt 10/11
-> (`~/workspace/interior-erp/THIET-KE-DU-LIEU-MAU.md`) — tái dùng
+> Task Tracker Pro, chỉ cầu nối đọc ở V2, theo P3).
+> **Mẫu theo:** mẫu 1.1.8 sẵn có, Trần duyệt 10/11 — tái dùng
 > nguyên thiết kế đó, chỉ thu nhỏ cho đúng 10 mục 7.1 của Task Tracker Pro.
 > **Phạm vi V1.1:** chỉ thêm tính năng tạo / xóa dữ liệu mẫu. Giữ nguyên
 > đúng 10 mục V1, không thêm kho / báo giá / dashboard vào V1.1.
@@ -498,8 +497,8 @@ khi tạo, dữ liệu thật còn nguyên.
 
 - **Không thêm mục sidebar, không thêm màn mới.** Sidebar V1 vẫn đúng
   5 mục (mục 2.3). Dữ liệu mẫu là **nhóm thứ 4 trong màn S6 Cài đặt &
-  Sao lưu**, dưới 3 nhóm đã có (Chung · Người dùng & quyền · Cầu nối
-  InteriorERP). 4 nhóm đều thu gọn, mở từng nhóm một.
+  Sao lưu**, dưới 3 nhóm đã có (Chung · Người dùng & quyền · Cầu nối).
+  4 nhóm đều thu gọn, mở từng nhóm một.
 - **Nơi tạo/xóa duy nhất là WPF desktop (V1.1).** Web trên điện thoại
   chỉ hiển thị dữ liệu mẫu (huy hiệu + tiền tố), không có nút tạo/xóa
   — vì Web là màn của thợ, còn tạo mẫu là việc của Admin trên máy tính.
@@ -669,7 +668,7 @@ vòng đời dữ liệu mẫu. Không chia thêm cột trái/phải trong nhóm
 - Không thêm kho (phiếu nhập/xuất/chuyển/kiểm kê/tồn kho) hay báo giá /
   hợp đồng trong Task Tracker Pro. Nhu cầu "vật tư này còn hay hết" đã
   có ở V1 (xem + báo thiếu); tồn kho và báo giá/hợp đồng chỉ cầu nối
-  đọc từ InteriorERP ở V2, theo P3.
+  đọc ở V2, theo P3.
 - Không tạo người dùng / vai trò mẫu. Không tạo dữ liệu cho module ẩn.
 - Không đổi định nghĩa số liệu, trạng thái, mã việc (`TT-000001`),
   hay quy tắc ảnh bắt buộc khi tạo mẫu. Không đổi hành vi DB trống
@@ -692,5 +691,261 @@ vòng đời dữ liệu mẫu. Không chia thêm cột trái/phải trong nhóm
 
 ---
 
-*Hết phần bổ sung V1.1. Chỉ làm thiết kế + tài liệu, không viết code.
-Bàn giao qua Giám đốc để trình Chủ tịch Trần duyệt.*
+# PHẦN BỔ SUNG — THIẾT KẾ V1.2: DASHBOARD ĐỘNG + POLISH GIAO DIỆN
+
+> **Ngày:** 06/12/2026. **Đội:** Thiết kế UI (đội Gemini AI).
+> **Căn cứ:** `NGHIEN-CUU-LIEN-TUC.md` — "Nghiên cứu lại" 04/12 §2
+> (Giám đốc đã duyệt: dashboard động làm ở V1.2, mức cần thiết CAO —
+> 6 biểu đồ cố định + lọc, kéo-thả widget để V2).
+> **Đính chính phạm vi 06/12:** lệnh Chủ tịch 06/12 đảo ngược kết luận
+> 04/12 — kho + báo giá/hợp đồng LÀM trong Task Tracker Pro (kho V1.3,
+> báo giá V2), P3 hết hiệu lực. V1.2 vẫn chỉ dashboard + polish, không
+> thêm kho/báo giá (các vòng đó làm sau, theo thứ tự V1.2 → V1.3 → V2).
+> **Trạng thái: ĐÃ DUYỆT 06/12/2026** — Giám đốc tự duyệt, 5 điểm
+> V1.2-11 chốt theo đề xuất. Giao Đội Code code V1.2 sau khi đóng gói
+> 1.1.1 xong.
+> **Lệnh Chủ tịch:** giao việc tiếp theo ngay khi một vòng xong, không
+> chờ kết quả test máy thật — V1.1 đã bàn giao nên V1.2 làm ngay.
+> **Phạm vi V1.2:** chỉ thêm màn Dashboard mới (S7) + polish giao diện
+> tổng thể. Giữ nguyên đúng 10 mục V1 + dữ liệu mẫu V1.1, không thêm
+> kho / báo giá / hợp đồng.
+> **Phạm vi công ty:** chỉ làm Task Tracker Pro. Công ty Nội thất từ
+> bản này không thêm, không sửa gì ngoài phạm vi Task Tracker Pro.
+>
+> **Tổng hợp bằng Gemini:** 1 lệnh `gemini.py generate --team design
+> --model gemini-3-flash-preview` ngày 06/12/2026. Gemini chỉ tổng hợp
+> dàn ý — bản này đã kiểm tra lại từng điểm với "Nghiên cứu lại" §2 và
+> thiết kế V1/V1.1, sửa các điểm Gemini nói sai (ghi rõ ở mục V1.2-9).
+
+## V1.2-0. Tóm tắt — người dùng thấy gì khác
+
+Chủ xưởng mở app, bấm **Dashboard** là thấy ngay trong 30 giây: dự án
+nào trễ, ai đang quá tải, việc nào chờ nghiệm thu lâu nhất, vật tư nào
+đang thiếu — bằng 6 biểu đồ cố định, không phải mở từng màn đếm tay.
+Màn Việc hôm nay và Tổng quan dự án giữ nguyên, không sửa. Toàn app
+nhìn gọn hơn: mọi màn đều có tiêu đề + mô tả 1 dòng, thẻ nào cũng cùng
+một nhịp, nút chính nào cũng tím và nằm cùng một chỗ.
+
+## V1.2-1. Màn Dashboard (S7) — màn mới, không sửa S0/S4
+
+- **Vị trí sidebar:** thêm mục **Dashboard** làm mục thứ 2:
+  Việc hôm nay → **Dashboard** → Bảng tiến độ → Danh sách việc →
+  Dự án → Cài đặt. Sidebar V1.2 có 6 mục (V1 có 5 mục).
+- **Màn mở mặc định vẫn là S0 Việc hôm nay** (không đổi). Dashboard
+  là màn quản lý xem khi cần tổng quan, không phải màn thợ mở đầu ca.
+- **Bố cục màn (đúng 3 vùng: thanh trên + sidebar + vùng chính):**
+  1. Thanh trên: tên màn "Dashboard" + 1 nút chính (mục V1.2-7).
+  2. Vùng chính, từ trên xuống:
+     - Hàng lọc (1 hàng): Dự án · Người làm · Khoảng ngày · nút phụ
+       "Xóa bộ lọc" (xem V1.2-3).
+     - Dòng trạng thái nhỏ (13px, chữ phụ): "Dữ liệu tính tới HH:MM
+       hôm nay · Đã lưu trên máy" (không có thanh trạng thái dưới
+       thường trực — thanh dưới chỉ hiện khi đang có tác vụ chạy,
+       theo khung chung V1).
+     - Lưới 6 thẻ biểu đồ: desktop **2 cột × 3 hàng**, mỗi thẻ cao
+       ~260px; thẻ nào cũng có tiêu đề 16px đậm + mô tả 1 dòng
+       (trả lời câu hỏi gì) + vùng vẽ biểu đồ.
+- **Không sửa S0 và S4.** S0 vẫn là màn việc hôm nay cố định, S4 vẫn
+  là tổng quan 1 dự án cố định. Dashboard là màn mới tổng hợp toàn bộ
+  dự án, không phải bản nâng cấp của S0/S4.
+
+## V1.2-2. 6 biểu đồ cố định — mỗi biểu đồ trả lời 1 câu hỏi
+
+Thứ tự cố định cho mọi người dùng, không đổi theo vai trò, không
+kéo-thả sắp xếp lại (kéo-thả là V2).
+
+| # | Biểu đồ | Câu hỏi trả lời | Loại biểu đồ | Cách tính (dữ liệu đã có trong SQLite, COUNT/SUM, không migration mới) | Bấm vào thì đi đâu |
+|---|---|---|---|---|---|
+| BĐ1 | Việc mở theo trạng thái | Còn bao nhiêu việc đang mở, ở trạng thái nào? | Cột ngang, xếp giảm dần, kèm số + % | Đếm việc theo trạng thái: Mới · Đang làm · Chờ nghiệm thu · Hoàn thành. **Không tính việc đã Hủy.** Tổng việc mở = Mới + Đang làm + Chờ nghiệm thu | S1 Danh sách việc, đã lọc theo trạng thái vừa bấm |
+| BĐ2 | Quá hạn theo người | Ai đang quá tải vì quá hạn? | Cột ngang, xếp giảm dần, cột quá hạn tô đỏ `#EF4444` | Đếm việc còn mở mà hạn xong đã qua (theo ngày UTC như quy ước nhắc việc). Trục đứng là tên người làm, trục ngang là số việc | S1, đã lọc quá hạn + người vừa bấm |
+| BĐ3 | Hoàn thành mỗi tuần | Tuần này đội làm xong bao nhiêu, so với các tuần trước? | Cột đứng, 8 tuần gần nhất, tuần hiện tại ở cột cuối bên phải | Đếm việc có CompletedAt rơi vào từng tuần (tuần tính từ thứ Hai). Tuần không có việc hoàn thành thì cột 0 — vẫn hiện cột, không bỏ tuần | S1, đã lọc Hoàn thành + khoảng tuần vừa bấm |
+| BĐ4 | Việc chờ nghiệm thu | Việc nào đang chờ duyệt, chờ bao lâu rồi? | Số lớn + danh sách (không phải biểu đồ vẽ) | Số lớn = tổng việc ở trạng thái Chờ nghiệm thu. Dưới là tối đa 5 dòng, xếp theo chờ lâu nhất trước: tiêu đề + dự án + số ngày đang chờ (vàng nếu chờ quá 3 ngày — đã chốt 06/12) | Bấm 1 dòng → S3 Chi tiết việc đó |
+| BĐ5 | Tiến độ theo dự án | Dự án nào trễ, dự án nào sắp xong? | Thanh tiến độ ngang từng dự án (cyan `#06B6D4`) + % | Mỗi dự án 1 hàng: % = việc Hoàn thành / tổng việc (không tính việc đã Hủy). Xếp theo % thấp trước (dự án trễ lên đầu). Kèm số việc quá hạn của dự án đó (đỏ, nếu có) | S4 Tổng quan dự án đó |
+| BĐ6 | Vật tư báo thiếu | Vật tư nào đang thiếu, thiếu bao nhiêu? | Cột ngang, tối đa 5 hàng, xếp giảm dần | Đếm đề xuất vật tư ở trạng thái Thiếu theo tên vật tư. Dưới biểu đồ 1 dòng tóm tắt: Đề xuất X · Đã duyệt Y · Thiếu Z | S3 Chi tiết việc gắn đề xuất đó (bấm 1 hàng) hoặc S1 đã lọc "thiếu vật tư" |
+
+**Quy tắc vẽ biểu đồ (áp cho cả 6, theo chuẩn đã chốt của công ty):**
+- Cột đứng cho xu hướng theo thời gian (BĐ3); cột ngang cho so sánh
+  hạng mục / tên dài (BĐ1, BĐ2, BĐ6); thanh tiến độ cho % hoàn thành (BĐ5).
+- **Không dùng biểu đồ tròn (pie/donut)** cho BĐ1 — số lượng từng
+  trạng thái mới là thứ quản lý cần, tỉ lệ % chỉ là số kèm theo.
+- Không 3D, không 2 trục tung, không quá 6 lát nếu có pie ở vòng sau.
+- Không hiệu ứng chuyển động nặng, không tự refresh liên tục — dữ liệu
+  tính lúc mở màn + lúc đổi bộ lọc, không chạy nền.
+- **Thư viện biểu đồ: thiết kế không chốt.** Đội code kiểm tra file
+  LICENSE thật của thư viện (LiveCharts / OxyPlot — theo hiểu biết hiện
+  tại là MIT, nhưng chưa kiểm chứng) trước khi giao code. Chỉ dùng thư
+  viện đã kiểm chứng là MIT/Apache. Nếu không có thư viện nào đạt thì
+  vẽ bằng hình khối WPF cơ bản, không thêm thư viện chưa kiểm chứng.
+
+## V1.2-3. Bộ lọc — 1 bộ lọc áp cho cả 6 biểu đồ
+
+- **3 ô lọc, 1 hàng:** (1) Dự án: Tất cả + từng dự án; (2) Người làm:
+  Tất cả + từng người; (3) Khoảng ngày: Tuần này / 4 tuần qua /
+  8 tuần qua / Tùy chọn (từ ngày–đến ngày). Mặc định khi mở màn:
+  Tất cả dự án · Tất cả người · **4 tuần qua**.
+- Đổi 1 ô lọc là tải lại cả 6 biểu đồ cùng lúc (hiện "Đang tải…" 1 dòng
+  trên mỗi thẻ đang tải). Không có nút "Áp dụng" riêng — đổi lọc là áp
+  dụng ngay.
+- Nút phụ **"Xóa bộ lọc"**: về lại mặc định (Tất cả · Tất cả ·
+  4 tuần qua).
+- Lọc theo dự án thì BĐ5 chỉ còn hàng của dự án đó; lọc theo người thì
+  BĐ2 chỉ còn hàng của người đó; BĐ3 theo khoảng ngày đã chọn.
+- **Quyền xem:** dashboard tuân theo quyền tối thiểu V1 — người dùng
+  chỉ thấy số liệu trong phạm vi quyền của mình (việc/dự án mình tham
+  gia); Admin (Quản lý) thấy toàn bộ. Không thêm mã quyền mới.
+
+## V1.2-4. Tương tác — bấm biểu đồ để xem chi tiết, không bấm để sửa
+
+- Bấm 1 cột / 1 hàng / 1 dòng trong biểu đồ → sang màn chi tiết đã
+  lọc sẵn (bảng V1.2-2, cột cuối). Đó là đường duy nhất từ dashboard
+  xuống dữ liệu gốc.
+- **Không sửa trực tiếp trên dashboard:** không đổi trạng thái, không
+  tick checklist, không sửa hạn ngay trên biểu đồ. Muốn sửa thì sang
+  S3/S5 như bình thường.
+- Không có nút "Làm mới" riêng — dữ liệu tính lại lúc mở màn và lúc
+  đổi bộ lọc là đủ (app offline-first, không có dữ liệu mới từ server
+  để làm mới).
+
+## V1.2-5. Trạng thái — trống, lọc ra 0, lỗi, và số kiểm chứng theo đợt mẫu V1.1
+
+- **DB trống (chưa có việc nào):** cả 6 thẻ đều hiện 1 câu "Chưa có
+  việc nào để thống kê." Toàn màn hiện thêm 1 nút duy nhất
+  "+ Tạo việc đầu tiên" (→ S5). Không hiện số 0 lạnh lẽo như thể đó
+  là dữ liệu, không vẽ biểu đồ rỗng.
+- **Lọc ra 0 kết quả:** thẻ bị ảnh hưởng hiện "Không có dữ liệu theo
+  bộ lọc hiện tại." + dùng nút "Xóa bộ lọc" ở hàng lọc (không lặp nút
+  trong từng thẻ).
+- **Lỗi tải:** giữ tiêu đề thẻ, hiện "Không tải được dữ liệu — Thử lại"
+  + nút "Thử lại" trong thẻ đó. Không bao giờ hiện lỗi lặng lẽ thành
+  "không có dữ liệu".
+- **Dữ liệu mẫu V1.1 được tính vào dashboard** (vì đang test) — banner
+  toàn app (V1.1-7) đã nhắc "Đang hiển thị dữ liệu mẫu". Lọc theo dự
+  án mẫu / Tất cả đều tính mẫu; muốn loại mẫu thì lọc đúng dự án thật.
+- **Số kiểm chứng theo đợt mẫu V1.1** (18 dòng gốc: 2 dự án + 12 việc
+  + 4 vật tư; trạng thái Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 ·
+  Hoàn thành 3 · Hủy 1 — theo bản đính chính 04/12):
+  - BĐ1: Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3
+    (Hủy 1 không tính). Việc mở = 8.
+  - BĐ2: quá hạn 2, cả 2 đều của Quản lý (đợt mẫu chỉ dùng tài khoản
+    Quản lý) → biểu đồ chỉ có 1 hàng. Đây là đúng, không phải lỗi.
+  - BĐ3: tổng hoàn thành = 3. Phân bổ theo tuần lấy từ CompletedAt
+    thật trong DB mẫu — đội đặc tả đối chiếu khi làm, **không ghi số
+    tuần trong bản này** (thiết kế V1.1 không chốt ngày CompletedAt).
+  - BĐ4: chờ nghiệm thu 2 (1 việc chờ mới + 1 việc từng bị trả lại
+    rồi gửi lại).
+  - BĐ5: % từng dự án = việc Hoàn thành / tổng việc (không tính Hủy)
+    của dự án đó. Phân bổ 12 việc mẫu qua 2 dự án không ghi trong
+    thiết kế V1.1 — đội đặc tả đối chiếu từ DB mẫu thật, không bịa số
+    trong bản này.
+  - BĐ6: báo thiếu 1 (gạch men 60×60). Tóm tắt: Đề xuất 2 · Đã duyệt 1
+    · Thiếu 1.
+- **Bản in (V1.2-7) có dòng mẫu** thì in thêm dòng
+  "BẢN MẪU — KHÔNG CÓ GIÁ TRỊ THẬT" ở đầu trang.
+
+## V1.2-6. Dashboard trên Web điện thoại (thợ / quản lý xem trên điện thoại)
+
+- **Cùng 6 biểu đồ, cùng thứ tự, cùng bộ lọc — không cắt tính năng.**
+  Chỉ đổi bố cục: 1 cột duy nhất, 6 thẻ xếp dọc, thẻ nào cũng rộng
+  toàn màn hình.
+- Hàng lọc thu thành **1 nút "Lọc"** mở drawer (chọn xong drawer tự
+  đóng, áp dụng ngay). Không nhét 3 ô lọc + nút xóa vào 1 hàng hẹp.
+- BĐ2/BĐ6 (cột ngang) giữ nguyên dạng cột ngang — tên người/vật tư
+  vẫn đọc được vì mỗi hàng đủ cao (tối thiểu 48px/hàng).
+- Thợ xem dashboard trong phạm vi quyền của mình (mục V1.2-3); nút
+  "Xuất báo cáo" trên Web chỉ tải file PDF về máy, không mở cửa sổ in
+  của trình duyệt (ghi rõ giới hạn này, không giả vờ có).
+
+## V1.2-7. Nút chính của màn Dashboard — Xuất báo cáo (in/PDF)
+
+- **Nút chính duy nhất: "Xuất báo cáo (in/PDF)"** (tím `#7C3AED`,
+  cao 48px, góc phải thanh trên — theo đúng quy tắc nút chính V1).
+- Bấm vào xuất 1 bản tóm tắt dashboard theo đúng bộ lọc đang chọn:
+  tiêu đề + ngày xuất + bộ lọc đang áp + 6 biểu đồ (hình + bảng số
+  liệu dưới mỗi biểu đồ) + dòng trạng thái dữ liệu mẫu (nếu có).
+- Bản in: chữ đen trên nền trắng, cỡ chữ ≥ 14px, mỗi biểu đồ in kèm
+  bảng số để đọc được cả khi in đen trắng (không chỉ dựa vào màu).
+- Trong lúc xuất: thanh trạng thái dưới hiện "Đang xuất báo cáo… %"
+  + nút Hủy. Không khóa toàn app.
+
+## V1.2-8. Gói polish giao diện tổng thể — 8 điểm, mỗi điểm nhìn thấy được
+
+Polish áp cho cả 8 màn S0–S7. Chỉ sửa nhất quán trực quan — **không
+đổi chức năng, không đổi bố cục, không đổi thứ tự luồng** của màn nào.
+
+| # | Điểm polish | Người dùng thấy gì khác |
+|---|---|---|
+| P-1 | Tiêu đề + mô tả 1 dòng mọi màn | Mở màn nào cũng thấy ngay màn này để làm gì (VD Dashboard: "Tổng quan tiến độ toàn bộ dự án — xem rồi bấm biểu đồ để xuống chi tiết."). Trước đây chỉ có tên màn, không có mô tả |
+| P-2 | Nhịp thẻ thống nhất | Mọi thẻ cùng bo góc 8px, lề trong 16px, khoảng cách giữa các thẻ 16px, viền `#2A2F3F`. Rà soát S0–S6, sửa mọi thẻ lệch nhịp |
+| P-3 | Thẻ Kanban đồng nhất | Thumbnail luôn 160×90px; chip trạng thái luôn ở góc phải hàng tiêu đề; cờ quá hạn luôn đứng ngay sau ngày hạn. Không còn thẻ có, thẻ không |
+| P-4 | Rà soát nút chính | Mọi màn đúng 1 nút chính tím, luôn ở góc phải thanh trên. Sửa mọi chỗ dùng cyan làm nút chính (nếu còn sót) |
+| P-5 | Focus nhìn thấy được | Tab bàn phím tới đâu thì viền tím 2px hiện tới đó, trên mọi nút/ô nhập/thẻ bấm được. Thứ tự tab = thứ tự nhìn thấy |
+| P-6 | Số + ngày giờ thống nhất | Số lượng không có thập phân; % không có thập phân; ngày giờ cùng 1 dạng dd/MM/yyyy, giờ HH:MM. Không còn màn ghi "12.0 việc", màn ghi "12 việc" |
+| P-7 | Trạng thái trống/lỗi thống nhất | Mọi màn theo đúng mẫu V1 §5: trống = 1 câu + 1 nút; lỗi = giữ tiêu đề + câu lỗi + nút "Thử lại". Rà soát các màn V1 còn thiếu |
+| P-8 | Web điện thoại gọn lại | Dashboard xếp 1 cột (V1.2-6); các màn V1 giữ nguyên bố cục 1 cột, nút chính dính đáy 56px. Không còn màn nào bóp 3 vùng vào màn hẹp |
+
+## V1.2-9. Những gì Gemini tổng hợp sai — đã sửa trong bản này
+
+1. **Gemini gọi Dashboard là "S5". SAI.** S5 đã là Tạo/sửa việc.
+   Dashboard là màn mới **S7** (mục V1.2-1).
+2. **Gemini nói nút chính "Xuất báo cáo PDF (Màu Cyan)". SAI quy tắc
+   màu.** Nút chính duy nhất là tím `#7C3AED`; cyan chỉ cho tiến độ /
+   trạng thái (mục V1.2-7).
+3. **Gemini dùng biểu đồ tròn (pie/donut) cho BĐ1. ĐỔI thành cột
+   ngang.** Số lượng từng trạng thái mới là thứ quản lý cần; % chỉ là
+   số kèm theo (mục V1.2-2).
+4. **Gemini nói BĐ3 là đường "mỗi ngày trong tuần gần nhất". SAI với
+   "Nghiên cứu lại" §2.** BĐ3 là **hoàn thành mỗi tuần, 8 tuần gần
+   nhất, cột đứng** (mục V1.2-2).
+5. **Gemini nói drill-down sang "Danh sách việc (S2)". SAI số màn.**
+   Danh sách việc là **S1**; S2 là Kanban (mục V1.2-2).
+6. **Gemini nói mô tả màn "màu xám Cyan", padding thẻ 20px, bo góc
+   12px, viền `#1E222D`, focus viền Cyan. SAI 5 chỗ.** Đúng là: mô tả
+   màu chữ phụ `#C6CBD8`; lề trong thẻ 16px; bo góc 8px; viền
+   `#2A2F3F` (`#1E222D` là màu mặt thẻ, không phải viền); focus viền
+   tím 2px (mục V1.2-8).
+7. **Gemini thêm "thanh trạng thái + phím tắt" làm vùng thứ 3 của màn.
+   SAI khung chung.** Dashboard đúng 3 vùng như mọi màn; dòng "Dữ liệu
+   tính tới HH:MM" là 1 dòng chữ phụ trong vùng chính, không phải vùng
+   riêng (mục V1.2-1).
+8. **Gemini nói Web "không cho lọc sâu như Desktop" và đổi thứ tự biểu
+   đồ cho thợ. SAI.** Web có đủ 6 biểu đồ, đủ bộ lọc, cùng thứ tự —
+   chỉ đổi bố cục thành 1 cột (mục V1.2-6).
+9. **Gemini nói BĐ4 "VD: 12 việc". SỐ BỊA.** Số thật theo đợt mẫu V1.1
+   là chờ nghiệm thu **2** (mục V1.2-5). Không dùng số ví dụ trong bản
+   này.
+
+## V1.2-10. KHÔNG làm ở V1.2 — chốt cứng
+
+- Không kéo-thả widget / tự sắp xếp biểu đồ (V2).
+- Không thêm biểu đồ tài chính, dòng tiền, tồn kho, báo giá/hợp đồng.
+  Dashboard chỉ thống kê đúng 10 mục V1 + dữ liệu mẫu V1.1.
+- Không migration mới (dữ liệu đã có trong SQLite, chỉ COUNT/SUM).
+- Không thêm mã quyền mới, không đổi quyền tối thiểu V1.
+- Không sửa chức năng hay bố cục của S0/S4 (dashboard là màn mới).
+- Không hiệu ứng chuyển động nặng, không tự refresh liên tục, không
+  tải thêm dữ liệu nền lớn — WPF vẫn chạy tốt trên máy Trần (Intel UHD,
+  12 GB RAM).
+- Không thư viện biểu đồ chưa kiểm chứng LICENSE (mục V1.2-2). Không
+  thư viện AGPL/GPL.
+- Không đổi bảng màu, font, hay quy tắc 1 màn 1 nhiệm vụ / tối đa
+  3 vùng / tối đa 1 nút chính.
+
+## V1.2-11. Đã chốt với Giám đốc — 06/12/2026 (tự duyệt, không chờ Chủ tịch)
+
+Cả 5 điểm chốt theo đúng đề xuất của đội:
+
+1. **Khoảng ngày mặc định khi mở Dashboard: 4 tuần qua**
+   (mục V1.2-3).
+2. **Cửa sổ BĐ3: 8 tuần gần nhất** (mục V1.2-2).
+3. **Ngưỡng "chờ nghiệm thu quá lâu" (BĐ4 tô vàng): 3 ngày**
+   (mục V1.2-2).
+4. **Xuất báo cáo: biểu đồ in kèm bảng số liệu** (mục V1.2-7).
+5. **Thư viện biểu đồ: giữ chốt chặn kiểm tra LICENSE thật** của
+   LiveCharts / OxyPlot trước khi giao code — không dùng thư viện chưa
+   kiểm chứng (mục V1.2-2).
+
+---
+
+*Hết phần bổ sung V1.2. Thiết kế đã duyệt 06/12/2026. Chỉ làm thiết kế
++ tài liệu, không viết code. Đội Code code V1.2 sau khi đóng gói 1.1.1
+xong.*

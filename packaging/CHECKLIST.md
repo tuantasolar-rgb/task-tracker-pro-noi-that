@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.1.0.exe — v1.1.0 (bản Inno Setup, 04/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v1.1.1.exe — v1.1.1 (bản Inno Setup, 06/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.1.0 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.1.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v1.1.1 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v1.1.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.1.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v1.1.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,16 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 1.1.1 (06/12/2026 — Chủ tịch báo 1.1.0 nhìn không khác 1.0.0)
+
+- **App mở với thợ, nhóm Dữ liệu mẫu biến mất:** `StartApp` lấy `users.First()`
+  trong khi `ListUsers` xếp theo Tên — DB có "An" thì app mở với "An" (Thợ),
+  nhóm mẫu (chỉ Admin thấy) ẩn hoàn toàn. Sửa: `TaskService.PickDefaultUser`
+  ưu tiên tài khoản Quản lý khi có; banner mẫu refresh ngay khi mở app
+  (trước đây chỉ refresh khi đổi người dùng). Kiểm thử độc lập xác nhận ĐẠT
+  (probe 7/7 cho PickDefaultUser, SmokeTest chạy lại 89/89 PASS).
+- SmokeTest 89/89 (87 cũ + 2 check mới cho quy tắc chọn người dùng mặc định).
 
 ## ĐÃ SỬA ở 1.1.0 (trước đây là "Lỗi đã biết — sửa ở lần đóng gói sau")
 

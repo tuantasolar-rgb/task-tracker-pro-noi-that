@@ -1,0 +1,26 @@
+PASS  A1 DB mới: chỉ có đúng 1 người dùng mặc định — người dùng: Quản lý/QuanLy
+PASS  A2 Người dùng khởi động mặc định là Quản lý (Role QuanLy) — First() = Quản lý
+PASS  A3 R1: DB mới KHÔNG có dự án/việc/vật tư/ảnh/nghiệm thu nào — DB trống
+PASS  A4 R1: chưa có đợt mẫu nào — điều kiện banner = false (banner ẩn, đúng thiết kế)
+PASS  A5 Điều kiện nhóm S6 cho người khởi động mặc định: Role == QuanLy → nhóm hiện
+PASS  B1 Tạo đợt mẫu thành công, mã MAU-YYYYMMDD-01, RootCount 18 — mã MAU-20261206-01
+PASS  B2 Điều kiện banner sau khi tạo: GetActiveBatch != null → banner HIỆN — banner sẽ ghi: Đang hiển thị dữ liệu mẫu — đợt MAU-20261206-01 (18 bản ghi) — [Xóa dữ liệu mẫu]
+PASS  B3 S4 Dự án: ListProjects (mặc định, không lọc) thấy đủ 2 dự án mẫu — [MẪU] Nhà phố 3 tầng — Đường Y | [MẪU] Căn hộ 2PN — Chung cư X
+PASS  B4 Chip dự án: cả 2 dự án mẫu đều IsSample=true → ViewHelper.SampleChip hiện cạnh tên
+PASS  B5 Kanban/S4: TaskFilter MẶC ĐỊNH (không set Sample) trả đủ 12 việc mẫu — TaskFilter.Sample mặc định = All
+PASS  B6 S1: bộ lọc mặc định của UI là 'Hiện cả thật và mẫu' (All) → 12/12 việc mẫu hiện
+PASS  B7 Chip việc: cả 12 việc đều IsSample=true → ViewHelper.TaskRow gắn chip MẪU sau tiêu đề (S0/S1/S2/S4)
+PASS  B8 Tiền tố [MẪU]: cả 12 tiêu đề việc + 2 tên dự án đều bắt đầu bằng [MẪU]
+PASS  B9 S0 Việc hôm nay: TodayFor có việc mẫu (quá hạn 2 · hôm nay 1 · sắp tới 5, gồm 2 chờ NT) — quá hạn 2 · hôm nay 1 · sắp tới 5
+PASS  B10 S3 Chi tiết: việc mẫu có IsSample → chip MẪU ở đầu màn chi tiết hiện
+PASS  C1 Sau 'khởi động lại' (mở lại DB): đợt mẫu VẪN ĐANG BẬT trong DB — đợt MAU-20261206-01
+PASS  C2 Điều kiện dữ liệu cho banner sau restart vẫn đúng (GetActiveBatch != null) — nhưng code MainWindow KHÔNG gọi RefreshSampleBanner lúc khởi động → banner không tự hiện (xem báo cáo)
+PASS  D1 Thêm người dùng 'An' (Thợ): ListUsers ORDER BY Name → First() = An (Thợ), KHÔNG phải Quản lý — thứ tự: An > Quản lý
+PASS  D2 Người khởi động sau khi thêm 'An' sẽ là Thợ → điều kiện nhóm S6 (Role==QuanLy) SAI → nhóm 'Dữ liệu mẫu' BIẾN MẤT khỏi S6 — người khởi động = An/Thợ → S6 không có nhóm mẫu, không có nút tạo
+PASS  D3 Thợ tạo đợt mẫu bị chặn (chỉ Admin được tạo) — đã chặn: Chỉ Quản lý mới được tạo dữ liệu mẫu.
+PASS  D4 Bộ lọc S1 'Ẩn dữ liệu mẫu' → 0 việc mẫu trong danh sách (người dùng tự chọn ẩn, không phải lỗi)
+PASS  D5 (đã kiểm ở A3/A4) DB mới không có mẫu — 'nhìn không khác 1.0.0' là đúng thiết kế khi chưa tạo đợt — xem A3/A4
+PASS  E1 Xóa đợt mẫu: 67 dòng, sau đó không còn đợt đang bật (banner ẩn lại) — đã xóa 67 dòng
+PASS  E2 Sau xóa: ListProjects + ListTasks đều rỗng — app về trạng thái DB trống như lúc mới cài
+
+PROBE V4 HIỂN THỊ MẪU: 24 PASS, 0 FAIL

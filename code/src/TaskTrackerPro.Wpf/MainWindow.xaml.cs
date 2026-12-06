@@ -28,6 +28,9 @@ public partial class MainWindow : Window
         UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
         Show("Today");
         RefreshSaveStatus();
+        // V1.1: banner đợt mẫu đang bật phải hiện ngay khi mở app (trước đây chỉ
+        // refresh khi đổi người dùng — mở lại app sau khi đã tạo đợt thì mất banner).
+        RefreshSampleBanner();
     }
 
     public void RefreshAll()

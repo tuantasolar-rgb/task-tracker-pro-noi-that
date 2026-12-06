@@ -8,6 +8,16 @@
 > Pro Nội thất. **Không nhận việc của công ty Dẫn đường,**
 > không giao chéo giữa 2 công ty.
 >
+> **ĐÍNH CHÍNH PHẠM VI (06/12/2026, Giám đốc giao đợt 3): công ty Nội
+> thất từ nay CHỈ làm Task Tracker Pro.**
+> Từ đợt 3 trở đi chỉ đề xuất cho Task Tracker Pro.
+>
+> **ĐÃ QUYẾT 06/12/2026 (lệnh Chủ tịch sáng 06/12, Giám đốc giao đợt
+> 4): kho và báo giá/hợp đồng làm ngay trong Task Tracker Pro
+> (xem Đợt 4). Kết luận "kho/báo giá KHÔNG làm trong Task Tracker Pro,
+> chỉ cầu nối đọc V2" ở mục Nghiên cứu lại 04/12 HỦY. Từ nay không
+> viện dẫn dự án cũ làm nơi cầu nối hay nguồn tính năng nữa.**
+>
 > **Cách làm:** mỗi đợt phát hiện được tính năng/cập nhật đáng chú ý thì
 > ghi ngay vào file này (ngày, app đối thủ, tính năng, nguồn, đánh giá có
 > nên đưa vào sản phẩm mình không và đưa vào giai đoạn nào). Không chờ
@@ -28,7 +38,7 @@
 > nguồn kiểm chứng kèm ngày; không bịa số liệu hay tính năng.
 >
 > **Nguyên tắc xếp giai đoạn:** Task Tracker Pro V1 đã chốt đủ 6 điểm
-> (P3, A1 WPF + SQLite, desktop + Web, ảnh file ngoài DB + bắt buộc khi
+> (làm độc lập, A1 WPF + SQLite, desktop + Web, ảnh file ngoài DB + bắt buộc khi
 > hoàn thành, đúng 10 mục 7.1, mã TT-000001) và đang chờ kiểm thử lại —
 > **V1 đóng băng, không thêm tính năng mới vào V1.** Mọi đề xuất mới vào
 > V1.2 hoặc V2. "Mẫu việc" và "ghi chú thay đổi" đã chốt để V2 (02/12).
@@ -259,9 +269,7 @@ làm trước/sau. **Phạm vi lần này: chỉ nghiên cứu + đề xuất, c
 Giám đốc/Chủ tịch đính chính nếu sai: việc này được giao ghi vào file
 nghiên cứu của Task Tracker Pro, V1.0.0 vừa đóng gói 03/12 đang chờ
 test máy thật, và bản đồ tổng nay chỉ ghi công ty 1 là "Task Tracker Pro
-Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết quả là
-**"đã có đủ cả 4 nhóm, không cần thêm"** (xem bảng đối chiếu ngay dưới)
-— không phải "thêm". Hiện trạng đã kiểm chứng trong code và thiết kế:
+Nội thất". Hiện trạng đã kiểm chứng trong code và thiết kế:
 - V1 đúng 10 mục 7.1 (KE-HOACH.md): dự án, việc, checklist, ảnh tiến
   độ, nhắc việc, nghiệm thu, xem vật tư + báo thiếu, lọc/tìm, xuất
   in/PDF + sao lưu, quyền tối thiểu. **Không có dữ liệu mẫu nghiệp vụ**
@@ -271,16 +279,11 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
   định, không cấu hình được), **không có kho/báo giá** (mục 7.3 chốt
   cứng: không import Excel hàng loạt, không sửa kho/tài chính, không báo
   cáo tài chính).
-- **Cả 4 nhóm đều đã có trong InteriorERP (sản phẩm anh em, cùng công
-  ty 1):** dữ liệu mẫu Web 1.1.8 (Trần duyệt 10/11, đợt mẫu "Đầy đủ",
-  tiền tố `[MẪU]`, huy hiệu MẪU, xóa 1 đợt trong 1 transaction, chặn
-  xóa khi dữ liệu thật tham chiếu mẫu, không tự seed bao giờ); kho có
-  phiếu nhập NK / xuất XK / chuyển / kiểm kê + import chứng từ bằng
-  Excel; báo giá + hợp đồng có Duyệt/Từ chối + change order (4.0.0);
-  dashboard Web có 9 thẻ số CEO + 5 biểu đồ (vòng 1.1.5) + module báo
-  cáo. **Kết luận này quyết định hướng đề xuất: không xây lại trong
-  Task Tracker Pro những gì InteriorERP đã có — theo P3 (độc lập trước,
-  cầu nối, gộp sau).**
+- **Lưu ý phạm vi (đã cập nhật 06/12):** kết luận "không xây lại những
+  gì đã có" ở đoạn này đã HỦY theo quyết định 06/12 — kho và báo
+  giá/hợp đồng làm ngay trong Task Tracker Pro (xem Đợt 4). Thiết kế
+  dữ liệu mẫu (đợt mẫu "Đầy đủ", tiền tố `[MẪU]`, huy hiệu MẪU, xóa
+  1 đợt trong 1 transaction, không tự seed) đã tái dùng cho V1.1.
 
 ### Kết luận chung (thứ tự làm)
 
@@ -288,23 +291,23 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
    **CAO.**
 2. **Dashboard động (dạng cố định 6 biểu đồ + lọc) — LÀM SAU, V1.2.**
    Mức cần thiết: **CAO.**
-3. **Xuất nhập kho — KHÔNG làm trong Task Tracker Pro.** Mức cần thiết
-   cho Task Tracker: **THẤP.** Chỉ cầu nối đọc (V2) từ InteriorERP.
-4. **Báo giá / hợp đồng — KHÔNG làm trong Task Tracker Pro.** Mức cần
-   thiết cho Task Tracker: **THẤP.** Chỉ cầu nối đọc (V2) từ
-   InteriorERP.
+3. **Xuất nhập kho — LÀM trong Task Tracker Pro (V1.3 pha 1, V2.1
+   pha 2 — xem Đợt 4).** Mức cần thiết cho Task Tracker: **CAO**
+   (Chủ tịch đánh dấu QUAN TRỌNG, thiếu vật tư chặn thi công hằng ngày).
+4. **Báo giá / hợp đồng — LÀM trong Task Tracker Pro (V2 pha 1, V2.1
+   pha 2 — xem Đợt 4).** Mức cần thiết cho Task Tracker: **CAO**
+   (theo đánh giá kinh doanh; làm sau kho vì báo giá trên Excel hiện
+   vẫn chạy được).
 5. **Về cảm giác "quá đơn giản":** V1 đơn giản là do chốt thiết kế
-   (10 mục 7.1), không phải do thiếu kho/báo giá — kho và báo giá là
-   nghiệp vụ ERP, không phải nghiệp vụ theo dõi việc. Cảm giác đơn giản
-   chủ yếu đến từ 2 chỗ: (a) mở app lần đầu thấy DB trống (chỉ có người
-   dùng "Quản lý") → dữ liệu mẫu khắc phục ngay; (b) không có số liệu
-   tổng quan → dashboard khắc phục. Hai việc này đủ làm V1.1/V1.2 trông
-   "đầy đặn" mà không phá phạm vi V1.
+   (10 mục 7.1). Cảm giác đơn giản chủ yếu đến từ 2 chỗ: (a) mở app
+   lần đầu thấy DB trống (chỉ có người dùng "Quản lý") → dữ liệu mẫu
+   khắc phục ngay; (b) không có số liệu tổng quan → dashboard khắc phục.
+   Hai việc này đủ làm V1.1/V1.2 trông "đầy đặn" mà không phá phạm vi V1.
 
 ### 1. Dữ liệu mẫu để kiểm tra — Mức cần thiết: CAO — Làm trước (V1.1)
 
 - **Đối thủ nào có:** không tìm thấy hãng nào có nút "tạo dữ liệu mẫu
-  để kiểm tra rồi xóa sạch" như kiểu InteriorERP 1.1.8. Cái đối thủ có
+  để kiểm tra rồi xóa sạch". Cái đối thủ có
   là **thư viện mẫu dự án (template):** ClickUp, Asana, Trello,
   monday.com đều có mẫu dự án mở bằng 1 chạm (mẫu có sẵn việc, trạng
   thái, chế độ xem, KPI) trên gói miễn phí — đã kiểm chứng qua tổng hợp
@@ -319,8 +322,8 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
   seed, không migration, không first-run). Nội dung mẫu theo đúng chuỗi
   nghiệp vụ nội thất: 2–3 dự án mẫu (căn hộ + nhà phố), việc mẫu đủ các
   trạng thái + checklist, ảnh mẫu, vật tư mẫu + 1 báo thiếu mẫu. **Tái
-  dùng nguyên thiết kế dữ liệu mẫu của InteriorERP 1.1.8 (Trần đã duyệt
-  10/11)** — không cần quyết thiết kế mới, chỉ thu nhỏ cho 10 mục 7.1
+  dùng nguyên thiết kế dữ liệu mẫu đã được Trần duyệt 10/11** — không
+  cần quyết thiết kế mới, chỉ thu nhỏ cho 10 mục 7.1
   của Task Tracker Pro.
 - **Vì sao làm trước:** gói V1.0.0 đã đóng gói xong, Trần sắp test trên
   máy thật — không có dữ liệu mẫu thì người test phải nhập tay toàn bộ
@@ -362,7 +365,7 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
 - **Hiện trạng V1:** S0 "Việc hôm nay" + S4 "Tổng quan dự án" đã có
   nhưng là màn cố định — dashboard V1.2 là màn mới, không sửa S0/S4.
 
-### 3. Xuất nhập kho — Mức cần thiết cho Task Tracker Pro: THẤP — KHÔNG làm, chỉ cầu nối đọc (V2)
+### 3. Xuất nhập kho — Mức cần thiết cho Task Tracker Pro: CAO — LÀM trong Task Tracker Pro (V1.3 pha 1, V2.1 pha 2)
 
 - **Đối thủ nào có:** chỉ các nền tảng ERP thi công mới có kho thật —
   đã kiểm chứng:
@@ -386,21 +389,19 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
 - **Phạm vi (LỚN nếu tự làm):** bảng vật tư + phiếu nhập/xuất/chuyển +
   tồn kho + kiểm kê + import Excel + chặn xuất quá tồn + quyền kho —
   gần như 1 module ERP thu nhỏ, vượt xa "theo dõi việc".
-- **Vì sao không làm trong Task Tracker Pro:** InteriorERP đã có toàn
-  bộ (phiếu NK/XK/chuyển/kiểm kê + import chứng từ Excel, đã qua các
-  vòng code + test). Xây lại trong Task Tracker Pro là trùng lặp, trái
-  P3 (độc lập trước, cầu nối, gộp sau). Nhu cầu thật của thợ trong Task
-  Tracker Pro chỉ là "vật tư này còn hay hết" — V1 đã có "xem vật tư
-  liên quan + báo thiếu". Đề xuất: **V2, cầu nối đọc:** Task Tracker
-  Pro hiển thị tồn kho của vật tư liên quan (đọc từ InteriorERP qua cầu
-  nối P3), không nhập/xuất trong Task Tracker.
+- **Kết luận (đã cập nhật 06/12 — kết luận cũ HỦY):** kho làm trong
+  Task Tracker Pro — V1.3 pha 1 (danh mục vật tư, phiếu nhập/xuất gắn
+  việc, tồn tự động, cảnh báo 2 mức, import Excel danh mục), V2.1 pha 2
+  (chuyển kho, kiểm kê theo chu kỳ, nhà cung cấp + PO, mã vạch).
+  Xem Đợt 4. Nhu cầu thật của thợ trong Task Tracker Pro là "vật tư
+  này còn hay hết" — V1 đã có "xem vật tư liên quan + báo thiếu".
 - **Phân biệt 2 loại kho (để khỏi nhầm khi quyết):** kho xưởng (tồn
   kho thật, cần Fishbowl/Foundation kiểu ERP) khác với tiêu thụ tại
   công trường (vật tư mua thẳng cho từng dự án, gắn ngân sách — kiểu
   Buildertrend/Procore). Đội nội thất 5–20 người phần lớn ở loại thứ
-  hai, và InteriorERP đã phủ loại này.
+  hai.
 
-### 4. Báo giá / hợp đồng — Mức cần thiết cho Task Tracker Pro: THẤP — KHÔNG làm, chỉ cầu nối đọc (V2)
+### 4. Báo giá / hợp đồng — Mức cần thiết cho Task Tracker Pro: CAO — LÀM trong Task Tracker Pro (V2 pha 1, V2.1 pha 2)
 
 - **Đối thủ nào có:** các nền tảng thi công trọn gói — đã kiểm chứng
   (nguồn đọc trên trang hãng tháng 10–11/2026):
@@ -422,15 +423,14 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
 - **Phạm vi (LỚN nếu tự làm):** bóc tách khối lượng, đơn giá, chiết
   khấu, VAT, mẫu in hợp đồng, ký điện tử, đồng bộ change order với ngân
   sách — là 1 sản phẩm khác, không phải tính năng thêm vào task tracker.
-- **Vì sao không làm trong Task Tracker Pro:** InteriorERP đã có module
-  Báo giá + Hợp đồng (4.0.0, có Duyệt/Từ chối + change order). Đề xuất:
-  **V2, cầu nối đọc:** Task Tracker Pro hiển thị trạng thái báo
-  giá/hợp đồng của dự án (đọc từ InteriorERP qua cầu nối P3), không soạn
-  báo giá trong Task Tracker. Khi gộp theo P3, 2 sản phẩm dùng chung 1
-  module báo giá/hợp đồng của InteriorERP.
+- **Kết luận (đã cập nhật 06/12 — kết luận cũ HỦY):** báo giá/hợp đồng
+  làm trong Task Tracker Pro — V2 pha 1 (soạn báo giá, xuất PDF, trạng
+  thái, tạo dự án từ báo giá duyệt, hợp đồng), V2.1 pha 2 (ký điện tử
+  — cần nghiên cứu pháp lý VN riêng; change order; hạng mục tùy chọn).
+  Xem Đợt 4.
 - **Lưu ý pháp lý (chưa kiểm chứng, không tự quyết):** ký điện tử trên
   proposal/hợp đồng ở VN có yêu cầu riêng — nếu sau này làm ký số trong
-  InteriorERP thì cần nghiên cứu riêng, không đưa vào đề xuất này.
+  Task Tracker Pro thì cần nghiên cứu riêng, không đưa vào đề xuất này.
 
 ### Ghi chú Gemini đợt này (chưa kiểm chứng — không dùng làm căn cứ quyết định)
 
@@ -446,11 +446,387 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
   làm căn cứ chính).
 - Đánh giá mức độ cần thiết của Gemini (mẫu: trung bình-khá; kho: quan
   trọng với xưởng sản xuất; báo giá: cao về kinh doanh; dashboard: rất
-  cần) **đã được điều chỉnh trong báo cáo này** theo 2 căn cứ Gemini
-  không có: (a) InteriorERP đã có sẵn kho + báo giá + dashboard + dữ
-  liệu mẫu; (b) quyết định P3 đã chốt 02/12 (độc lập trước, cầu nối,
-  gộp sau). Mức "cao" của Gemini cho kho/báo giá là cao cho **công ty**,
-  không phải cao cho **Task Tracker Pro**.
+  cần) **đã được điều chỉnh trong báo cáo này** — xem kết luận chung
+  và Đợt 4 để biết mức cuối (kho + báo giá/hợp đồng làm trong
+  Task Tracker Pro theo quyết định 06/12).
+
+---
+
+## Đợt 3 — 06/12/2026 (trọng tâm: tính năng mới + giao diện bớt đơn điệu)
+
+**Bối cảnh:** Chủ tịch nhận xét giao diện hiện tại đơn điệu. Lệnh làm
+việc liên tục, không chờ kết quả test máy thật. Đợt này rà tính năng
+mới từ 04/12 tới nay + tham khảo giao diện đối thủ để bớt đơn điệu.
+**Chỉ nghiên cứu Task Tracker Pro** (phạm vi mới 06/12, xem đầu file).
+
+**Chẩn đoán "đơn điệu" — căn cứ THIET-KE-UI.md (đã kiểm chứng trong
+file thiết kế):** nền tối `#0F1117`, thẻ `#1E222D`, chỉ **1 màu nhấn
+duy nhất** là tím `#7C3AED` (chỉ nút chính + mục đang chọn), màu ngữ
+nghĩa (đỏ/vàng/xanh lá) chỉ là chip nhỏ, không gradient/glow/animation
+(cấm theo thiết kế — máy yếu + ngoài nắng), không ảnh bìa, không màu
+riêng cho từng dự án, không avatar trên thẻ, mở app lần đầu DB trống
+(chỉ có người dùng "Quản lý") nên màn đầu tiên trơ trụi. Khắc phục đúng
+hướng là **màu phẳng + ảnh tĩnh** (không tốn GPU, chạy máy yếu), không
+phải hiệu ứng. Mọi đề xuất dưới đây giữ nguyên quy tắc cứng của thiết
+kế: tương phản tối thiểu 4.5:1, vùng bấm tối thiểu 48×48px, không
+glassmorphism/glow/animation. V1 đã đóng gói (V1.0.0, 03/12) nên mọi
+đổi giao diện vào **V1.1 (mục rẻ) / V1.2 / V2**, không sửa V1.
+
+### A. Tính năng mới từ 04/12 tới nay
+
+- **ClickUp 4.11 — Artifacts (04/12/2026) — MỚI, đã kiểm chứng:**
+  ClickUp ra mắt Artifacts: dùng Brain (AI) để tạo app tùy chỉnh,
+  dashboard và deck từ prompt hoặc file, dữ liệu live từ task/Docs;
+  Artifacts đồng bộ live, sửa bằng Brain hoặc sửa tay, gắn làm view
+  trong List/Folder/Space, xuất bản lên web, lưu thành mẫu dùng lại.
+  Nguồn (đã kiểm chứng bằng tìm kiếm):
+  https://feedback.clickup.com/changelog ,
+  https://releasebot.io/updates/clickup
+  **Đánh giá:** chỉ theo dõi, **không đưa vào** Task Tracker Pro.
+  Artifacts cần AI cloud (Brain) + tài khoản ClickUp — trái tiêu chí
+  offline-first + miễn phí mặc định. Nhưng nó xác nhận hướng dashboard
+  V1.2 đã chọn là đúng: đối thủ đang làm dashboard dễ tạo hơn; mình
+  làm theo cách offline (6 biểu đồ cố định + lọc, đã đề xuất V1.2 ở
+  mục Nghiên cứu lại), không làm theo cách AI cloud. Lưu ý: Gemini đợt
+  3 nói "không xác minh được thay đổi nào 04–06/12" — **sai ở điểm
+  này**, tìm kiếm đã kiểm chứng ClickUp 4.11 ngày 04/12; đã đính chính
+  trong mục này, không tin lời Gemini khi chưa đối chiếu.
+- **Todoist tháng 12/2026 — chỉ sửa nhỏ, đã kiểm chứng:**
+  lịch (giữ task ở mép lịch thì hiện mũi tên + vòng tròn), phím tắt
+  lịch hẹn (3 ngày / 1 tuần / 1 tháng), Quick Add nhận diện dự án có
+  sẵn, task hoàn thành nhân bản được, sắp xếp theo hạn ưu tiên việc
+  ưu tiên cao hơn. Không có tính năng lớn mới. Nguồn:
+  https://releasebot.io/updates/todoist/todoist
+  **Đánh giá:** không đề xuất gì. Phím tắt lịch hẹn là ý hay nhưng nhỏ,
+  để đội thiết kế cân nhắc ở V1.2 (không phải tính năng riêng).
+- **Trello — không có gì mới:** bản Android 2026.9.2 chỉ sửa lỗi +
+  hiệu năng. **Procore — chưa có gì mới chạy thật:** các mục ghi
+  "Available December 15" (đóng/mở kỳ chấm công, Production Tracking
+  Tool...) vẫn là lịch phát hành tương lai, chưa chạy ngày 06/12 — đã
+  ghi ở đợt 2, không tính lại. **Buildertrend / Fieldwire / CompanyCam
+  / JobTread — không có tin/tính năng mới nào kiểm chứng được từ
+  04/12 tới nay** (Fieldwire × Hilti chỉ là video quảng cáo, không
+  phải tính năng).
+
+### B. Giao diện bớt đơn điệu — 9 đề xuất đã xếp thứ tự
+
+**1. Màu riêng cho từng dự án — V1.1 (rẻ nhất, làm đầu tiên).**
+- **Đối thủ:** Asana cho dự án mang màu + icon + ảnh bìa riêng (đã
+  kiểm chứng qua so sánh tháng 12/2026:
+  https://project-management.relokia.com/?p=59572). Todoist có icon
+  cho dự án (đã kiểm chứng qua ghi chú sửa lỗi tháng 12/2026: "Project
+  icons..."); màu riêng cho dự án theo Todoist là theo tổng hợp Gemini,
+  **chưa kiểm chứng độc lập**.
+- **Áp dụng:** thêm 1 cột màu cho mỗi dự án (chọn trong ~8 màu phẳng
+  đã định sẵn, vẫn đạt 4.5:1 trên nền tối); màu đó hiện ở chấm màu
+  sidebar, vạch trên thẻ dự án và tiêu đề màn S4. Chi phí: 1 cột DB +
+  binding XAML.
+- **Vì sao làm đầu tiên:** 1 thay đổi nhỏ phá được cảm giác "toàn tím
+  trên nền đen" ở mọi màn, dự án nào nhìn cũng nhận ra ngay.
+
+**2. Viền trái màu theo loại việc / ưu tiên (3–4px) — V1.1.**
+- **Đối thủ:** Trello có 30 màu nhãn + chế độ thân thiện với mù màu
+  (đã kiểm chứng, nguồn tháng 09/2026:
+  https://www.citeables.com/article/how-can-i-use-tags-and-labels-to-organize-tasks-more-effectively).
+  Fieldwire "mã hóa màu theo ưu tiên" là theo Gemini, **chưa kiểm
+  chứng**.
+- **Áp dụng:** viền trái 3–4px trên thẻ việc ở Kanban S2 + danh sách
+  S1, màu theo nhóm nghề (mộc / điện nước / sơn) hoặc theo ưu tiên.
+  Chi phí: chỉ đổi style thẻ, không thêm dữ liệu mới (nhóm nghề đã có
+  ở trường vị trí/loại việc).
+- **Vì sao:** Kanban có nhịp màu mà không cần sơn cả thẻ.
+
+**3. Avatar chữ cái đầu của người nhận trên thẻ — V1.1.**
+- **Đối thủ:** Trello hiện thành viên (người nhận) ngay trên thẻ (đã
+  kiểm chứng qua so sánh Trello–Asana). Asana/ClickUp tương tự theo
+  tổng hợp Gemini.
+- **Áp dụng:** vòng tròn nhỏ 32px, 2 chữ cái đầu tên thợ (VD "NV"),
+  nền màu phẳng theo người (tái dùng bảng màu dự án). Không dùng ảnh
+  thật — offline, không tốn dung lượng, không lộ ảnh cá nhân.
+- **Vì sao:** màn hình có "người" thì bớt trơ; thợ nhìn thẻ biết ngay
+  việc của ai mà không cần đọc chữ.
+
+**4. Màn trống có hình + chữ hướng dẫn (empty state) — V1.1.**
+- **Đối thủ:** Todoist dùng empty state mô tả sinh động (theo tổng
+  hợp Gemini, **chưa kiểm chứng từ trang hãng**); đây là mẫu chung
+  của app quản lý việc.
+- **Áp dụng:** khi danh sách/Kanban/dự án trống thì hiện hình phẳng
+  đơn giản + 1 câu hướng dẫn + nút hành động ("Tạo việc đầu tiên",
+  "Tạo dữ liệu mẫu"). Gắn với dữ liệu mẫu V1.1 (mục Nghiên cứu lại):
+  DB trống là lý do lớn nhất khiến lần mở đầu tiên trông đơn điệu —
+  empty state + dữ liệu mẫu giải quyết cùng lúc.
+- **Vì sao:** rẻ nhất trong danh sách (chỉ thêm 1 khối UI khi rỗng),
+  tác động lớn nhất vào ấn tượng đầu tiên.
+
+**5. Thumbnail ảnh mới nhất trên thẻ việc — V1.2.**
+- **Đối thủ:** Trello có **card covers** — màu đặc hoặc ảnh, chỉ ở
+  dải trên của thẻ (đã kiểm chứng qua cộng đồng Atlassian + tài liệu
+  chính thức:
+  https://community.atlassian.com/forums/discussion/3178200/can-i-colour-code-whole-cards-not-just-labels).
+  Buildertrend có ảnh trong daily log (đã kiểm chứng các đợt trước);
+  "thumbnail ngay trên thẻ việc" là suy ra từ đó, **chưa kiểm chứng
+  trực tiếp**.
+- **Áp dụng:** trên thẻ việc ở Kanban S2 + danh sách S1, hiện thumbnail
+  nhỏ (ảnh tiến độ mới nhất của việc đó, đã lưu file ngoài DB ở V1).
+  Chi phí: nhỏ — ảnh đã có sẵn, chỉ thêm hiển thị + cache thumbnail.
+- **Vì sao:** thẻ việc hết là chữ khô — thợ nhìn ảnh biết ngay việc gì,
+  đúng bản chất "ảnh là bằng chứng nghiệm thu" của sản phẩm.
+
+**6. Ảnh bìa dự án — V1.2.**
+- **Đối thủ:** Asana cho dự án thêm ảnh bìa (đã kiểm chứng qua so
+  sánh Trello–Asana, nguồn trên).
+- **Áp dụng:** mỗi dự án chọn 1 ảnh bìa (ảnh công trình thật), hiện ở
+  đầu màn S4 + trên thẻ dự án. Tái dùng kho ảnh V1 (file ngoài DB).
+  Chi phí: nhỏ–trung bình (chọn/cắt/lưu ảnh bìa).
+- **Vì sao:** S4 là màn quản lý nhìn nhiều nhất; có ảnh bìa thì mỗi dự
+  án có "mặt" riêng, khác hẳn thẻ xám hiện tại.
+
+**7. Thanh tiến độ nhiều màu trong Tổng quan dự án (S4) — V1.2.**
+- **Đối thủ:** ClickUp dashboard widgets / progress bar (đã kiểm
+  chứng các đợt trước: dashboard từ các thẻ, tối đa 100 thẻ).
+- **Áp dụng:** một phần của dashboard V1.2 đã đề xuất ở mục Nghiên cứu
+  lại (6 biểu đồ cố định + lọc) — thanh tiến độ theo trạng thái (xanh
+  lá hoàn thành / vàng đang làm / đỏ trễ) vẽ bằng hình phẳng 2D, không
+  animation.
+- **Vì sao:** S4 hiện tại là màn cố định ít số liệu; thêm tiến độ màu
+  là bước rẻ nhất của dashboard mà không cần làm cả màn dashboard mới.
+
+**8. Chủ đề sáng (light theme) + mật độ hiển thị — V2.**
+- **Đối thủ:** ClickUp/Todoist có theme + tùy chọn hiển thị (theo
+  tổng hợp Gemini, **chưa kiểm chứng chi tiết từ trang hãng**).
+- **Áp dụng:** V2 — cần làm lại toàn bộ token màu WPF (hiện chỉ có 1
+  bộ token tối) + tùy chọn mật độ (thoải mái/gọn). Chi phí: lớn.
+- **Vì sao để V2:** đổi theme là việc lớn, không làm trong V1.1/V1.2;
+  ngoài nắng thì nền tối hiện tại vẫn hợp lý hơn nền sáng.
+
+**9. KHÔNG làm — ghi rõ để đội thiết kế khỏi thử:**
+- Gradient/glow/glassmorphism/animation: thiết kế V1 cấm, máy yếu +
+  ngoài nắng không cần.
+- **Tô nền cả thẻ việc bằng màu:** chính Trello cũng KHÔNG làm được
+  (đã kiểm chứng: "not possible to color the entire card" — màu chỉ
+  ở nhãn + dải cover trên cùng). Muốn màu thì dùng viền trái (mục 2)
+  + cover trên (mục 5), không sơn cả thẻ — sơn cả thẻ phá tương phản
+  chữ 4.5:1.
+
+### C. Ghi chú Gemini đợt 3 (chưa kiểm chứng — không dùng làm căn cứ quyết định)
+
+- Gemini (model `gemini-3.5-flash-lite`, `--team research`) nói không
+  có thay đổi nào 04–06/12 — **sai**: tìm kiếm đã kiểm chứng ClickUp
+  4.11 Artifacts ngày 04/12 (mục A). Bài học: đợt nào cũng phải đối
+  chiếu tìm kiếm, không tin lời Gemini về "không có gì mới".
+- 6 ý giao diện của Gemini (màu dự án Todoist, avatar Asana, cover
+  Trello, widget ClickUp, mã màu Fieldwire, thumbnail Buildertrend)
+  đã được kiểm chứng lại từng ý ở mục B: ý nào kiểm chứng được thì ghi
+  nguồn, ý nào chưa thì ghi rõ "chưa kiểm chứng" — không ý nào bị
+  loại, nhưng mức tin cậy khác nhau như đã ghi.
+
+---
+
+## Đợt 4 — 06/12/2026 (lệnh Chủ tịch sáng 06/12: 1.1.0 quá đơn điệu, sơ sài — thêm dashboard động, xuất nhập kho, báo giá hợp đồng)
+
+**Bối cảnh:** Chủ tịch nhắn thẳng trong đoạn Giám đốc 06/12 10:49:
+"Task tracker pro 1.1.0 quá đơn điệu sơ sài, giao đội nghiên cứu liên
+tục nghiên cứu đối thủ, phát triển thêm tính năng mới. Thêm báo cáo
+dashboard động, xuất nhập kho, báo giá hợp đồng..." (1.1.0 đã gửi link
+cho Chủ tịch sáng 06/12, gồm dữ liệu mẫu + sửa uninstall). Thiết kế
+V1.2 (dashboard động + polish giao diện) đang làm. **Đính chính lớn
+nhất đợt này:** kết luận ở mục Nghiên cứu lại 04/12 — "xuất nhập kho +
+báo giá/hợp đồng KHÔNG làm trong Task Tracker Pro, chỉ cầu nối đọc V2" — **HỦY**
+theo quyết định 06/12. **Kho và báo giá/hợp đồng phải làm ngay trong Task Tracker
+Pro.** Từ nay không viện dẫn dự án cũ nữa.
+
+**Phân kỳ chung (trước/sau) — xem chi tiết từng nhóm dưới đây:**
+1. **V1.2 (đang thiết kế):** dashboard động (6 biểu đồ + lọc +
+   drill-down) + polish giao diện V1.1 (màu dự án, viền trái, avatar,
+   màn trống — đợt 3) + ảnh bìa/thumbnail (đợt 3).
+2. **V1.3:** kho pha 1 — danh mục vật tư + phiếu nhập/xuất gắn việc +
+   tồn tự động + cảnh báo 2 mức + import Excel danh mục.
+3. **V2:** báo giá/hợp đồng pha 1 — báo giá + xuất PDF + trạng thái +
+   tạo dự án từ báo giá duyệt + hợp đồng; dashboard thêm 2 biểu đồ chi
+   phí (cần giá trị hợp đồng nên chỉ làm được sau pha này).
+4. **V2.1:** kho pha 2 (chuyển kho, kiểm kê theo chu kỳ, nhà cung cấp
+   + PO, mã vạch) + báo giá pha 2 (ký điện tử — cần nghiên cứu pháp lý
+   VN riêng; change order/phát sinh; hạng mục tùy chọn; nhật ký báo
+   giá).
+- **Vì sao kho làm trước báo giá** (dù luồng nghiệp vụ là báo giá →
+  hợp đồng → dự án → việc → vật tư): (a) Chủ tịch đánh dấu kho là QUAN
+  TRỌNG; (b) đau nhất hằng ngày là thi công — thiếu vật tư chặn việc
+  ngay hôm nay, còn báo giá hiện làm trên Excel vẫn chạy được, không
+  chặn thi công; (c) dữ liệu tồn kho nuôi biểu đồ dashboard số 6; (d)
+  sản phẩm đã có sẵn dự án/việc ổn định nên kho gắn vào được ngay, còn
+  liên kết báo giá → dự án thì thiết kế ở V2 pha 1, không làm sớm.
+  Luồng nghiệp vụ không bị phá: V2 pha 1 mới nối báo giá → dự án, và
+  kho pha 1 đã thiết kế để nhận liên kết PO/báo giá sau này (không
+  đóng cửa dữ liệu).
+
+### 1. Dashboard động — hỗ trợ thiết kế V1.2 đang làm
+
+- **Biểu đồ/chỉ số nên có (6 biểu đồ + 4 thẻ KPI) — theo mẫu chung
+  của đối thủ + hướng dẫn dashboard thi công:**
+  - 4 thẻ KPI trên cùng: việc đang mở, việc quá hạn, việc chờ nghiệm
+    thu, vật tư tồn thấp (thẻ thứ 4 chỉ có số thật sau kho V1.3; trước
+    đó hiện số "báo thiếu" đã có ở V1).
+  - Biểu đồ 1 — việc mở theo trạng thái (cột): Mới / Đang làm / Chờ
+    nghiệm thu / Hoàn thành.
+  - Biểu đồ 2 — quá hạn theo người (cột ngang, xếp theo số lượng): ai
+    đang ngập việc.
+  - Biểu đồ 3 — hoàn thành theo tuần (đường, 8–12 tuần): nhịp làm việc
+    có đều không.
+  - Biểu đồ 4 — tiến độ % theo dự án (cột): dự án nào trễ.
+  - Biểu đồ 5 — chờ nghiệm thu theo dự án + số ngày chờ (aging): việc
+    nào ngâm lâu.
+  - Biểu đồ 6 — vật tư báo thiếu / tồn thấp theo dự án (sau kho V1.3;
+    trước đó dùng số "báo thiếu" của V1).
+  - Nguồn (đã kiểm chứng bằng tìm kiếm): mẫu 6 biểu đồ cho quản lý
+    tuần — việc mở theo trạng thái, quá hạn theo người, hoàn thành mỗi
+    tuần (https://tasktrackersoft.com/task-tracker-dashboard, đợt 3);
+    panel dashboard thi công chuẩn — % hoàn thành so với kế hoạch, mốc
+    14–30 ngày tới, hạng mục tới hạn, ngân sách vs thực tế, change
+    order, RFI theo tuổi, PO chờ + ngày giao
+    (https://www.buildaec.ai/blog/what-a-good-construction-project-dashboard-should-show);
+    KPI thi công — tiến độ kế hoạch vs thực tế, mốc, rủi ro đường găng,
+    ngân sách vs cam kết, chi phí thực tế, chênh lệch, phơi nhiễm change
+    order, % hoàn thành theo khu vực/nghề/giai đoạn
+    (https://www.fanruan.com/en/blog/construction-dashboard-centralizes-project-data-for-teams).
+- **Đối thủ làm ra sao (đã kiểm chứng các đợt trước):** Asana nhóm
+  biểu đồ theo người giao / trường tùy chỉnh / trạng thái / thời gian +
+  ô chữ; ClickUp dashboard từ các thẻ (tối đa 100 thẻ), dùng thử ở
+  Free/Core, đầy đủ ở Business $17; Trello Dashboard view theo danh
+  sách / hạn / thành viên / nhãn (Premium $10); Procore 360 Reporting
+  thêm 31 cột tháng 11/2026, trong đó có mức tồn kho Materials.
+- **Lọc / xem theo gì:** lọc toàn cục theo dự án, người, khoảng ngày
+  (tuần này / tháng này / tùy chọn), trạng thái; nhóm theo dự án /
+  người / ưu tiên / khoảng thời gian (mẫu Asana). **Drill-down:** bấm
+  vào 1 cột / 1 con số KPI thì mở danh sách việc đã lọc sẵn đúng tiêu
+  chí đó — mẫu chung của dashboard Asana/ClickUp, theo tổng hợp Gemini
+  đợt này, **chưa kiểm chứng từng thao tác trên trang hãng** (ghi rõ,
+  đội thiết kế tự quyết chi tiết bấm-chạm).
+- **KHÔNG làm ở V1.2:** biểu đồ ngân sách vs chi phí thực tế, phơi
+  nhiễm change order theo giá trị, dự báo chi phí hoàn thành — các panel
+  này cần dữ liệu báo giá/hợp đồng nên **chỉ làm được ở V2** sau báo
+  giá pha 1. Dashboard V1.2 chỉ dùng dữ liệu việc + vật tư đã có.
+- **Nguyên tắc (từ hướng dẫn dashboard thi công, đã kiểm chứng):**
+  dashboard chỉ hiện **ngoại lệ** (cái lệch, cái sắp tới hạn), không đổ
+  toàn bộ dữ liệu lên màn hình; mỗi trạng thái đỏ/vàng phải bấm vào
+  thấy được việc + người + bước tiếp theo.
+
+### 2. Xuất nhập kho — QUAN TRỌNG, làm trong Task Tracker Pro (V1.3 pha 1, V2.1 pha 2)
+
+- **Đối thủ làm kho/vật tư ra sao (đã kiểm chứng):**
+  - **Procore Materials** (hướng dẫn chính thức
+    support.procore.com, đợt 04/12): nhận/quản lý tồn kho, xuất vật
+    tư ra công trường, chuyển kho, import danh sách vật tư + import PO
+    bằng file .xlsx (tối đa 20.000 dòng/lần); đặt hàng cần gói Project
+    Financials.
+  - **Buildertrend:** PO gắn ngân sách từng job + cổng nhà cung cấp,
+    **nhưng KHÔNG phải hệ kho — không theo dõi tồn kho hiện có**
+    (đợt 04/12).
+  - **JobTread / Contractor Foreman:** PO + ngân sách + job costing
+    (JobTread $199/tháng; Contractor Foreman $49–$332/tháng — đợt
+    04/12); cả 2 đều có mục quản lý tồn kho trong bảng tính năng (theo
+    bảng so sánh SoftwareWorld, đợt 04/12).
+  - **Fishbowl:** kho xưởng thật — tồn kho, điểm đặt lại, nhiều vị trí
+    kho (đợt 04/12). **Sortly:** theo dõi dụng cụ/vật tư tiêu hao nhỏ
+    (đợt 04/12).
+  - **Thực hành kho chuẩn (đã kiểm chứng hôm nay):** tồn = tồn đầu +
+    nhập − xuất; điểm đặt lại tính từ thời gian giao hàng + tồn an
+    toàn; 2 mức cảnh báo — dưới mức cảnh báo → "Tồn thấp" (vàng), dưới
+    mức nguy cấp / bằng 0 → "Nguy cấp"/"Hết hàng" (đỏ/xám); phân biệt
+    Tồn thực / Khả dụng (tồn thực − đã giữ) / Đã giữ / Đang về; kiểm
+    kê theo chu kỳ (đếm 1 lát nhỏ mỗi tuần) thay cho kiểm kê tổng cuối
+    năm. Nguồn: https://www.appfarm.io/blog/how-to-improve-inventory-management ,
+    https://www.equosnine.com/docs/v2/guides/managing-stock/
+- **Phạm vi V1.3 — pha 1 (làm trước):**
+  - Danh mục vật tư: mã, tên, đơn vị, nhóm (gỗ / phụ kiện / sơn / keo
+    / điện nước...), tồn tối thiểu (mức cảnh báo + mức nguy cấp).
+  - 1 kho xưởng duy nhất ở pha 1 (đội 5–20 người thường chỉ có 1 kho;
+    nhiều kho để pha 2). Phiếu nhập (NK): mua về đưa vào xưởng, ghi
+    nhà cung cấp + đơn giá nhập (để sau này tính giá trị tồn). Phiếu
+    xuất (XK): **gắn với việc thi công cụ thể** (xuất cho việc nào, ai
+    nhận) — đây là điểm nối kho với việc, đối thủ làm vậy (Procore
+    xuất vật tư theo vị trí/công việc).
+  - Tồn tự động: tồn đầu + nhập − xuất; trạng thái màu theo 2 mức cảnh
+    báo; danh sách "tồn thấp" xếp theo mức độ gấp.
+  - Nối với "báo thiếu vật tư" đã có ở V1: khi thợ báo thiếu, app kiểm
+    tra tồn — còn hàng thì gợi ý xuất kho, hết hàng thì giữ nguyên báo
+    thiếu + đưa vào danh sách cần mua.
+  - Import Excel danh mục vật tư đầu vào (file mẫu .xlsx, theo mẫu
+    Procore) — đội nhỏ nhập 1 lần lúc bắt đầu dùng kho.
+  - Quyền: chỉ quản lý/giám sát được nhập/xuất; thợ chỉ xem tồn + báo
+    thiếu (theo quyền tối thiểu V1).
+- **Pha 2 — V2.1 (làm sau):** chuyển kho (xưởng ↔ công trường); kiểm
+  kê theo chu kỳ + điều chỉnh chênh lệch; nhà cung cấp + PO (đặt mua
+  khi chạm điểm đặt lại — chỉ gợi ý, không tự tạo PO); mã vạch; giá trị
+  tồn kho theo đơn giá nhập.
+- **Thiết kế để khỏi đóng cửa dữ liệu:** bảng vật tư + phiếu nhập/xuất
+  làm từ pha 1 đã có chỗ gắn PO và báo giá sau này (mã PO, mã báo giá
+  để trống ở pha 1, không sửa cấu trúc khi lên V2).
+
+### 3. Báo giá → hợp đồng — làm trong Task Tracker Pro (V2 pha 1, V2.1 pha 2)
+
+- **Luồng đối thủ (đã kiểm chứng 04/12):** khảo sát/yêu cầu → báo giá
+  (estimate) → đề xuất (proposal, JobTread có gói tốt/hơn/tốt nhất) →
+  khách duyệt + ký điện tử → hợp đồng → tự động sinh dự án + việc;
+  change order khách duyệt online, đồng bộ ngân sách. Hãng có:
+  Buildertrend (proposal theo mẫu, chữ ký số), JobTread (proposal →
+  hợp đồng ký điện tử), Houzz Pro (báo giá, proposal, takeoff), 
+  Contractor Foreman (báo giá, takeoff, thầu).
+- **Mẫu biểu + dữ liệu cần có (đã kiểm chứng hôm nay qua 4 mẫu báo
+  giá chuẩn):** tiêu đề (tên + địa chỉ + liên hệ công ty, thông tin
+  khách, số báo giá, ngày báo giá); bảng hạng mục — mỗi dòng: mô tả,
+  số lượng, đơn vị, đơn giá, thành tiền (tách riêng vật liệu và nhân
+  công); chiết khấu; thuế (VAT); tổng cộng; hiệu lực báo giá (thường
+  30 ngày); điều khoản thanh toán + đặt cọc (đợt 1/đợt 2); mục "không
+  bao gồm" + đơn giá phát sinh thêm; dòng ký chấp nhận. Phân biệt: báo
+  giá là giá cố định cho việc đã rõ phạm vi; dự toán (estimate) chỉ là
+  ước tính, giá cuối có thể đổi. Nguồn:
+  https://www.wps.com/blog/how-to-make-a-construction-quote-template-free-download/ ,
+  https://ventora.cc/tools/quote-template ,
+  https://buildworkpro.com/templates/construction-quote/ ,
+  https://inite.ai/en/blog/quote-template
+- **Phạm vi V2 — pha 1 (làm trước):**
+  - Soạn báo giá: bảng hạng mục (vật liệu + nhân công riêng), số
+    lượng × đơn giá = thành tiền từng dòng, chiết khấu, VAT, tổng cộng,
+    hiệu lực 30 ngày, điều khoản thanh toán + đặt cọc, mục không bao
+    gồm. Xuất PDF theo mẫu (V1 đã có xuất in/PDF ở mục 7.1-9 — tái
+    dùng).
+  - Trạng thái: Nháp → Đã gửi → Khách duyệt / Từ chối / Hết hạn; nhật
+    ký báo giá (số đã gửi, số duyệt, tỉ lệ thắng — mẫu BuildWorkPro có
+    sẵn bảng log này).
+  - **Nút "Tạo dự án từ báo giá đã duyệt":** sinh dự án + việc từ các
+    hạng mục báo giá (gom theo giai đoạn thi công) — đây là mối nối báo
+    giá → dự án, làm ngay ở pha 1.
+  - Hợp đồng: từ báo giá đã duyệt tạo hợp đồng (số hợp đồng, giá trị,
+    ngày ký, lịch thanh toán theo đợt) — lưu trong app, chưa cần ký
+    điện tử ở pha 1 (khách ký tay, đính kèm ảnh/scan hợp đồng đã ký
+    như ảnh tiến độ).
+- **Pha 2 — V2.1 (làm sau):** ký điện tử — **cần nghiên cứu pháp lý VN
+  riêng trước khi làm** (chưa kiểm chứng; ghi chú cũ 04/12 giữ nguyên:
+  không tự quyết); change order/phát sinh — khách đổi mẫu giữa chừng,
+  duyệt online + đồng bộ ngân sách (đây chính là "ghi chú thay đổi" đã
+  chốt để V2 ngày 02/12 — nay có chỗ ở trong báo giá pha 2, không còn
+  là mục riêng lẻ); hạng mục tùy chọn (upsell ngoài tổng tiền — mẫu
+  BuildWorkPro); báo giá tốt/hơn/tốt nhất (mẫu JobTread).
+- **Lưu ý:** báo giá pha 1 không cần AI, không cần kết nối kế toán
+  (đồng bộ QuickBooks của đối thủ là tầng cloud trả phí — không làm).
+  Tiền tệ: VNĐ, thuế VAT theo quy định VN — đội đặc tả chốt số liệu
+  khi làm V2, không đoán trong nghiên cứu này.
+
+### Ghi chú Gemini đợt 4 (chưa kiểm chứng — không dùng làm căn cứ quyết định)
+
+- Gemini (model `gemini-3.5-flash-lite`, `--team research`) đề xuất:
+  4 thẻ KPI + 4 biểu đồ dashboard (việc theo trạng thái, quá hạn theo
+  người, hoàn thành theo tuần, tiến độ % theo dự án); lọc theo dự án /
+  người / ưu tiên / thời gian; drill-down bấm biểu đồ → danh sách lọc
+  sẵn; kho pha 1 (danh mục + nhập/xuất tay + cảnh báo tồn thấp + gắn
+  mã vật tư vào việc), pha sau (nhà cung cấp, lịch sử giá, mã vạch);
+  báo giá pha 1 (bóc tách + đơn giá + PDF + trạng thái hợp đồng + tạo
+  dự án từ báo giá duyệt), pha sau (ký điện tử, change order). Các ý
+  này **đã được đối chiếu tìm kiếm ở các mục trên**: biểu đồ/lọc khớp
+  mẫu đối thủ; drill-down chưa kiểm chứng từng thao tác; kho pha sau
+  thiếu chuyển kho + kiểm kê (đã bổ sung từ thực hành kho chuẩn);
+  "lịch sử nhập giá" của Gemini đã gộp vào pha 2 (đơn giá nhập ở phiếu
+  nhập pha 1).
 
 ---
 
@@ -466,9 +842,27 @@ Nội thất". Nếu Chủ tịch muốn đánh giá cho InteriorERP thì kết 
   miễn phí không.
 - Thư viện biểu đồ WPF cho dashboard V1.2 (LiveCharts / OxyPlot):
   kiểm tra file LICENSE thật trước khi giao code.
+- ClickUp Artifacts (4.11, 04/12): thuộc gói nào, có xuống gói miễn
+  phí không — để biết xu hướng "AI tạo dashboard" có rẻ dần không.
+- Procore: các mục ghi "Available December 15" có chạy thật ngày
+  15/12 không (Production Tracking Tool, đóng/mở kỳ chấm công).
+- Màu riêng cho dự án của Todoist + mã màu ưu tiên của Fieldwire:
+  kiểm chứng từ trang hãng khi cần đưa vào đặc tả V1.1.
+- Tiến độ thiết kế V1.2 (dashboard động + polish) — Giám đốc giao Đội
+  Thiết kế UI sáng 06/12; đợt nghiên cứu sau đối chiếu thiết kế V1.2
+  với danh mục biểu đồ/lọc ở Đợt 4 xem còn thiếu gì.
+- Ký điện tử ở VN (pháp lý, chữ ký số) — nghiên cứu riêng trước khi
+  làm báo giá pha 2 (V2.1).
+- ClickUp Artifacts (4.11, 04/12): thuộc gói nào, có xuống gói miễn
+  phí không — để biết xu hướng "AI tạo dashboard" có rẻ dần không.
+- Procore: các mục ghi "Available December 15" có chạy thật ngày
+  15/12 không (Production Tracking Tool, đóng/mở kỳ chấm công).
+- Màu riêng cho dự án của Todoist + mã màu ưu tiên của Fieldwire:
+  kiểm chứng từ trang hãng khi cần đưa vào đặc tả V1.1.
 
 ---
 
-*Cập nhật cuối: 04/12/2026 (Nghiên cứu lại — dữ liệu mẫu V1.1,
-dashboard V1.2, kho/báo giá không làm trong Task Tracker Pro). Đợt sau
-ghi tiếp xuống dưới, không xóa đợt cũ.*
+*Cập nhật cuối: 06/12/2026 (Đợt 4 — lệnh Chủ tịch: thêm dashboard động,
+xuất nhập kho, báo giá hợp đồng; dashboard V1.2 chi tiết, kho V1.3 pha 1,
+báo giá/hợp đồng V2 pha 1). Đợt sau ghi tiếp xuống dưới, không xóa đợt
+cũ.*

@@ -92,6 +92,13 @@ public sealed class TaskService
         return list;
     }
 
+    /// <summary>Người dùng mặc định khi mở app: tài khoản Quản lý khi có. ListUsers xếp
+    /// theo Tên nên First() có thể là thợ (vd. "An" xếp trước "Quản lý") — khi đó nhóm
+    /// Dữ liệu mẫu (V1.1, chỉ Admin thấy) biến mất và không có đường nào tạo đợt mẫu.
+    /// Không có Quản lý thì lấy người đầu tiên như trước.</summary>
+    public static User PickDefaultUser(List<User> users) =>
+        users.FirstOrDefault(u => u.Role == Role.QuanLy) ?? users.First();
+
     public User AddUser(string name, Role role)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên người dùng không được để trống.");

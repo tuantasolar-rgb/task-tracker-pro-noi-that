@@ -104,7 +104,10 @@ public partial class App : Application
         var db = new AppDb(AppPaths.DbPath);
         AppState.Db = db;
         var users = new TaskService(db, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers();
-        var current = users.First();
+        // V1.1: mở app luôn với tài khoản Quản lý khi có (xem TaskService.PickDefaultUser:
+        // ListUsers xếp theo Tên nên users.First() có thể là thợ — vd. "An" xếp trước
+        // "Quản lý" — khi đó nhóm Dữ liệu mẫu (chỉ Admin thấy) biến mất).
+        var current = TaskService.PickDefaultUser(users);
         AppState.Tasks = new TaskService(db, current);
         AppState.Photos = new PhotoService(AppState.Tasks);
         // V1.1: dữ liệu mẫu dùng ảnh giữ chỗ do WPF render tại chỗ (không ảnh thật).
