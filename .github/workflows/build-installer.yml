@@ -1,4 +1,4 @@
-# Build Task Tracker Pro v1.1.1 installer (Inno Setup) on GitHub Actions.
+# Build Task Tracker Pro v1.2.0 installer (Inno Setup) on GitHub Actions.
 # Free tier (windows-latest) — KHONG phai thue may Windows.
 # Code app KHONG doi o day; chi dong goi. global.json khoa SDK 8.x de khong
 # bao gio build nham duoi SDK 10 nhu ban cu (log ttpro_install.log, NU1301).
@@ -81,7 +81,7 @@ jobs:
         shell: powershell
         run: |
           iscc packaging\TaskTrackerPro.iss
-          if (-not (Test-Path installer\CaiDat-TaskTrackerPro-v1.1.1.exe)) { throw 'Khong thay file installer sau khi iscc' }
+          if (-not (Test-Path installer\CaiDat-TaskTrackerPro-v1.2.0.exe)) { throw 'Khong thay file installer sau khi iscc' }
           'iscc-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
 
       - name: Verify silent install on runner
@@ -94,7 +94,7 @@ jobs:
           $installDir = 'C:\ttpro-verify-install'
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
           # Chan doan truoc khi cai: file exe phai ton tai, khong rong.
-          $installer = (Resolve-Path installer\CaiDat-TaskTrackerPro-v1.1.1.exe -ErrorAction Stop).Path
+          $installer = (Resolve-Path installer\CaiDat-TaskTrackerPro-v1.2.0.exe -ErrorAction Stop).Path
           $info = Get-Item $installer
           Write-Output "Installer: $installer ($($info.Length) byte, SHA256 $((Get-FileHash $installer -Algorithm SHA256).Hash))"
           if ($info.Length -eq 0) { throw 'File installer rong (0 byte) — iscc khong tao duoc exe hop le' }
@@ -160,16 +160,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: powershell
         run: |
-          $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v1.1.1.exe -ErrorAction Stop
+          $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v1.2.0.exe -ErrorAction Stop
           $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
           $size = $exe.Length
           $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           $receipt = @"
-          Task Tracker Pro v1.1.1 — BUILD RECEIPT (GitHub Actions + Inno Setup)
+          Task Tracker Pro v1.2.0 — BUILD RECEIPT (GitHub Actions + Inno Setup)
           =====================================================================
           Workflow run : $runUrl
           Commit       : $env:GITHUB_SHA
-          Installer    : CaiDat-TaskTrackerPro-v1.1.1.exe
+          Installer    : CaiDat-TaskTrackerPro-v1.2.0.exe
           Size (byte)  : $size
           SHA256       : $hash
           Publish files: $((Get-Content publish-manifest.txt).Count) (xem publish-manifest.txt)
@@ -177,35 +177,35 @@ jobs:
           KHONG dung   : winget / SDK tren may nguoi dung / restore luc cai / mang luc cai
           "@
           $receipt | Out-File -FilePath BUILD-RECEIPT.md -Encoding utf8
-          "$hash  CaiDat-TaskTrackerPro-v1.1.1.exe" | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
+          "$hash  CaiDat-TaskTrackerPro-v1.2.0.exe" | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
           # Release (xoa ban cu neu chay lai). Chua co release/tag cu thi bo qua:
           # lenh that bai se dung ca buoc (ErrorActionPreference Stop) nen phai
           # boc try/catch — "`; $true" cuoi dong KHONG cuu duoc (luot 9 da chung minh).
-          try { gh release delete v1.1.1 -y 2>$null } catch { Write-Output 'Khong co release v1.1.1 cu de xoa.' }
-          try { git push origin :refs/tags/v1.1.1 2>$null } catch { Write-Output 'Khong co tag v1.1.1 cu de xoa.' }
-          gh release create v1.1.1 --title "Task Tracker Pro v1.1.1" --notes-file BUILD-RECEIPT.md installer\CaiDat-TaskTrackerPro-v1.1.1.exe SHA256SUMS.txt publish-manifest.txt
+          try { gh release delete v1.2.0 -y 2>$null } catch { Write-Output 'Khong co release v1.2.0 cu de xoa.' }
+          try { git push origin :refs/tags/v1.2.0 2>$null } catch { Write-Output 'Khong co tag v1.2.0 cu de xoa.' }
+          gh release create v1.2.0 --title "Task Tracker Pro v1.2.0" --notes-file BUILD-RECEIPT.md installer\CaiDat-TaskTrackerPro-v1.2.0.exe SHA256SUMS.txt publish-manifest.txt
 
       - name: Commit receipt to repo
         shell: powershell
         run: |
-          New-Item -ItemType Directory -Force -Path releases/v1.1.1 | Out-Null
-          Copy-Item BUILD-RECEIPT.md releases/v1.1.1/BUILD-RECEIPT.md -Force
-          Copy-Item SHA256SUMS.txt releases/v1.1.1/SHA256SUMS.txt -Force
-          Copy-Item publish-manifest.txt releases/v1.1.1/publish-manifest.txt -Force
-          Copy-Item packaging/CHECKLIST.md releases/v1.1.1/CHECKLIST.md -Force
-          Copy-Item packaging/HUONG-DAN.md releases/v1.1.1/HUONG-DAN.md -Force
+          New-Item -ItemType Directory -Force -Path releases/v1.2.0 | Out-Null
+          Copy-Item BUILD-RECEIPT.md releases/v1.2.0/BUILD-RECEIPT.md -Force
+          Copy-Item SHA256SUMS.txt releases/v1.2.0/SHA256SUMS.txt -Force
+          Copy-Item publish-manifest.txt releases/v1.2.0/publish-manifest.txt -Force
+          Copy-Item packaging/CHECKLIST.md releases/v1.2.0/CHECKLIST.md -Force
+          Copy-Item packaging/HUONG-DAN.md releases/v1.2.0/HUONG-DAN.md -Force
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add releases/v1.1.1/BUILD-RECEIPT.md releases/v1.1.1/SHA256SUMS.txt releases/v1.1.1/publish-manifest.txt releases/v1.1.1/CHECKLIST.md releases/v1.1.1/HUONG-DAN.md
-          git commit -m "Build v1.1.1: installer + receipt [skip ci]" --allow-empty
+          git add releases/v1.2.0/BUILD-RECEIPT.md releases/v1.2.0/SHA256SUMS.txt releases/v1.2.0/publish-manifest.txt releases/v1.2.0/CHECKLIST.md releases/v1.2.0/HUONG-DAN.md
+          git commit -m "Build v1.2.0: installer + receipt [skip ci]" --allow-empty
           git push origin HEAD:main
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: installer-v1.1.1
+          name: installer-v1.2.0
           path: |
-            installer/CaiDat-TaskTrackerPro-v1.1.1.exe
+            installer/CaiDat-TaskTrackerPro-v1.2.0.exe
             SHA256SUMS.txt
             publish-manifest.txt
           if-no-files-found: error
@@ -217,7 +217,7 @@ jobs:
           $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
           $progress = if (Test-Path build-progress.txt) { Get-Content build-progress.txt -Raw } else { '(chua co buoc nao chay xong)' }
           $body = @"
-          Task Tracker Pro v1.1.1 — BUILD FAILED
+          Task Tracker Pro v1.2.0 — BUILD FAILED
           ================================
           Workflow run : $runUrl
           Commit       : $env:GITHUB_SHA
@@ -225,10 +225,10 @@ jobs:
           $progress
           Xem log chi tiet trong workflow run tren GitHub.
           "@
-          New-Item -ItemType Directory -Force -Path releases/v1.1.1 | Out-Null
-          $body | Out-File -FilePath releases/v1.1.1/BUILD-FAILED.md -Encoding utf8
+          New-Item -ItemType Directory -Force -Path releases/v1.2.0 | Out-Null
+          $body | Out-File -FilePath releases/v1.2.0/BUILD-FAILED.md -Encoding utf8
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add releases/v1.1.1/BUILD-FAILED.md
-          git commit -m "Build v1.1.1 FAILED [skip ci]" --allow-empty
+          git add releases/v1.2.0/BUILD-FAILED.md
+          git commit -m "Build v1.2.0 FAILED [skip ci]" --allow-empty
           git push origin HEAD:main
