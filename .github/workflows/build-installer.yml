@@ -45,12 +45,12 @@ jobs:
       - name: SmokeTest (Windows)
         run: dotnet run --project code/tests/SmokeTest -c Release --nologo
       - name: WPF smoke test (Windows, co viec that)
-      # 07/12/2026 — hoi quy loi crash khi mo app: render TodayView + TaskRow +
-      # MainWindow voi viec that (loi TaskRow "already the logical child" lot qua
-      # CI vi khong test nao render TodayView voi task that). Chi chay tren
-      # Windows (WPF khong chay tren Linux).
-      run: dotnet run --project code/tests/WpfSmokeTest -c Release --nologo
-
+        # 07/12/2026 — hoi quy loi crash khi mo app: render TodayView + TaskRow +
+        # MainWindow voi viec that (loi TaskRow "already the logical child" lot qua
+        # CI vi khong test nao render TodayView voi task that). Chi chay tren
+        # Windows (WPF khong chay tren Linux).
+        run: dotnet run --project code/tests/WpfSmokeTest -c Release --nologo
+  
       - name: Mark publish start
         shell: powershell
         run: |
@@ -163,13 +163,13 @@ jobs:
           $appProc = Start-Process -FilePath $appExe -PassThru
           Start-Sleep -Seconds 15
           if (Test-Path $errLog) {
-          Write-Output '--- Startup error log ---'; Get-Content $errLog
-          throw 'App that ghi log loi khoi dong trong 15 giay dau (xem log o tren).'
-        }
-        if ($appProc.HasExited) { throw 'App that thoat trong 15 giay dau (crash khi mo).' }
-        Write-Output "App that dang chay sau 15 giay (PID $($appProc.Id)) — mo app OK."
-        try { Stop-Process -Id $appProc.Id -Force } catch { Write-Output 'Khong tat duoc app (da thoat?).' }
-        Start-Sleep -Seconds 3
+            Write-Output '--- Startup error log ---'; Get-Content $errLog
+            throw 'App that ghi log loi khoi dong trong 15 giay dau (xem log o tren).'
+          }
+          if ($appProc.HasExited) { throw 'App that thoat trong 15 giay dau (crash khi mo).' }
+          Write-Output "App that dang chay sau 15 giay (PID $($appProc.Id)) — mo app OK."
+          try { Stop-Process -Id $appProc.Id -Force } catch { Write-Output 'Khong tat duoc app (da thoat?).' }
+          Start-Sleep -Seconds 3
           & "$installDir\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
           Start-Sleep -Seconds 5
           if (Test-Path $installDir) { Write-Output 'UNINSTALL FAIL: install dir still exists'; $fail++ }
