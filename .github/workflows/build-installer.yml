@@ -50,7 +50,7 @@ jobs:
         # CI vi khong test nao render TodayView voi task that). Chi chay tren
         # Windows (WPF khong chay tren Linux).
         run: dotnet run --project code/tests/WpfSmokeTest -c Release --nologo
-  
+
       - name: Mark publish start
         shell: powershell
         run: |
