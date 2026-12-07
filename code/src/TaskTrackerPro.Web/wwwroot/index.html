@@ -19,6 +19,7 @@
   <button id="tabToday" class="active">Việc hôm nay</button>
   <button id="tabDashboard">Dashboard</button>
   <button id="tabDetail">Chi tiết việc</button>
+  <button id="tabInventory">Kho</button>
 </nav>
 
 <main id="todayView">
@@ -64,6 +65,44 @@
 <main id="detailView" hidden>
   <button id="backBtn" class="secondary">← Về việc hôm nay</button>
   <div id="detailBody"><p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p></div>
+</main>
+
+<!-- V1.3-8: Kho trên Web — CHỈ XEM (không tạo phiếu, không sửa danh mục, không import).
+     Bảng tồn + danh sách Cần mua + danh sách phiếu, 1 cột dọc. -->
+<main id="inventoryView" hidden>
+  <h2 class="screen-title">Kho</h2>
+  <p class="screen-desc">Vật tư nào còn, vật tư nào sắp hết, vật tư nào đã hết. Chỉ xem — tạo phiếu nhập/xuất làm trên app desktop.</p>
+  <p id="invSummary" class="muted small"></p>
+  <div class="filter-row">
+    <input type="text" id="invSearch" placeholder="Tìm theo mã/tên" style="margin:0">
+    <select id="invGroup" style="margin:0; width:auto">
+      <option value="">Tất cả nhóm</option>
+      <option value="Go">Gỗ</option>
+      <option value="PhuKien">Phụ kiện</option>
+      <option value="Son">Sơn</option>
+      <option value="Keo">Keo</option>
+      <option value="DienNuoc">Điện nước</option>
+      <option value="Khac">Khác</option>
+    </select>
+    <select id="invStatus" style="margin:0; width:auto">
+      <option value="">Tất cả</option>
+      <option value="TonThap">Tồn thấp</option>
+      <option value="NguyCap">Nguy cấp</option>
+      <option value="HetHang">Hết hàng</option>
+      <option value="Du">Đủ</option>
+    </select>
+  </div>
+  <div id="invList"><p class="muted">Đang tải…</p></div>
+  <section class="dash-card" id="invNeedsCard" hidden>
+    <h3>Cần mua</h3>
+    <p class="desc">Vật tư đang có báo thiếu mà kho đã hết.</p>
+    <div id="invNeeds"></div>
+  </section>
+  <section class="dash-card">
+    <h3>Phiếu kho</h3>
+    <p class="desc">Phiếu nhập/xuất mới nhất.</p>
+    <div id="invSlips"><p class="muted">Đang tải…</p></div>
+  </section>
 </main>
 
 <!-- V1.2-6: drawer lọc Dashboard — chọn xong drawer tự đóng, áp dụng ngay.

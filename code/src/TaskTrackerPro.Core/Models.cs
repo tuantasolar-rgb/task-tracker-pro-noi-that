@@ -287,3 +287,97 @@ public sealed class AppSettings
     public string BackupFolder { get; set; } = "";
     public DateTime? LastBackupAtUtc { get; set; }
 }
+
+// ---------- V1.3: Kho pha 1 — danh mục vật tư + phiếu nhập/xuất + tồn tự động ----------
+
+/// <summary>V1.3-5: nhóm vật tư trong danh mục kho. Hiện bằng chữ, không dùng icon riêng.</summary>
+public enum MaterialGroup { Go = 0, PhuKien = 1, Son = 2, Keo = 3, DienNuoc = 4, Khac = 5 }
+
+public static class MaterialGroupNames
+{
+    public static string NameOf(MaterialGroup g) => g switch
+    {
+        MaterialGroup.Go => "Gỗ",
+        MaterialGroup.PhuKien => "Phụ kiện",
+        MaterialGroup.Son => "Sơn",
+        MaterialGroup.Keo => "Keo",
+        MaterialGroup.DienNuoc => "Điện nước",
+        _ => "Khác"
+    };
+
+    /// <summary>Nhóm từ ô Excel: trống hoặc không nhận ra → "Khác" (V1.3-7).</summary>
+    public static MaterialGroup ParseOrOther(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return MaterialGroup.Khac;
+        var t = text.Trim();
+        foreach (MaterialGroup g in Enum.GetValues<MaterialGroup>())
+            if (string.Equals(NameOf(g), t, StringComparison.OrdinalIgnoreCase)) return g;
+        return MaterialGroup.Khac;
+    }
+}
+
+/// <summary>V1.3-5: 1 vật tư trong danh mục kho (1 kho xưởng duy nhất, pha 1).
+/// Tồn hiện tại KHÔNG lưu — tính từ Tồn đầu + phiếu nhập − phiếu xuất.</summary>
+public sealed class Material
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";      // VD: GACH-6060 — bắt buộc, duy nhất, không sửa sau khi tạo
+    public string Name { get; set; } = "";
+    public string Unit { get; set; } = "";      // m², tấm, lít, kg, cái…
+    public MaterialGroup Group { get; set; } = MaterialGroup.Khac;
+    public double OpeningStock { get; set; }     // Tồn đầu — chỉ nhập lúc tạo mới, không sửa sau đó
+    public double WarnLevel { get; set; }        // Mức cảnh báo (Tồn thấp). 0 = không đặt mức này
+    public double CriticalLevel { get; set; }    // Mức nguy cấp. 0 = không đặt mức này
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>V1.3-5: trạng thái tồn theo 2 mức cảnh báo (chỉ mức > 0 mới tính).
+/// Tồn = 0 → Hết hàng; 0 < tồn ≤ mức nguy cấp → Nguy cấp;
+/// mức nguy cấp < tồn ≤ mức cảnh báo → Tồn thấp; còn lại → Đủ (không gắn chip).</summary>
+public enum StockStatus { Du = 0, TonThap = 1, NguyCap = 2, HetHang = 3 }
+
+public static class StockStatusNames
+{
+    public static string NameOf(StockStatus s) => s switch
+    {
+        StockStatus.TonThap => "Tồn thấp",
+        StockStatus.NguyCap => "Nguy cấp",
+        StockStatus.HetHang => "Hết hàng",
+        _ => "Đủ"
+    };
+}
+
+/// <summary>V1.3-4: loại phiếu kho. 1 phiếu = 1 vật tư (pha 1).</summary>
+public enum SlipType { Nhap = 0, Xuat = 1 }
+
+public static class SlipTypeNames
+{
+    public static string NameOf(SlipType t) => t switch
+    {
+        SlipType.Nhap => "Nhập",
+        SlipType.Xuat => "Xuất",
+        _ => t.ToString()
+    };
+}
+
+/// <summary>V1.3-4: 1 phiếu nhập/xuất kho. Mã tự sinh NK-/XK-000001, không sửa tay.
+/// Phiếu đã lưu không sửa/xóa — nhập sai thì tạo phiếu ngược điều chỉnh.
+/// PoCode / QuoteCode luôn null ở pha 1, để dành V2 (không hiện trên form).</summary>
+public sealed class StockSlip
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";      // NK-000001 / XK-000001
+    public SlipType Type { get; set; }
+    public long MaterialId { get; set; }
+    public double Quantity { get; set; }
+    public DateOnly SlipDate { get; set; }
+    public long? TaskId { get; set; }           // Phiếu xuất: việc thi công (bắt buộc)
+    public long? ReceiverId { get; set; }       // Phiếu xuất: người nhận (bắt buộc)
+    public string Supplier { get; set; } = "";  // Phiếu nhập: nhà cung cấp (text, không bắt buộc)
+    public double? UnitPrice { get; set; }      // Phiếu nhập: đơn giá VND (số nguyên, không bắt buộc)
+    public string Note { get; set; } = "";
+    public long CreatedById { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public string? PoCode { get; set; }         // Pha 2 — luôn null ở pha 1
+    public string? QuoteCode { get; set; }      // Pha 2 — luôn null ở pha 1
+}

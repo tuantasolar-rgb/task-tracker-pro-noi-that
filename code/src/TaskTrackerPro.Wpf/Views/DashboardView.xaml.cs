@@ -399,7 +399,9 @@ public partial class DashboardView : UserControl, IRefreshable
                 if (hit is null) return;
                 var index = (int)Math.Round(hit.Index);
                 if (index < 0 || index >= _shortageRows.Count) return;
-                AppState.Main.Show("Detail", _shortageRows[index].TaskId);
+                // V1.3-6: BĐ6 đổi đích drill-down — bấm 1 hàng vật tư → S8 Kho đã lọc vật tư đó
+                // (trước đây → S3). Đường sang S3 vẫn còn ở dòng tóm tắt trên Web.
+                AppState.Main.ShowInventory(_shortageRows[index].Name);
                 break;
             }
         }

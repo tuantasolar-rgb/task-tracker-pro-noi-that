@@ -1,0 +1,29 @@
+PASS  probe: tạo được đợt mẫu
+PASS  probe: tìm thấy wwwroot
+PASS  dashboard mặc định: 200
+PASS  dashboard: JSON đủ 6 mục + trạng thái
+PASS  dashboard: isEmpty=false, có đợt mẫu đang bật
+PASS  dashboard: HTTP khớp DashboardService trực tiếp (BĐ1 + openTotal)
+PASS  dashboard BĐ1 theo đợt mẫu: Mới 2 · Đang làm 4 · Chờ nghiệm thu 2 · Hoàn thành 3, mở 8
+PASS  dashboard BĐ2: quá hạn 2, cả 2 đều của Quản lý
+PASS  dashboard BĐ2: HTTP khớp service trực tiếp
+PASS  dashboard BĐ3: tổng hoàn thành 3
+PASS  dashboard BĐ4: chờ nghiệm thu 2, tối đa 5 dòng
+PASS  dashboard BĐ5: 2 dự án, HTTP khớp service trực tiếp
+PASS  dashboard BĐ6: thiếu 1, tóm tắt Đề xuất 2 · Đã duyệt 1 · Thiếu 1
+PASS  dashboard lọc project mẫu: 200, BĐ5 chỉ còn 1 dự án, BĐ1 khớp service
+PASS  dashboard lọc assignee Quản lý: 200, BĐ2 chỉ còn hàng Quản lý
+PASS  dashboard range=thisweek: 200, BĐ3 khớp service trực tiếp
+PASS  dashboard range=custom: 200, BĐ1 khớp service trực tiếp
+PASS  dashboard userId sai định dạng: 400 tiếng Việt
+PASS  dashboard chưa khởi tạo service: 503 tiếng Việt
+PASS  export: 200 + application/pdf
+PASS  export: header attachment, filename dashboard-YYYYMMDD.pdf
+PASS  export: byte đầu %PDF-, dung lượng > 0
+PASS  export có lọc project: 200 + PDF > 0
+PASS  tasks assigneeId+overdue: 200, khớp ListTasks trực tiếp, toàn việc quá hạn của Quản lý
+PASS  tasks completedFrom/To: 200, đúng 3 việc Hoàn thành trong ngày đó
+PASS  tasks materialShortage=true: 200, đúng 1 việc thiếu vật tư
+PASS  tasks không tham số mới: 200, tổng 12 việc mẫu (hành vi cũ giữ nguyên)
+
+DASHBOARD WEB PROBE: TẤT CẢ PASS

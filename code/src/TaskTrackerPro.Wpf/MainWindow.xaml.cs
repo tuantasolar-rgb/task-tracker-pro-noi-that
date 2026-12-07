@@ -16,6 +16,9 @@ public partial class MainWindow : Window
     private readonly KanbanView _kanban = new();
     private readonly TaskListView _list = new();
     private readonly ProjectOverviewView _projects = new();
+    private readonly InventoryView _inventory = new();
+    private readonly SlipsView _slips = new();
+    private readonly SlipEditView _slipEdit = new();
     private readonly SettingsView _settings = new();
     private readonly TaskDetailView _detail = new();
     private readonly TaskEditView _edit = new();
@@ -62,6 +65,8 @@ public partial class MainWindow : Window
         (_kanban as IRefreshable)?.Refresh();
         (_list as IRefreshable)?.Refresh();
         (_projects as IRefreshable)?.Refresh();
+        (_inventory as IRefreshable)?.Refresh();
+        (_slips as IRefreshable)?.Refresh();
         (_settings as IRefreshable)?.Refresh();
     }
 
@@ -96,7 +101,7 @@ public partial class MainWindow : Window
 
     public void Show(string screen, long? taskId = null, long? projectId = null, bool quickCreate = false)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavInventory, NavSlips, NavSettings })
             b.Background = Brushes.Transparent;
         switch (screen)
         {
@@ -110,6 +115,10 @@ public partial class MainWindow : Window
                 MainContent.Content = _list; ScreenTitle.Text = "Danh sách việc"; NavList.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _list.Refresh(); break;
             case "Projects":
                 MainContent.Content = _projects; ScreenTitle.Text = "Dự án"; NavProjects.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _projects.Refresh(projectId); break;
+            case "Inventory":
+                MainContent.Content = _inventory; ScreenTitle.Text = "Kho"; NavInventory.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _inventory.Refresh(); break;
+            case "Slips":
+                MainContent.Content = _slips; ScreenTitle.Text = "Phiếu kho"; NavSlips.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _slips.Refresh(); break;
             case "Settings":
                 MainContent.Content = _settings; ScreenTitle.Text = "Cài đặt & Sao lưu"; NavSettings.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _settings.Refresh(); break;
             case "Detail":
@@ -121,11 +130,40 @@ public partial class MainWindow : Window
         RefreshSaveStatus();
     }
 
+    /// <summary>V1.3-6: sang S8 đã lọc đúng vật tư đó (từ nút "Kiểm tra kho" ở S3 hoặc
+    /// drill-down BĐ6). name = tên vật tư vừa báo thiếu; taskId = việc gắn đề xuất đó
+    /// (để hộp chi tiết gợi ý Xuất kho cho việc đó). Không tên thì mở S8 bình thường.</summary>
+    public void ShowInventory(string? name = null, long? taskId = null)
+    {
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavInventory, NavSlips, NavSettings })
+            b.Background = Brushes.Transparent;
+        MainContent.Content = _inventory;
+        ScreenTitle.Text = "Kho";
+        NavInventory.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!;
+        if (name is null) _inventory.Refresh();
+        else _inventory.ShowForMaterial(name, taskId);
+        AppState.MarkSaved();
+        RefreshSaveStatus();
+    }
+
+    /// <summary>V1.3-4: mở S10 tạo phiếu (không có trong sidebar — chỉ vào từ nút).
+    /// type/materialId/taskId chọn sẵn theo nút đã bấm (mặc định Nhập kho).</summary>
+    public void ShowSlip(SlipType type, long? materialId = null, long? taskId = null)
+    {
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavInventory, NavSlips, NavSettings })
+            b.Background = Brushes.Transparent;
+        MainContent.Content = _slipEdit;
+        ScreenTitle.Text = "Tạo phiếu kho";
+        _slipEdit.Refresh(type, materialId, taskId);
+        AppState.MarkSaved();
+        RefreshSaveStatus();
+    }
+
     /// <summary>V1.2: hiện S1 Danh sách việc với bộ lọc preset sẵn (drill-down từ Dashboard).
     /// Mở S1 từ sidebar vẫn đi qua Show("List") — không preset, hành vi cũ giữ nguyên.</summary>
     public void ShowList(TaskFilter preset)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavList, NavProjects, NavInventory, NavSlips, NavSettings })
             b.Background = Brushes.Transparent;
         MainContent.Content = _list;
         ScreenTitle.Text = "Danh sách việc";

@@ -19,6 +19,8 @@ public static class AppState
     public static MainWindow Main = null!;
     /// <summary>V1.1: dịch vụ dữ liệu mẫu (chỉ Admin dùng, chỉ chạy khi bấm nút — không tự seed).</summary>
     public static SampleDataService Samples = null!;
+    /// <summary>V1.3: dịch vụ kho (danh mục vật tư + phiếu nhập/xuất + tồn tự động).</summary>
+    public static InventoryService Inventory = null!;
     public static DateTime LastSavedAt { get; set; } = DateTime.Now;
 
     public static void MarkSaved() => LastSavedAt = DateTime.Now;
@@ -135,6 +137,9 @@ public partial class App : Application
         AppState.Photos = new PhotoService(AppState.Tasks);
         // V1.1: dữ liệu mẫu dùng ảnh giữ chỗ do WPF render tại chỗ (không ảnh thật).
         AppState.Samples = new SampleDataService(db, AppState.Tasks, AppState.Photos, SamplePlaceholderImage.Create);
+        // V1.3: dịch vụ kho — truyền vào WebApi như DashboardService ở V1.2 (không truyền
+        // thì endpoint kho trả 503).
+        AppState.Inventory = new InventoryService(db, AppState.Tasks);
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
         // V1.2: truyền DashboardService vào WebApi — nếu không, endpoint /api/dashboard trả 503
@@ -142,7 +147,7 @@ public partial class App : Application
         try
         {
             AppState.Web = new WebApi(AppState.Tasks, AppState.Photos, AppPaths.WebRoot,
-                new DashboardService(AppState.Db, AppState.Tasks));
+                new DashboardService(AppState.Db, AppState.Tasks), AppState.Inventory);
             AppState.Web.Start("http://localhost:8080/");
         }
         catch (Exception ex)

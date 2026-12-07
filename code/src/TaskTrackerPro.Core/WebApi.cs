@@ -21,15 +21,20 @@ public sealed class WebApi : IDisposable
     // làm tham số thứ 4; tham số tùy chọn để các call-site cũ (selfcheck, SmokeTest) vẫn biên
     // dịch. Khi chưa được truyền, endpoint dashboard trả 503 tiếng Việt thay vì 500 thô.
     private readonly DashboardService? _dashboard;
+    // V1.3: InventoryService do app desktop truyền vào (như DashboardService ở V1.2) —
+    // WebApi không giữ AppDb nên không tự tạo được. Khi chưa được truyền, endpoint kho
+    // trả 503 tiếng Việt thay vì 500 thô.
+    private readonly InventoryService? _inventory;
     private HttpListener? _listener;
     private CancellationTokenSource? _cts;
 
-    public WebApi(TaskService svc, PhotoService photos, string webRoot, DashboardService? dashboard = null)
+    public WebApi(TaskService svc, PhotoService photos, string webRoot, DashboardService? dashboard = null, InventoryService? inventory = null)
     {
         _svc = svc;
         _photos = photos;
         _webRoot = webRoot;
         _dashboard = dashboard;
+        _inventory = inventory;
     }
 
     public void Start(string prefix = "http://localhost:8080/")
@@ -355,12 +360,23 @@ public sealed class WebApi : IDisposable
             }
             case ["tasks", var idStr, "material"]:
             {
+                var matName = body.GetProperty("name").GetString()!;
+                var isShortage = body.TryGetProperty("shortage", out var s) && s.GetBoolean();
                 _svc.ReportMaterial(ParseId(idStr),
-                    body.GetProperty("name").GetString()!,
+                    matName,
                     body.GetProperty("quantity").GetDouble(),
                     body.TryGetProperty("unit", out var u) ? u.GetString()! : "",
-                    body.TryGetProperty("shortage", out var s) && s.GetBoolean());
-                SendJson(res, 200, new { ok = true });
+                    isShortage);
+                // V1.3-8: báo thiếu xong hiện ngay 1 dòng kết quả kiểm tra tồn
+                // ("Kho còn X — quản lý sẽ xuất kho cho việc này." / "Kho đã hết — đã đưa
+                // vào danh sách Cần mua."). Chỉ khi báo thiếu và đã có InventoryService.
+                object? stock = null;
+                if (isShortage && _inventory is not null)
+                {
+                    var (found, qty, unit) = _inventory.CheckStockByName(matName);
+                    stock = new { found, stock = qty, unit };
+                }
+                SendJson(res, 200, new { ok = true, stock });
                 return;
             }
             case ["tasks", var idStr, "photo"]:
@@ -375,6 +391,71 @@ public sealed class WebApi : IDisposable
                 try { _photos.Store(ParseId(idStr), tmp, kind, note); }
                 finally { File.Delete(tmp); }
                 SendJson(res, 200, new { ok = true });
+                return;
+            }
+            // ---------- V1.3: kho trên Web — CHỈ XEM, không tạo phiếu/sửa danh mục ----------
+            case ["inventory"]:
+            {
+                if (_inventory is null) { SendJson(res, 503, new { error = "Kho chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ kho." }); return; }
+                var group = req.QueryString["group"];
+                var status = req.QueryString["status"];
+                var filter = new MaterialFilter
+                {
+                    Search = req.QueryString["search"],
+                    Group = Enum.TryParse<MaterialGroup>(group, true, out var g) ? g : null,
+                    Status = Enum.TryParse<StockStatus>(status, true, out var st) ? st : null,
+                };
+                var items = _inventory.ListMaterials(filter);
+                var (total, low, criticalOrOut) = _inventory.Summary();
+                SendJson(res, 200, new
+                {
+                    total, low, criticalOrOut,
+                    items = items.Select(x => new
+                    {
+                        id = x.Material.Id, code = x.Material.Code, name = x.Material.Name, unit = x.Material.Unit,
+                        group = MaterialGroupNames.NameOf(x.Material.Group), groupId = (int)x.Material.Group,
+                        stock = x.Stock, status = StockStatusNames.NameOf(x.Status), statusId = (int)x.Status,
+                        openingStock = x.Material.OpeningStock, warnLevel = x.Material.WarnLevel, criticalLevel = x.Material.CriticalLevel
+                    })
+                });
+                return;
+            }
+            case ["inventory", "needs"]:
+            {
+                if (_inventory is null) { SendJson(res, 503, new { error = "Kho chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ kho." }); return; }
+                SendJson(res, 200, _inventory.GetNeedsToBuy().Select(n => new
+                {
+                    n.Name, n.Unit, totalQuantity = n.TotalQuantity,
+                    tasks = n.Tasks.Select(t => new { taskId = t.TaskId, title = t.Title }),
+                    n.MoreTaskCount, materialId = n.MaterialId
+                }));
+                return;
+            }
+            case ["slips"]:
+            {
+                if (_inventory is null) { SendJson(res, 503, new { error = "Kho chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ kho." }); return; }
+                var filter = new SlipFilter
+                {
+                    Type = Enum.TryParse<SlipType>(req.QueryString["type"], true, out var tp) ? tp : null,
+                    MaterialId = long.TryParse(req.QueryString["materialId"], out var mid) ? mid : null,
+                    TaskId = long.TryParse(req.QueryString["taskId"], out var tid) ? tid : null,
+                    From = ParseQueryDate(req.QueryString["from"], "bắt đầu"),
+                    To = ParseQueryDate(req.QueryString["to"], "kết thúc"),
+                    Search = req.QueryString["search"],
+                };
+                var slips = _inventory.ListSlips(filter);
+                SendJson(res, 200, new
+                {
+                    total = slips.Count,
+                    items = slips.Select(x => new
+                    {
+                        id = x.Slip.Id, code = x.Slip.Code, type = SlipTypeNames.NameOf(x.Slip.Type), typeId = (int)x.Slip.Type,
+                        material = x.MaterialName, materialId = x.Slip.MaterialId, quantity = x.Slip.Quantity, unit = x.MaterialUnit,
+                        date = x.Slip.SlipDate.ToString("dd/MM/yyyy"), task = x.TaskTitle, taskId = x.Slip.TaskId,
+                        supplier = x.Slip.Supplier, receiver = x.Slip.ReceiverId is null ? "" : _svc.UserName(x.Slip.ReceiverId.Value),
+                        createdBy = x.CreatedByName, note = x.Slip.Note, stockAfter = x.StockAfter
+                    })
+                });
                 return;
             }
             default:

@@ -13,8 +13,14 @@ let detailReturn = 'today';
 let allUsers = [], allProjects = [];
 let lastTasks = { title: 'Danh sách việc', query: '' };
 let dashFilter = { projectId: '', assigneeId: '', range: 'last4weeks', from: '', to: '' };
+// V1.3: Kho web (chỉ xem) — bộ lọc tồn kho + dòng kết quả kiểm tra tồn sau khi báo thiếu.
+let invFilter = { search: '', group: '', status: '' };
+let stockNote = '';
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// V1.3: số lượng tối đa 2 thập phân, bỏ số 0 thừa — 2 → "2", 20,5 → "20.5".
+function fmtQty(q) { const n = Math.round(q * 100) / 100; return String(n); }
 
 async function loadUsers() {
   const users = await api('/api/users');
@@ -31,9 +37,9 @@ async function loadUsers() {
 // nút chính trong chi tiết việc nằm trong .sticky-primary cao 56px) — chỉ thêm hàm chuyển
 // màn dùng chung để Dashboard / danh sách drill-down quay về đúng chỗ.
 function showToday() {
-  $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
   $('#todayView').hidden = false;
-  $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabToday').classList.add('active');
+  $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabToday').classList.add('active');
   loadToday();
 }
 
@@ -71,9 +77,11 @@ async function loadToday() {
 
 function showDetail(t) {
   currentTask = t;
-  $('#todayView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  // V1.3-8: dòng kết quả kiểm tra tồn sau khi báo thiếu — hiện 1 lần rồi xóa.
+  const note = stockNote; stockNote = '';
+  $('#todayView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
   $('#detailView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabDetail').classList.add('active');
+  $('#tabToday').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabDetail').classList.add('active'); $('#tabInventory').classList.remove('active');
   const photos = kind => t.photos.filter(p => p.kind === kind).map(p =>
     `<figure><img src="${esc(p.url)}" alt="Ảnh ${esc(p.kind)}"><figcaption>${esc(p.kind)} · ${esc(p.takenAt)} · ${esc(p.by)}${p.isSample ? ' · Ảnh mẫu — giữ chỗ' : ''}</figcaption></figure>`).join('');
   const warnSau = t.statusId === 1 && !t.photos.some(p => p.kind === 'Sau')
@@ -102,7 +110,8 @@ function showDetail(t) {
       ${t.materials.map(m => `<p class="meta">${esc(m.name)} x${m.quantity} ${esc(m.unit)} — ${esc(m.status)}</p>`).join('') || '<p class="muted">Chưa có vật tư.</p>'}
       <label>Tên vật tư</label><input type="text" id="matName">
       <label>Số lượng</label><input type="number" id="matQty" value="1" min="1">
-      <button class="secondary" id="reportShortage">Báo thiếu vật tư</button></div>
+      <button class="secondary" id="reportShortage">Báo thiếu vật tư</button>
+      ${note ? `<p class="meta" style="color:#06B6D4">${esc(note)}</p>` : ''}</div>
     ${t.statusId === 2 || t.statusId === 3 ? `<div class="task-card"><h3>Nghiệm thu</h3>
       ${t.approvals.map(a => `<p class="meta">${a.approved ? 'Duyệt' : 'Trả lại sửa'} — ${esc(a.by)} · ${esc(a.at)}${a.reason ? ' · ' + esc(a.reason) : ''}</p>`).join('') || '<p class="muted">Chưa có quyết định.</p>'}</div>` : ''}
     <div class="sticky-primary">
@@ -126,7 +135,17 @@ function bindDetail() {
   if (rs) rs.onclick = async () => {
     const name = $('#matName').value.trim();
     if (!name) return alert('Nhập tên vật tư trước.');
-    try { await api(`/api/tasks/${t.id}/material`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, quantity: +$('#matQty').value || 1, unit: '', shortage: true }) }); alert('Đã báo thiếu vật tư.'); openTask(t.id); }
+    try {
+      const r = await api(`/api/tasks/${t.id}/material`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, quantity: +$('#matQty').value || 1, unit: '', shortage: true }) });
+      // V1.3-8: kết quả kiểm tra tồn ngay sau khi báo thiếu (từ /api/tasks/{id}/material).
+      if (r.stock) {
+        stockNote = (r.stock.found && r.stock.stock > 0)
+          ? `Kho còn ${fmtQty(r.stock.stock)} ${r.stock.unit} — quản lý sẽ xuất kho cho việc này.`
+          : 'Kho đã hết — đã đưa vào danh sách Cần mua.';
+      }
+      alert('Đã báo thiếu vật tư.' + (stockNote ? '\n' + stockNote : ''));
+      openTask(t.id);
+    }
     catch (e) { alert(e.message); }
   };
   const pb = $('#primaryBtn');
@@ -210,6 +229,10 @@ $('#backBtn').onclick = () => {
 $('#tabToday').onclick = () => showToday();
 $('#tabDashboard').onclick = () => showDashboard();
 $('#tabDetail').onclick = () => { if (currentTask) showDetail(currentTask); };
+$('#tabInventory').onclick = () => showInventory();
+$('#invSearch').oninput = e => { invFilter.search = e.target.value.trim(); loadInventory(); };
+$('#invGroup').onchange = e => { invFilter.group = e.target.value; loadInventory(); };
+$('#invStatus').onchange = e => { invFilter.status = e.target.value; loadInventory(); };
 $('#tasksBackBtn').onclick = () => { $('#tasksView').hidden = true; showDashboard(); };
 
 // ---------- V1.2: Dashboard web (S7) — V1.2-6 ----------
@@ -238,9 +261,9 @@ function filterSummaryText() {
 }
 
 function showDashboard() {
-  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#tasksView').hidden = true;
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
   $('#dashboardView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.add('active');
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabDashboard').classList.add('active');
   loadDashboard();
 }
 
@@ -330,10 +353,11 @@ function renderDashboard(d) {
     (p.overdueCount > 0 ? ` · <span class="prog-overdue">Quá hạn ${p.overdueCount}</span>` : '') +
     `</span></span><span class="prog-track"><span class="prog-fill" style="display:block;width:${p.percent}%"></span></span></button>`).join('') : dashNoData;
   // BĐ6: vật tư báo thiếu — cột ngang, tối đa 5 hàng + dòng tóm tắt.
+  // V1.3-6: bấm 1 hàng vật tư → tab Kho đã lọc vật tư đó (trước đây → chi tiết việc).
   const max6 = Math.max(0, ...d.shortages.map(s => s.count));
   const b6 = d.shortages.length
-    ? barRows(d.shortages.map(s => ({ label: s.name, value: s.count, cls: 'yellow', drillAttrs: `data-id="${s.taskId}"` })),
-        max6, r => `${r.value}`, 'task') +
+    ? barRows(d.shortages.map(s => ({ label: s.name, value: s.count, cls: 'yellow', drillAttrs: `data-name="${esc(s.name)}"` })),
+        max6, r => `${r.value}`, 'inventory') +
       `<button type="button" class="bar-row" data-drill="shortageList"><span class="bar-label">Tóm tắt</span>` +
       `<span class="bar-value" style="font-weight:400">Đề xuất ${d.materialSummary.proposed} · Đã duyệt ${d.materialSummary.approved} · Thiếu ${d.materialSummary.shortage}</span></button>`
     : dashNoData + `<p class="muted">Đề xuất ${d.materialSummary.proposed} · Đã duyệt ${d.materialSummary.approved} · Thiếu ${d.materialSummary.shortage}</p>`;
@@ -382,6 +406,9 @@ $('#dashCards').addEventListener('click', e => {
     showTasksList('Việc của dự án', `projectId=${el.dataset.id}`);
   } else if (drill === 'shortageList') {
     showTasksList('Việc thiếu vật tư', 'materialShortage=true');
+  } else if (drill === 'inventory') {
+    // V1.3-6: BĐ6 bấm 1 hàng vật tư → tab Kho đã lọc vật tư đó.
+    showInventory(el.dataset.name);
   } else if (drill === 'task') {
     detailReturn = 'dashboard';
     openTask(+el.dataset.id);
@@ -391,9 +418,9 @@ $('#dashCards').addEventListener('click', e => {
 // Màn danh sách việc cho drill-down (dùng lại taskCard; không tạo/sửa việc trên web).
 function showTasksList(title, query, notice) {
   lastTasks = { title, query };
-  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true;
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#inventoryView').hidden = true;
   $('#tasksView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active');
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active');
   $('#tasksTitle').textContent = title;
   const n = $('#tasksNotice');
   if (notice) { n.textContent = notice; n.hidden = false; } else n.hidden = true;
@@ -405,6 +432,68 @@ function showTasksList(title, query, notice) {
     $('#tasksList').innerHTML = `<p class="warn">Không tải được dữ liệu — ${esc(err.message)}</p><button class="secondary dash-retry" id="tasksRetry">Thử lại</button>`;
     $('#tasksRetry').onclick = () => showTasksList(title, query, notice);
   });
+}
+
+// ---------- V1.3: Kho trên Web (chỉ xem) — bảng tồn + Cần mua + phiếu kho ----------
+// Cùng dữ liệu với desktop, 1 cột dọc. Không tạo phiếu/sửa danh mục/import trên Web.
+function showInventory(nameFilter) {
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  $('#inventoryView').hidden = false;
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabInventory').classList.add('active');
+  if (nameFilter !== undefined) {
+    invFilter.search = nameFilter;
+    $('#invSearch').value = nameFilter;
+  }
+  loadInventory();
+  loadSlips();
+}
+
+function invQuery() {
+  const q = new URLSearchParams();
+  if (invFilter.search) q.set('search', invFilter.search);
+  if (invFilter.group) q.set('group', invFilter.group);
+  if (invFilter.status) q.set('status', invFilter.status);
+  return q.toString();
+}
+
+function stockChip(status, statusId) {
+  // Vật tư đủ tồn không gắn chip (V1.3-5) — chỉ cảnh báo mới gắn chip vàng/đỏ.
+  if (statusId === 0) return '<span class="meta">Đủ</span>';
+  const cls = statusId === 1 ? 'low' : 'critical';
+  return `<span class="chip ${cls}">${esc(status)}</span>`;
+}
+
+async function loadInventory() {
+  $('#invList').innerHTML = '<p class="muted">Đang tải…</p>';
+  try {
+    const d = await api('/api/inventory?' + invQuery());
+    $('#invSummary').textContent = `${d.total} vật tư · ${d.low} tồn thấp · ${d.criticalOrOut} nguy cấp/hết hàng`;
+    $('#invList').innerHTML = d.items.map(m =>
+      `<div class="task-card"><h3>${esc(m.name)}</h3>` +
+      `<p class="sub">${esc(m.code)} · ${esc(m.group)} · ${esc(m.unit)}</p>` +
+      `<p class="meta">Tồn: ${fmtQty(m.stock)} ${esc(m.unit)}</p>${stockChip(m.status, m.statusId)}</div>`).join('')
+      || '<p class="muted">Không có vật tư theo bộ lọc hiện tại.</p>';
+    const needs = await api('/api/inventory/needs');
+    $('#invNeedsCard').hidden = needs.length === 0;
+    $('#invNeeds').innerHTML = needs.map(n => {
+      const tasks = n.tasks.map(t => esc(t.title)).join(', ') + (n.moreTaskCount > 0 ? ` (+${n.moreTaskCount} việc nữa)` : '');
+      return `<p class="meta">${esc(n.name)} — thiếu ${fmtQty(n.totalQuantity)} ${esc(n.unit)} · ${tasks}</p>`;
+    }).join('');
+  } catch (e) {
+    $('#invList').innerHTML = `<p class="warn">Không tải được dữ liệu kho — ${esc(e.message)}</p>`;
+  }
+}
+
+async function loadSlips() {
+  try {
+    const d = await api('/api/slips');
+    $('#invSlips').innerHTML = d.items.slice(0, 20).map(s =>
+      `<p class="meta">${esc(s.code)} · ${esc(s.type)} ${fmtQty(s.quantity)} ${esc(s.unit)} ${esc(s.material)} · ${esc(s.date)}` +
+      (s.typeId === 1 ? ` · Việc: ${esc(s.task || '')}` : (s.supplier ? ` · NCC: ${esc(s.supplier)}` : '')) +
+      ` · ${esc(s.createdBy)}</p>`).join('') || '<p class="muted">Chưa có phiếu nào.</p>';
+  } catch (e) {
+    $('#invSlips').innerHTML = `<p class="warn">Không tải được phiếu kho — ${esc(e.message)}</p>`;
+  }
 }
 
 // V1.2-5: DB trống — nút "+ Tạo việc đầu tiên" mở màn danh sách việc và hiện thông báo.

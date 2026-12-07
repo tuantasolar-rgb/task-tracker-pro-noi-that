@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.2.exe — v1.2.2 (bản Inno Setup, 07/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v1.3.0.exe — v1.3.0 (bản Inno Setup, 07/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.2.2 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.2.2/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v1.3.0 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v1.3.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.2.2 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v1.3.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,13 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 1.3.0 (07/12/2026 — kho pha 1: danh mục + phiếu nhập/xuất + tồn tự động)
+
+- **V1.3 kho pha 1 (InventoryService.cs + 3 màn S8/S9/S10):** danh mục vật tư, phiếu nhập/xuất NK-/XK-000001, tồn tự động = Tồn đầu + nhập − xuất, cảnh báo 2 mức, chặn cứng xuất quá tồn, import Excel danh mục (ClosedXML 0.105.0, LICENSE MIT đã kiểm chứng), khối "Cần mua", nút "Kiểm tra kho" ở S3, BĐ6 đổi drill-down sang S8, kho trên Web chỉ xem.
+- **Sửa F1 + F2 theo kiểm thử độc lập (chỉ đổi hiển thị):** F1 — ẩn cả 2 nút "+ Tạo phiếu" ở S9 khi không phải Quản lý; F2 — ẩn nút "Xóa" trong hộp chi tiết vật tư khi vật tư đã dùng, hiện đúng câu "Đã có phiếu/báo thiếu gắn vào — không xóa được."
+- **Test:** SmokeTest 157/157 (mục 16 V1.3: +46 check), DashboardWebProbe 27/27, WpfSmokeTest build 0/0 (+2 check khởi tạo S8/S10 với dữ liệu thật — chạy thật lần đầu trên CI bản này).
+- Kiểm thử độc lập kết luận ĐẠT sau khi kiểm lại nhanh F1/F2 (việc id 48).
 
 ## ĐÃ SỬA ở 1.2.2 (07/12/2026 — sửa triệt để crash khi mở app)
 

@@ -946,6 +946,310 @@ Cả 5 điểm chốt theo đúng đề xuất của đội:
 
 ---
 
-*Hết phần bổ sung V1.2. Thiết kế đã duyệt 06/12/2026. Chỉ làm thiết kế
-+ tài liệu, không viết code. Đội Code code V1.2 sau khi đóng gói 1.1.1
-xong.*
+# PHẦN BỔ SUNG — THIẾT KẾ V1.3: KHO PHA 1 (DANH MỤC + NHẬP/XUẤT + TỒN TỰ ĐỘNG)
+
+> **Ngày:** 07/12/2026. **Đội:** Thiết kế UI (đội Gemini AI).
+> **Căn cứ:** `NGHIEN-CUU-LIEN-TUC.md` — Đợt 4 (06/12) §2 + "Nghiên cứu
+> lại" 04/12 §3 (đã cập nhật 06/12): kho làm trong Task Tracker Pro —
+> V1.3 pha 1 (danh mục vật tư, phiếu nhập/xuất gắn việc, tồn tự động,
+> cảnh báo 2 mức, import Excel danh mục), V2.1 pha 2 (chuyển kho, kiểm
+> kê, nhà cung cấp + PO, mã vạch). P3 hết hiệu lực (lệnh Chủ tịch 06/12).
+> **Lệnh giao:** giao ngay tối 07/12, không chờ 1.2.2 test máy thật
+> (quy tắc Chủ tịch chốt 06/12: giao việc tiếp theo ngay khi một vòng
+> xong, đội không đứng yên chờ).
+> **Phạm vi V1.3:** chỉ kho pha 1 — 1 kho xưởng duy nhất, 1 phiếu =
+> 1 vật tư. Không làm pha 2 (chuyển kho, kiểm kê, nhà cung cấp + PO,
+> mã vạch, giá trị tồn kho).
+>
+> **Tổng hợp bằng Gemini:** 1 lệnh `gemini.py generate --team design
+> --model gemini-3-flash-preview` ngày 07/12/2026. Gemini chỉ tổng hợp
+> dàn ý — bản này đã kiểm tra lại từng điểm với đặc tả Đợt 4 §2 và
+> thiết kế V1/V1.1/V1.2, sửa các điểm Gemini nói sai (ghi rõ ở mục
+> V1.3-9).
+
+## V1.3-0. Tóm tắt — người dùng thấy gì khác
+
+Quản lý mở app, bấm **Kho** là thấy ngay vật tư nào còn, vật tư nào
+sắp hết, vật tư nào đã hết — không còn phải hỏi thợ hay lật sổ tay.
+Mua hàng về thì tạo phiếu nhập 30 giây; thợ cần vật tư thì tạo phiếu
+xuất gắn đúng việc đang làm, app tự trừ tồn và chặn xuất quá tồn.
+Thợ báo thiếu vật tư thì app kiểm tra kho ngay: còn hàng thì gợi ý
+xuất kho, hết hàng thì đưa vào danh sách cần mua. Màn Việc hôm nay,
+Dashboard và các màn V1/V1.2 giữ nguyên, không sửa — chỉ thêm 3 màn
+kho mới (S8/S9/S10) và 1 nút "Kiểm tra kho" trong khối Vật tư ở S3.
+
+## V1.3-1. Màn hình mới + vị trí trong sidebar
+
+- **3 màn mới:**
+  - **S8 Kho** — xem tồn kho + danh mục vật tư (màn chính của module).
+  - **S9 Phiếu kho** — danh sách phiếu nhập/xuất đã tạo.
+  - **S10 Tạo phiếu kho** — form tạo 1 phiếu nhập hoặc 1 phiếu xuất.
+- **Vị trí sidebar:** thêm **Kho** (S8) và **Phiếu kho** (S9) sau mục
+  Dự án, trước mục Cài đặt. Sidebar V1.3 có 8 mục:
+  Việc hôm nay → Dashboard → Bảng tiến độ → Danh sách việc →
+  Dự án → **Kho → Phiếu kho** → Cài đặt. Cài đặt vẫn là mục cuối cùng.
+- **S10 không có trong sidebar** (như S5 Tạo/sửa việc): chỉ vào được
+  từ nút "+ Nhập kho" / "Xuất kho" ở S8, nút "+ Tạo phiếu" ở S9, hoặc
+  nút "Xuất kho" trong luồng xử lý báo thiếu (mục V1.3-6).
+- **Màn mở mặc định vẫn là S0 Việc hôm nay** (không đổi). Kho là màn
+  quản lý xem khi cần, không phải màn thợ mở đầu ca.
+
+## V1.3-2. S8 Kho — bảng tồn kho + danh mục vật tư
+
+- **Bố cục màn (đúng 3 vùng: thanh trên + sidebar + vùng chính):**
+  1. Thanh trên: tên màn "Kho" + 1 nút chính (xem dưới).
+  2. Vùng chính, từ trên xuống:
+     - Dòng tóm tắt (1 dòng, chữ phụ 14px): "N vật tư · M tồn thấp ·
+       K nguy cấp/hết hàng" (M, K = số thật, tính từ bảng).
+     - Hàng lọc (1 hàng): ô tìm theo mã/tên · nhóm (Tất cả + Gỗ /
+       Phụ kiện / Sơn / Keo / Điện nước / Khác) · trạng thái
+       (Tất cả / Tồn thấp / Nguy cấp / Hết hàng) · nút phụ "Xóa bộ lọc".
+     - Bảng vật tư, 1 dòng = 1 vật tư: **Mã · Tên · Nhóm · Đơn vị ·
+       Tồn hiện tại · Trạng thái**. Sắp xếp mặc định: Nguy cấp/Hết hàng
+       trước, rồi Tồn thấp, rồi đủ; trong cùng 1 nhóm xếp tên A–Z.
+     - Nhóm **"Cần mua"** (xem mục V1.3-6): 1 khối thu gọn dưới bảng,
+       liệt kê vật tư đang có báo thiếu mà tồn = 0 (tên + số lượng thiếu
+       + việc đang chờ). Không có vật tư nào cần mua thì khối này ẩn.
+- **Nút chính duy nhất: "+ Nhập kho"** (tím `#7C3AED`, cao 48px, góc
+  phải thanh trên — theo đúng quy tắc nút chính V1) → S10 với loại
+  phiếu mặc định là Nhập. Nút phụ trong vùng chính: "Xuất kho"
+  (→ S10 loại Xuất), "Thêm vật tư" (mở hộp thêm vật tư, mục V1.3-5),
+  "Import Excel" (mở luồng import, mục V1.3-7).
+- **Bấm 1 dòng vật tư → hộp chi tiết** (không phải màn mới): tên/mã/
+  nhóm/đơn vị + **Tồn hiện tại = Tồn đầu + Đã nhập − Đã xuất** (hiện đủ
+  3 con số) + mức cảnh báo / mức nguy cấp + 5 phiếu gần nhất của vật tư
+  này + nút "Nhập kho" / "Xuất kho" (mở S10 đã chọn sẵn vật tư đó).
+  Số lượng hiện tối đa 2 chữ số thập phân, bỏ số 0 thừa (VD "20,5 m²",
+  không ghi "20,50 m²"). Đơn vị luôn đi kèm số lượng.
+- **Trạng thái trống:** chưa có vật tư nào → 1 câu "Chưa có vật tư nào
+  trong kho." + 2 nút: "Thêm vật tư" và "Import Excel". Lọc ra 0 kết
+  quả → "Không có vật tư theo bộ lọc hiện tại." + nút "Xóa bộ lọc".
+
+## V1.3-3. S9 Phiếu kho — danh sách phiếu nhập/xuất
+
+- **Bố cục màn:** thanh trên ("Phiếu kho" + nút chính) + vùng chính:
+  hàng lọc + bảng phiếu.
+- **Nút chính duy nhất: "+ Tạo phiếu"** (tím, cao 48px) → S10.
+- **Bảng phiếu, 1 dòng = 1 phiếu:** **Mã phiếu · Loại (Nhập/Xuất) ·
+  Ngày · Vật tư · Số lượng · Việc (phiếu xuất) / Nhà cung cấp (phiếu
+  nhập) · Người tạo · Ghi chú**. Sắp xếp mặc định: mới nhất trước.
+- **Hàng lọc:** loại (Tất cả / Nhập / Xuất) · vật tư · việc · khoảng
+  ngày (Tuần này / 4 tuần qua / Tất cả). Ô tìm theo mã phiếu.
+- **Bấm 1 dòng phiếu → hộp chi tiết phiếu** (không sửa được): toàn bộ
+  trường đã nhập + tồn của vật tư đó ngay sau khi phiếu này được lưu
+  (để đối chiếu). **Phiếu đã lưu không sửa, không xóa trong pha 1.**
+  Nhập sai thì tạo phiếu điều chỉnh ngược (xuất bù nếu nhập thừa,
+  nhập bù nếu xuất thừa) kèm ghi chú rõ lý do.
+- **Trạng thái trống:** "Chưa có phiếu nào." + nút "+ Tạo phiếu".
+
+## V1.3-4. S10 Tạo phiếu kho — form tạo 1 phiếu nhập hoặc 1 phiếu xuất
+
+- **Bố cục màn:** form 1 cột, tối đa 8 trường, nhãn trên — ô nhập
+  dưới. Đầu form là chọn loại phiếu: **Nhập kho / Xuất kho** (2 nút
+  chọn, mặc định theo nút đã bấm để vào; đổi loại thì form đổi trường
+  theo, dữ liệu đã nhập ở trường chung được giữ lại).
+- **Trường chung (cả 2 loại):** Vật tư (chọn từ danh mục, ô tìm theo
+  mã/tên; bên cạnh hiện tồn hiện tại của vật tư đó) · Số lượng
+  (số, tối đa 2 thập phân, bắt buộc > 0) · Ngày (mặc định hôm nay,
+  sửa được) · Ghi chú (không bắt buộc).
+- **Riêng phiếu nhập (NK):** Nhà cung cấp (gõ text, không bắt buộc) ·
+  Đơn giá nhập (VND, số nguyên, không bắt buộc — chỉ để sau này tính
+  giá trị tồn ở pha 2; pha 1 không hiện giá trị tồn ở đâu).
+- **Riêng phiếu xuất (XK):** Việc thi công (chọn từ danh sách việc
+  **chưa hoàn thành, chưa hủy** của các dự án — bắt buộc) · Người nhận
+  (chọn tài khoản, mặc định người đang đăng nhập — bắt buộc).
+- **Mã phiếu tự sinh, không cho sửa:** nhập `NK-000001`, xuất
+  `XK-000001`, tăng dần theo từng loại (theo mẫu mã việc `TT-000001`).
+- **Kiểm tra trước khi lưu (báo lỗi đỏ đúng lỗi, không lưu mù):**
+  - Chưa chọn vật tư / số lượng ≤ 0 / phiếu xuất chưa chọn việc →
+    báo đúng trường, không lưu.
+  - **Phiếu xuất vượt tồn thì CHẶN:** số lượng xuất > tồn hiện tại →
+    báo "Tồn chỉ còn X [đơn vị], không xuất được Y." + nút lưu mờ đi.
+    Không cho lưu phiếu âm tồn dưới mọi hình thức.
+- **Nút chính duy nhất: "Lưu phiếu"** (tím, cao 48px, cuối form).
+  Lưu xong: tồn cập nhật ngay, hiện tóm tắt 1 dòng ("Đã nhập 20 m²
+  gạch men — tồn mới 35 m²") + nút "Xem kho" (→ S8) / "Tạo phiếu khác"
+  (ở lại S10, form trống). Không khóa toàn app trong lúc lưu.
+- **Chỗ dành cho pha 2 (không hiện trên giao diện pha 1):** dữ liệu
+  phiếu có sẵn trường mã PO / mã báo giá để trống — không sửa cấu trúc
+  khi lên V2. Không hiện trường này trên form pha 1, không cho nhập.
+
+## V1.3-5. Danh mục vật tư — thêm/sửa/xóa + 2 mức cảnh báo
+
+- **1 vật tư gồm:** Mã (bắt buộc, duy nhất, VD `GACH-6060`) · Tên
+  (bắt buộc) · Đơn vị (bắt buộc: m², tấm, lít, kg, cái…) · Nhóm
+  (Gỗ / Phụ kiện / Sơn / Keo / Điện nước / Khác) · Tồn đầu (mặc định 0,
+  chỉ nhập lúc tạo mới — sau đó tồn chỉ thay đổi bằng phiếu) ·
+  Mức cảnh báo (Tồn thấp) · Mức nguy cấp (VD tồn đầu 100, cảnh báo 20,
+  nguy cấp 5). Mức = 0 nghĩa là không đặt mức đó (không cảnh báo theo
+  mức đó).
+- **Thêm vật tư:** hộp thoại trên S8 (không phải màn mới): 7 trường
+  trên, nút chính "Lưu vật tư" (tím). Mã trùng với vật tư đã có → báo
+  "Mã này đã có (tên vật tư đó)." + không lưu.
+- **Sửa vật tư:** hộp thoại giống hộp thêm (mở từ hộp chi tiết vật tư,
+  nút "Sửa"). Được sửa tên/nhóm/đơn vị/2 mức. **Không sửa được mã và
+  tồn đầu** sau khi đã có phiếu (mã là khóa liên kết, tồn đầu đã chốt
+  lúc tạo).
+- **Xóa vật tư:** chỉ xóa được khi vật tư **chưa có phiếu nào và chưa
+  có đề xuất/báo thiếu nào** gắn vào. Đã dùng rồi thì nút xóa ẩn, thay
+  bằng câu "Đã có phiếu/báo thiếu gắn vào — không xóa được." Không tự
+  xóa dữ liệu liên quan.
+- **Quy tắc 2 mức cảnh báo (tính theo tồn hiện tại, chỉ mức > 0 mới
+  tính):**
+  - Tồn = 0 → **"Hết hàng"** (chip đỏ `#EF4444`).
+  - 0 < Tồn ≤ mức nguy cấp → **"Nguy cấp"** (chip đỏ `#EF4444`).
+  - Mức nguy cấp < Tồn ≤ mức cảnh báo → **"Tồn thấp"** (chip vàng
+    `#F59E0B`).
+  - Tồn > mức cảnh báo (hoặc không đặt mức nào) → đủ, **không gắn chip**
+    (chỉ hiện số tồn — cảnh báo mới cần nổi bật, đủ thì không cần chip).
+  - Form thêm/sửa chặn lưu khi mức cảnh báo ≤ mức nguy cấp (cả 2 đều
+    > 0): báo "Mức cảnh báo phải lớn hơn mức nguy cấp."
+- **Nhóm vật tư hiện bằng chữ** (VD chip chữ "Gỗ"), không dùng icon
+  riêng cho từng nhóm (không cần bộ icon).
+
+## V1.3-6. Nối "báo thiếu vật tư" (V1) sang kho — kiểm tra tồn ngay
+
+- **Luồng hiện tại (V1, giữ nguyên):** thợ bấm "Báo thiếu vật tư"
+  trong khối Vật tư ở S3 → form nhỏ (tên vật tư + số lượng) → tạo đề
+  xuất vật tư trạng thái Thiếu. **Không sửa kho từ S3** (quy tắc V1
+  giữ nguyên — S3 chỉ tạo đề xuất, không tạo phiếu).
+- **Thêm 1 nút trong khối Vật tư ở S3:** mỗi dòng đề xuất ở trạng thái
+  Thiếu có thêm nút phụ **"Kiểm tra kho"** → sang S8 đã lọc đúng vật tư
+  đó (tìm theo tên; nếu tên chưa có trong danh mục thì S8 hiện "Chưa có
+  vật tư này trong kho." + nút "Thêm vật tư").
+- **Kết quả kiểm tra tồn (hiện trong hộp chi tiết vật tư ở S8, 1 dòng
+  rõ ràng):**
+  - Còn hàng (tồn > 0) → "Kho còn X [đơn vị] — bấm Xuất kho để xuất
+    cho việc này." + nút "Xuất kho" (→ S10 loại Xuất, đã chọn sẵn vật
+    tư + việc từ đề xuất báo thiếu).
+  - Hết hàng (tồn = 0 hoặc chưa có trong danh mục) → "Kho đã hết —
+    giữ nguyên báo thiếu, đã đưa vào danh sách Cần mua." Đề xuất báo
+    thiếu giữ nguyên trạng thái Thiếu, không tự đổi.
+- **Danh sách "Cần mua" (khối thu gọn dưới bảng S8, mục V1.3-2):**
+  vật tư đang có đề xuất Thiếu mà tồn = 0 — mỗi dòng: tên vật tư +
+  tổng số lượng đang thiếu + việc đang chờ (tối đa 3 việc, còn lại ghi
+  "+N việc nữa"). Đây là danh sách để quản lý đi mua hàng, không phải
+  phiếu mua (PO là pha 2).
+- **Thay đổi ở Dashboard (V1.2):** BĐ6 "Vật tư báo thiếu" đổi đích
+  drill-down: bấm 1 hàng vật tư → **S8 Kho đã lọc vật tư đó** (trước
+  đây → S3). Đường sang S3 vẫn còn: bấm tên việc trong dòng tóm tắt
+  của BĐ6 → S3 như cũ.
+- **Quyền:** chỉ Quản lý/Admin (quản lý/giám sát) mới nhập/xuất, sửa
+  danh mục, import Excel. Thợ chỉ xem tồn + báo thiếu (theo quyền tối
+  thiểu V1). Nút nhập/xuất/thêm/import không hiện với tài khoản thợ
+  (không hiện rồi báo "không có quyền" — ẩn luôn).
+
+## V1.3-7. Import Excel danh mục vật tư — nhập 1 lần lúc bắt đầu dùng kho
+
+- **Vị trí:** nút phụ "Import Excel" trên S8 (chỉ Quản lý/Admin thấy).
+- **Luồng 4 bước trong 1 hộp thoại (không phải màn mới):**
+  1. **Chọn file:** bấm "Chọn file .xlsx" (tối đa **2.000 dòng/lần** —
+     đủ cho xưởng nhỏ, tránh treo máy yếu; file quá 2.000 dòng thì báo
+     "File quá 2.000 dòng — chia nhỏ file rồi import từng phần." và
+     dừng). Bên cạnh là link "Tải file mẫu" (file .xlsx mẫu do app tạo:
+     đúng 7 cột Mã | Tên | Đơn vị | Nhóm | Tồn đầu | Mức cảnh báo |
+     Mức nguy cấp).
+  2. **Xem trước:** bảng 10 dòng đầu hợp lệ + **toàn bộ dòng lỗi**
+     (mỗi dòng lỗi ghi rõ lý do: mã trống, mã trùng trong file, mã đã
+     có trong kho, số âm, đơn vị trống). Dòng lỗi tô đỏ, không import
+     được.
+  3. **Xác nhận:** nút chính "Nhập N dòng hợp lệ" (N = số dòng hợp lệ,
+     ghi đúng số — VD "Nhập 48 dòng hợp lệ, bỏ qua 2 dòng lỗi"). Dòng
+     lỗi bị bỏ qua, không chặn cả đợt import.
+  4. **Kết quả:** tóm tắt "Đã nhập N vật tư · Bỏ qua M dòng lỗi" +
+     danh sách M dòng lỗi (mã + lý do) để sửa file rồi import lại phần
+     lỗi. Nút "Xem kho" (→ S8, bảng đã có vật tư mới).
+- **Quy tắc cột:** bắt buộc Mã + Tên + Đơn vị; Nhóm trống → "Khác";
+  Tồn đầu trống → 0; mức cảnh báo/nguy cấp trống → 0 (không cảnh báo).
+  Mã trùng với vật tư đã có trong kho → bỏ qua dòng đó (không ghi đè
+  danh mục hiện có), ghi lý do "Mã đã có trong kho".
+- **Import không tự tạo phiếu nhập:** Tồn đầu từ file chỉ là số mở đầu
+  của vật tư, không sinh phiếu NK. Phiếu NK chỉ sinh khi quản lý tạo
+  phiếu nhập thật (mục V1.3-4).
+
+## V1.3-8. Kho trên Web điện thoại (thợ / quản lý xem trên điện thoại)
+
+- **Cùng dữ liệu, chỉ xem:** S8/S9 trên Web hiện cùng bảng tồn + danh
+  sách phiếu, 1 cột dọc, thẻ nào cũng rộng toàn màn hình. Thợ xem được
+  tồn của vật tư ("vật tư này còn hay hết") trước khi báo thiếu.
+- **Không có trên Web:** tạo phiếu nhập/xuất (S10), thêm/sửa/xóa vật
+  tư, import Excel — các nút này không hiện trên Web. Tạo phiếu chỉ
+  làm trên **desktop WPF** (quản lý làm trên máy tính, như tạo mẫu V1.1).
+- **Báo thiếu trên Web giữ nguyên luồng V1** (form nhỏ trong S3) + thêm
+  1 dòng kết quả kiểm tra tồn ngay sau khi gửi: "Kho còn X — quản lý
+  sẽ xuất kho cho việc này." hoặc "Kho đã hết — đã đưa vào danh sách
+  Cần mua." (không bắt thợ đi gặp quản lý ngoài app).
+
+## V1.3-9. Những gì Gemini tổng hợp sai — đã sửa trong bản này
+
+1. **Gemini đặt mục "Kho xưởng" dưới Dashboard trong sidebar. SAI thứ
+   tự.** Kho nằm sau Dự án, trước Cài đặt (mục V1.3-1) — Cài đặt vẫn là
+   mục cuối cùng.
+2. **Gemini chia S8 thành 3 vùng Trên/Giữa/Phải (thẻ chi tiết thường
+   trực bên phải). SAI khung chung.** S8 đúng 3 vùng như mọi màn; chi
+   tiết vật tư là hộp thoại mở khi bấm 1 dòng, không phải cột thường
+   trực (mục V1.3-2).
+3. **Gemini gộp lịch sử phiếu + form tạo phiếu vào 1 màn S9 có tab
+   Nhập/Xuất. SAI "1 màn 1 nhiệm vụ".** S9 chỉ là danh sách phiếu;
+   form tạo phiếu là màn riêng S10 (mục V1.3-3, V1.3-4).
+4. **Gemini thêm màn S10 "Xử lý báo thiếu" riêng. THỪA.** Xử lý báo
+   thiếu làm trong luồng S3 → S8 → S10 đã có (mục V1.3-6); không thêm
+   màn xử lý riêng. S10 là form tạo phiếu kho.
+5. **Gemini nói nút chính S10 "Hoàn tất xử lý (Màu Cyan)". SAI quy tắc
+   màu.** Nút chính duy nhất là tím `#7C3AED`; cyan chỉ cho tiến độ /
+   trạng thái (mục V1.3-4).
+6. **Gemini gắn chip cyan "Bình thường" cho vật tư đủ tồn. SAI.**
+   Vật tư đủ tồn không gắn chip — chỉ cảnh báo mới gắn chip vàng/đỏ
+   (mục V1.3-5).
+7. **Gemini nói import Excel "chỉ lưu khi 0 còn lỗi". SAI.** Import
+   dòng hợp lệ, bỏ qua dòng lỗi, báo rõ số dòng bỏ qua (mục V1.3-7) —
+   1 dòng lỗi không được chặn cả đợt import.
+8. **Gemini nói thợ báo thiếu trên Web thì hiện "vui lòng gặp Quản lý
+   để nhận". SAI luồng.** Kết quả kiểm tra tồn hiện ngay trong app
+   (mục V1.3-8); không bắt thợ đi gặp quản lý ngoài app.
+9. **Gemini nói "chờ ý kiến để hoàn thiện bộ Icon cho các nhóm vật tư".
+   KHÔNG CẦN.** Nhóm vật tư hiện bằng chữ (mục V1.3-5); không làm bộ
+   icon.
+
+## V1.3-10. KHÔNG làm ở V1.3 — chốt cứng
+
+- Không chuyển kho (xưởng ↔ công trường) — pha 2 (V2.1).
+- Không kiểm kê / điều chỉnh chênh lệch — pha 2 (V2.1).
+- Không nhà cung cấp + PO (đặt mua) — pha 2 (V2.1). Phiếu nhập chỉ ghi
+  tên nhà cung cấp dạng text, không có danh mục nhà cung cấp.
+- Không mã vạch / QR — pha 2 (V2.1).
+- Không giá trị tồn kho (tiền) — pha 2 (V2.1). Đơn giá nhập ở pha 1
+  chỉ lưu để dùng sau, không hiện tổng giá trị ở đâu.
+- Không nhiều kho — pha 1 chỉ 1 kho xưởng duy nhất.
+- Không phiếu nhiều vật tư — pha 1: 1 phiếu = 1 vật tư.
+- Không sửa/xóa phiếu đã lưu — pha 1 chỉ điều chỉnh bằng phiếu ngược
+  (mục V1.3-3).
+- Không đổi hành vi V1 của khối Vật tư ở S3 (chỉ thêm nút "Kiểm tra
+  kho"), không đổi BĐ1–BĐ5 của Dashboard (chỉ đổi đích drill-down của
+  BĐ6), không đổi quyền tối thiểu V1.
+- Không thêm thư viện mới chỉ vì kho (import Excel dùng thư viện đã có
+  trong app hoặc thư viện đã kiểm chứng LICENSE — đội code kiểm tra
+  trước khi giao code).
+
+## V1.3-11. Câu hỏi cho Giám đốc (đội thiết kế không tự quyết)
+
+1. **Giới hạn import Excel 2.000 dòng/lần** (mục V1.3-7) có duyệt
+   không, hay muốn 1.000 / 5.000? Đề xuất: giữ 2.000.
+2. **Chặn xuất quá tồn** (mục V1.3-4) có duyệt làm quy tắc cứng không?
+   Đề xuất: chặn (không cho lưu phiếu âm tồn).
+3. **Quyền tạo phiếu nhập/xuất:** chỉ Quản lý/Admin như bản này, hay mở
+   thêm cho giám sát công trường? Đề xuất: chỉ Quản lý/Admin ở pha 1.
+4. **Dữ liệu mẫu V1.1 không có danh mục kho** — kho bắt đầu trống.
+   Có muốn thêm vật tư mẫu (VD 5 vật tư mẫu + 2 phiếu mẫu) vào đợt mẫu
+   ở vòng sau không? Đề xuất: để vòng sau, không sửa đợt mẫu V1.1 đã
+   duyệt.
+5. **Mã phiếu `NK-000001` / `XK-000001`** có duyệt không? Đề xuất:
+   duyệt như bảng (theo mẫu mã việc `TT-000001`).
+
+> **Quyết của Giám đốc (07/12/2026, tối): DUYỆT cả 5 điểm theo đề xuất:**
+> 1. Giới hạn import 2.000 dòng/lần — duyệt.
+> 2. Chặn xuất quá tồn là quy tắc cứng (không cho lưu phiếu âm tồn) — duyệt.
+> 3. Chỉ Quản lý/Admin tạo phiếu nhập/xuất ở pha 1 — duyệt.
+> 4. Không thêm vật tư mẫu vào đợt mẫu V1.1 đã duyệt — để vòng sau (ghi N3 trong `V1.1-VIEC-NHO-VONG-SAU.md`).
+> 5. Mã phiếu `NK-000001` / `XK-000001` — duyệt.
+> Đã giao Đội Code code V1.3 theo thiết kế này (việc bản đồ id 45).

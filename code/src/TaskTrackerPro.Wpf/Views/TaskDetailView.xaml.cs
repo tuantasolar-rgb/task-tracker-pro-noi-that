@@ -131,8 +131,20 @@ public partial class TaskDetailView : UserControl, IRefreshable
         var mat = new StackPanel();
         mat.Children.Add(new TextBlock { Text = "Vật tư", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
         foreach (var m in svc.ListMaterials(t.Id))
+        {
             // P-6 (V1.2): số lượng không thập phân thừa — số nguyên thì không hiện .0.
-            mat.Children.Add(new TextBlock { Text = $"{m.Name} x{FormatQty(m.Quantity)} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            var matLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            matLine.Children.Add(new TextBlock { Text = $"{m.Name} x{FormatQty(m.Quantity)} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+            // V1.3-6: mỗi dòng đề xuất trạng thái Thiếu có thêm nút phụ "Kiểm tra kho" →
+            // sang S8 đã lọc đúng vật tư đó (tìm theo tên). Không sửa kho từ S3.
+            if (m.Status == MaterialStatus.Thieu)
+            {
+                var checkBtn = ViewHelper.ActionButton("Kiểm tra kho", () => AppState.Main.ShowInventory(m.Name, t.Id));
+                checkBtn.Margin = new Thickness(12, 0, 0, 0);
+                matLine.Children.Add(checkBtn);
+            }
+            mat.Children.Add(matLine);
+        }
         var matRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var matName = new TextBox { Width = 220, Margin = new Thickness(0, 0, 12, 0) };
         var matQty = new TextBox { Width = 80, Text = "1", Margin = new Thickness(0, 0, 12, 0) };

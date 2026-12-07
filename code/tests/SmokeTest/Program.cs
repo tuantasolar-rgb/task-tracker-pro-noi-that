@@ -2,6 +2,7 @@
 // Kiểm tra đúng code C# thật (TaskTrackerPro.Core), không phải bản mô phỏng.
 // Mỗi check in PASS/FAIL; exit code 1 nếu có FAIL. Không cần giao diện Windows.
 
+using ClosedXML.Excel;
 using TaskTrackerPro.Core;
 
 var failures = 0;
@@ -544,6 +545,257 @@ Check("V1.2 PDF: bắt đầu bằng %PDF-, chứa tiêu đề + BẢN MẪU + /
     pdfText.Contains("/Type /Catalog") && pdfText.Contains("/Type /Pages"));
 Check("V1.2 StripDiacritics: 'Nghiệm thu' → 'Nghiem thu'",
     DashboardPdfWriter.StripDiacritics("Nghiệm thu") == "Nghiem thu");
+AppPaths.BaseDir = oldBase;
+
+// 16. V1.3: Kho pha 1 — danh mục + phiếu nhập/xuất + tồn tự động + import Excel + Web live
+Console.WriteLine("--- V1.3 Kho pha 1 ---");
+var tmp7 = Path.Combine(Path.GetTempPath(), "ttpro-smoke7-" + Guid.NewGuid().ToString("N")[..8]);
+AppPaths.BaseDir = tmp7; AppPaths.Ensure();
+using var db7 = new AppDb(AppPaths.DbPath);
+var admin7 = new TaskService(db7, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers()[0];
+var svc7 = new TaskService(db7, admin7);
+var photos7 = new PhotoService(svc7);
+var inv7 = new InventoryService(db7, svc7);
+var proj7 = svc7.AddProject("Nhà kho test", "Khách K", "Hà Nội", dToday, null, "Quản lý");
+var tho7 = svc7.AddUser("Thợ Bảy", Role.Tho);
+var task7 = svc7.AddTask("Lắp tủ bếp kho", proj7.Id, "Bếp", admin7.Id,
+    dToday.AddDays(1), null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+var taskDone7 = svc7.AddTask("Việc đã xong", proj7.Id, "Bếp", admin7.Id,
+    dToday, null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+svc7.ForceStatus(taskDone7.Id, WorkTaskStatus.HoanThanh);
+
+// Danh mục: 4 mức tồn — Đủ / Tồn thấp / Nguy cấp / Hết hàng.
+var gach = inv7.AddMaterial("GACH-6060", "Gạch men 60×60", "m²", MaterialGroup.Khac, 100, 20, 5);
+var go = inv7.AddMaterial("GO-SOI", "Gỗ sồi 18mm", "tấm", MaterialGroup.Go, 10, 20, 5);
+var son = inv7.AddMaterial("SON-TRANG", "Sơn trắng", "lít", MaterialGroup.Son, 4, 20, 5);
+var keo = inv7.AddMaterial("KEO-502", "Keo 502", "lọ", MaterialGroup.Keo, 0, 10, 2);
+Check("V1.3: thêm 4 vật tư, tồn đầu đúng",
+    inv7.CurrentStock(gach.Id) == 100 && inv7.CurrentStock(go.Id) == 10 &&
+    inv7.CurrentStock(son.Id) == 4 && inv7.CurrentStock(keo.Id) == 0);
+Check("V1.3: 2 mức cảnh báo — Đủ / Tồn thấp / Nguy cấp / Hết hàng đúng quy tắc V1.3-5",
+    inv7.StockStatusOf(gach) == StockStatus.Du && inv7.StockStatusOf(go) == StockStatus.TonThap &&
+    inv7.StockStatusOf(son) == StockStatus.NguyCap && inv7.StockStatusOf(keo) == StockStatus.HetHang);
+Check("V1.3: mức = 0 nghĩa là không đặt — vật tư không đặt mức nào thì luôn Đủ khi tồn > 0",
+    InventoryService.StatusOf(3, 0, 0) == StockStatus.Du &&
+    InventoryService.StatusOf(0, 0, 0) == StockStatus.HetHang);
+ExpectRule("V1.3: mã trùng thì bị chặn, báo tên vật tư đã có",
+    () => inv7.AddMaterial("gach-6060", "Gạch khác", "m²", MaterialGroup.Khac, 0, 0, 0));
+ExpectRule("V1.3: mức cảnh báo ≤ mức nguy cấp (cả 2 > 0) thì bị chặn",
+    () => inv7.AddMaterial("SON-LVL", "Sơn mức sai", "lít", MaterialGroup.Son, 0, 5, 10));
+ExpectRule("V1.3: mức cảnh báo = mức nguy cấp thì bị chặn",
+    () => inv7.AddMaterial("SON-LVL2", "Sơn mức bằng", "lít", MaterialGroup.Son, 0, 5, 5));
+Check("V1.3: sắp xếp mặc định — Hết hàng trước, rồi Nguy cấp, Tồn thấp, đủ",
+    inv7.ListMaterials(MaterialFilter.Default).Select(x => x.Material.Code).ToArray() is
+        ["KEO-502", "SON-TRANG", "GO-SOI", "GACH-6060"]);
+Check("V1.3: lọc theo mã/tên + nhóm + trạng thái",
+    inv7.ListMaterials(new MaterialFilter { Search = "gạch" }).Count == 1 &&
+    inv7.ListMaterials(new MaterialFilter { Group = MaterialGroup.Go }).Count == 1 &&
+    inv7.ListMaterials(new MaterialFilter { Status = StockStatus.HetHang }).Count == 1 &&
+    inv7.ListMaterials(new MaterialFilter { Search = "không có" }).Count == 0);
+var (tot7, low7, crit7) = inv7.Summary();
+Check("V1.3: tóm tắt S8 — 4 vật tư · 1 tồn thấp · 2 nguy cấp/hết hàng",
+    tot7 == 4 && low7 == 1 && crit7 == 2);
+
+// Phiếu nhập/xuất + tồn tự động.
+var nk1 = inv7.CreateSlip(SlipType.Nhap, gach.Id, 30, dToday, supplier: "NCC Gạch", unitPrice: 120000, note: "Mua đợt 1");
+Check("V1.3: phiếu nhập mã NK-000001, tồn 100 → 130",
+    nk1.Code == "NK-000001" && inv7.CurrentStock(gach.Id) == 130);
+var nk2 = inv7.CreateSlip(SlipType.Nhap, gach.Id, 10, dToday);
+Check("V1.3: phiếu nhập thứ 2 mã NK-000002, tồn 130 → 140",
+    nk2.Code == "NK-000002" && inv7.CurrentStock(gach.Id) == 140);
+var xk1 = inv7.CreateSlip(SlipType.Xuat, gach.Id, 20, dToday, task7.Id, admin7.Id, note: "Xuất cho việc lắp tủ");
+Check("V1.3: phiếu xuất mã XK-000001, tồn 140 → 120",
+    xk1.Code == "XK-000001" && xk1.TaskId == task7.Id && inv7.CurrentStock(gach.Id) == 120);
+var xk2 = inv7.CreateSlip(SlipType.Xuat, gach.Id, 5, dToday, task7.Id, admin7.Id);
+Check("V1.3: phiếu xuất thứ 2 mã XK-000002, tồn 120 → 115",
+    xk2.Code == "XK-000002" && inv7.CurrentStock(gach.Id) == 115);
+ExpectRule("V1.3: CHẶN CỨNG xuất quá tồn — đúng câu chữ thiết kế",
+    () => inv7.CreateSlip(SlipType.Xuat, gach.Id, 200, dToday, task7.Id, admin7.Id));
+try
+{
+    inv7.CreateSlip(SlipType.Xuat, gach.Id, 200, dToday, task7.Id, admin7.Id);
+    Check("V1.3: câu chữ chặn xuất quá tồn đúng từng chữ", false);
+}
+catch (RuleException ex)
+{
+    Check("V1.3: câu chữ chặn xuất quá tồn đúng từng chữ",
+        ex.Message == "Tồn chỉ còn 115 m², không xuất được 200.");
+}
+Check("V1.3: chặn xuất quá tồn không làm đổi tồn", inv7.CurrentStock(gach.Id) == 115);
+ExpectRule("V1.3: phiếu xuất chưa chọn việc thì bị chặn",
+    () => inv7.CreateSlip(SlipType.Xuat, gach.Id, 1, dToday, null, admin7.Id));
+ExpectRule("V1.3: phiếu xuất chưa chọn người nhận thì bị chặn",
+    () => inv7.CreateSlip(SlipType.Xuat, gach.Id, 1, dToday, task7.Id, null));
+ExpectRule("V1.3: phiếu xuất cho việc đã hoàn thành thì bị chặn",
+    () => inv7.CreateSlip(SlipType.Xuat, gach.Id, 1, dToday, taskDone7.Id, admin7.Id));
+ExpectRule("V1.3: số lượng phiếu ≤ 0 thì bị chặn",
+    () => inv7.CreateSlip(SlipType.Nhap, gach.Id, 0, dToday));
+ExpectRule("V1.3: thợ không được tạo phiếu (chỉ Quản lý)",
+    () => { svc7.CurrentUser = tho7; inv7.CreateSlip(SlipType.Nhap, gach.Id, 1, dToday); });
+svc7.CurrentUser = admin7;
+Check("V1.3: tồn sau phiếu — NK-000001 → 130, XK-000001 → 120 (để đối chiếu)",
+    inv7.StockAfterSlip(nk1) == 130 && inv7.StockAfterSlip(xk1) == 120);
+Check("V1.3: phiếu đã lưu không có hàm sửa/xóa (service không expose)",
+    !typeof(InventoryService).GetMethods().Any(m =>
+        m.Name.Contains("Slip", StringComparison.OrdinalIgnoreCase) &&
+        (m.Name.Contains("Update", StringComparison.OrdinalIgnoreCase) ||
+         m.Name.Contains("Delete", StringComparison.OrdinalIgnoreCase) ||
+         m.Name.Contains("Remove", StringComparison.OrdinalIgnoreCase))));
+var slips7 = inv7.ListSlips(SlipFilter.Default);
+Check("V1.3: danh sách phiếu mới nhất trước — XK-000002 đầu, đủ 4 phiếu",
+    slips7.Count == 4 && slips7[0].Slip.Code == "XK-000002" && slips7[3].Slip.Code == "NK-000001");
+Check("V1.3: lọc phiếu theo loại Nhập → 2, theo vật tư → 4, theo việc → 2",
+    inv7.ListSlips(new SlipFilter { Type = SlipType.Nhap }).Count == 2 &&
+    inv7.ListSlips(new SlipFilter { MaterialId = gach.Id }).Count == 4 &&
+    inv7.ListSlips(new SlipFilter { TaskId = task7.Id }).Count == 2);
+
+// Sửa/xóa danh mục.
+var gach2 = inv7.UpdateMaterial(gach.Id, "Gạch men 60×60 (sửa)", "m²", MaterialGroup.Khac, 25, 5);
+Check("V1.3: sửa vật tư đổi tên + mức, mã và tồn đầu không đổi",
+    gach2.Name.Contains("(sửa)") && gach2.Code == "GACH-6060" && gach2.OpeningStock == 100);
+var xoa = inv7.AddMaterial("XOA-01", "Vật tư xóa thử", "cái", MaterialGroup.Khac, 0, 0, 0);
+inv7.DeleteMaterial(xoa.Id);
+Check("V1.3: xóa vật tư chưa dùng được", inv7.GetMaterial(xoa.Id) is null);
+ExpectRule("V1.3: xóa vật tư đã có phiếu thì bị chặn",
+    () => inv7.DeleteMaterial(gach.Id));
+// Báo thiếu + Cần mua.
+svc7.ReportMaterial(task7.Id, "Bản lề giảm chấn", 4, "cái", shortage: true);
+var banLe = inv7.AddMaterial("BAN-LE", "Bản lề giảm chấn", "cái", MaterialGroup.PhuKien, 0, 5, 2);
+svc7.ReportMaterial(task7.Id, "Gạch men 60×60 (sửa)", 5, "m²", shortage: true);
+var needs7 = inv7.GetNeedsToBuy();
+Check("V1.3: Cần mua — chỉ vật tư thiếu mà tồn = 0 (Bản lề 4 cái, 1 việc); gạch còn tồn thì không vào",
+    needs7.Count == 1 && needs7[0].Name == "Bản lề giảm chấn" && needs7[0].TotalQuantity == 4 &&
+    needs7[0].Tasks.Count == 1 && needs7[0].Tasks[0].TaskId == task7.Id && needs7[0].MoreTaskCount == 0);
+ExpectRule("V1.3: xóa vật tư đã có báo thiếu gắn vào thì bị chặn",
+    () => inv7.DeleteMaterial(banLe.Id));
+Check("V1.3: tìm vật tư theo tên (S3 → S8) — không phân biệt hoa thường",
+    inv7.FindMaterialByName("gạch men 60×60 (sửa)")?.Id == gach.Id &&
+    inv7.FindMaterialByName("vật tư không có") is null);
+var (found7, stock7, unit7) = inv7.CheckStockByName("Gạch men 60×60 (sửa)");
+Check("V1.3: kiểm tra tồn theo tên — gạch còn 115 m²",
+    found7 && stock7 == 115 && unit7 == "m²");
+
+// Import Excel: file mẫu do app tạo → import lại; file tự tạo có đủ loại dòng lỗi; quá 2.000 dòng.
+var templatePath = Path.Combine(tmp7, "mau.xlsx");
+inv7.BuildTemplate(templatePath);
+ImportPreview previewTpl;
+using (var fs = File.OpenRead(templatePath)) previewTpl = inv7.PreviewImport(fs);
+Check("V1.3 import: file mẫu 2 dòng ví dụ — GACH-6060 đã có trong kho nên lỗi, GO-SOI-18 hợp lệ",
+    previewTpl.ValidRows.Count == 1 && previewTpl.ValidRows[0].Code == "GO-SOI-18" &&
+    previewTpl.Errors.Count == 1 && previewTpl.Errors[0].Code == "GACH-6060" &&
+    previewTpl.Errors[0].Reason == "Mã đã có trong kho");
+var (insTpl, skipTpl) = inv7.ImportValidRows(previewTpl.ValidRows);
+Check("V1.3 import: nhập 1 dòng hợp lệ từ file mẫu, không tự tạo phiếu nhập từ Tồn đầu",
+    insTpl == 1 && skipTpl == 0 && inv7.GetMaterial(inv7.FindMaterialByName("Gỗ sồi 18mm")!.Id) is not null &&
+    inv7.ListSlips(new SlipFilter { MaterialId = inv7.FindMaterialByName("Gỗ sồi 18mm")!.Id }).Count == 0);
+var mixedPath = Path.Combine(tmp7, "tron.xlsx");
+using (var wb = new XLWorkbook())
+{
+    var ws = wb.Worksheets.Add("VatTu");
+    var headers = new[] { "Mã", "Tên", "Đơn vị", "Nhóm", "Tồn đầu", "Mức cảnh báo", "Mức nguy cấp" };
+    for (var c = 0; c < headers.Length; c++) ws.Cell(1, c + 1).Value = headers[c];
+    ws.Cell(2, 1).Value = "SON-LOT-01"; ws.Cell(2, 2).Value = "Sơn lót"; ws.Cell(2, 3).Value = "lít"; ws.Cell(2, 4).Value = "Sơn"; ws.Cell(2, 5).Value = 20; ws.Cell(2, 6).Value = 5; ws.Cell(2, 7).Value = 2;
+    ws.Cell(3, 1).Value = "SON-LOT-01"; ws.Cell(3, 2).Value = "Sơn lót trùng"; ws.Cell(3, 3).Value = "lít"; ws.Cell(3, 4).Value = "Sơn"; ws.Cell(3, 5).Value = 1; ws.Cell(3, 6).Value = 0; ws.Cell(3, 7).Value = 0;
+    ws.Cell(4, 2).Value = "Không mã"; ws.Cell(4, 3).Value = "cái"; ws.Cell(4, 4).Value = "Khác";
+    ws.Cell(5, 1).Value = "KEO-NEG"; ws.Cell(5, 2).Value = "Keo âm"; ws.Cell(5, 3).Value = "lọ"; ws.Cell(5, 4).Value = "Keo"; ws.Cell(5, 5).Value = -5;
+    ws.Cell(6, 1).Value = "GO-NOU"; ws.Cell(6, 2).Value = "Gỗ không đơn vị"; ws.Cell(6, 4).Value = "Gỗ";
+    ws.Cell(7, 1).Value = "GACH-6060"; ws.Cell(7, 2).Value = "Gạch đã có"; ws.Cell(7, 3).Value = "m²"; ws.Cell(7, 4).Value = "Khác";
+    ws.Cell(8, 1).Value = "SON-LVL"; ws.Cell(8, 2).Value = "Sơn mức sai"; ws.Cell(8, 3).Value = "lít"; ws.Cell(8, 4).Value = "Sơn"; ws.Cell(8, 5).Value = 10; ws.Cell(8, 6).Value = 5; ws.Cell(8, 7).Value = 10;
+    wb.SaveAs(mixedPath);
+}
+ImportPreview previewMixed;
+using (var fs = File.OpenRead(mixedPath)) previewMixed = inv7.PreviewImport(fs);
+Check("V1.3 import: file trộn — 1 dòng hợp lệ, 6 dòng lỗi đúng lý do từng dòng",
+    previewMixed.ValidRows.Count == 1 && previewMixed.ValidRows[0].Code == "SON-LOT-01" &&
+    previewMixed.Errors.Count == 6 &&
+    previewMixed.Errors.Any(e => e.RowNumber == 3 && e.Reason == "Mã trùng trong file") &&
+    previewMixed.Errors.Any(e => e.RowNumber == 4 && e.Reason == "Mã trống") &&
+    previewMixed.Errors.Any(e => e.RowNumber == 5 && e.Reason == "Số âm") &&
+    previewMixed.Errors.Any(e => e.RowNumber == 6 && e.Reason == "Đơn vị trống") &&
+    previewMixed.Errors.Any(e => e.RowNumber == 7 && e.Reason == "Mã đã có trong kho") &&
+    previewMixed.Errors.Any(e => e.RowNumber == 8 && e.Reason == "Mức cảnh báo phải lớn hơn mức nguy cấp."));
+var (insMixed, _) = inv7.ImportValidRows(previewMixed.ValidRows);
+Check("V1.3 import: chỉ dòng hợp lệ được nhập, dòng lỗi bị bỏ qua",
+    insMixed == 1 && inv7.FindMaterialByName("Sơn lót") is not null &&
+    inv7.FindMaterialByName("Sơn lót trùng") is null);
+var bigPath = Path.Combine(tmp7, "lon.xlsx");
+using (var wb = new XLWorkbook())
+{
+    var ws = wb.Worksheets.Add("VatTu");
+    for (var c = 0; c < 7; c++) ws.Cell(1, c + 1).Value = new[] { "Mã", "Tên", "Đơn vị", "Nhóm", "Tồn đầu", "Mức cảnh báo", "Mức nguy cấp" }[c];
+    for (var r = 2; r <= 2002; r++) { ws.Cell(r, 1).Value = $"VT-{r:D4}"; ws.Cell(r, 2).Value = $"Vật tư {r}"; ws.Cell(r, 3).Value = "cái"; }
+    wb.SaveAs(bigPath);
+}
+ExpectRule("V1.3 import: file quá 2.000 dòng thì dừng + báo chia nhỏ",
+    () => { using var fs = File.OpenRead(bigPath); inv7.PreviewImport(fs); });
+
+// V1.3 Web live (cổng 18083): 3 endpoint mới + dòng kết quả tồn khi báo thiếu + 503 khi chưa khởi tạo.
+Console.WriteLine("--- V1.3 Web live ---");
+var webRoot7 = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "TaskTrackerPro.Web", "wwwroot"));
+if (!Directory.Exists(webRoot7))
+{
+    Console.WriteLine("SKIP  V1.3 Web live — không tìm thấy wwwroot tại " + webRoot7);
+}
+else
+{
+    using var web7 = new WebApi(svc7, photos7, webRoot7, null, inv7);
+    web7.Start("http://localhost:18083/");
+    using var http7 = new HttpClient();
+    var invJson = await http7.GetStringAsync("http://localhost:18083/api/inventory");
+    using var invDoc = System.Text.Json.JsonDocument.Parse(invJson);
+    var invRoot = invDoc.RootElement;
+    var svcCount7 = inv7.ListMaterials(MaterialFilter.Default).Count;
+    Check("V1.3 Web: /api/inventory 200, tổng khớp service, có tóm tắt tồn thấp/nguy cấp",
+        invRoot.GetProperty("total").GetInt32() == svcCount7 &&
+        invRoot.GetProperty("low").GetInt32() == 1 && invRoot.GetProperty("criticalOrOut").GetInt32() == 3);
+    var gachJson = invRoot.GetProperty("items").EnumerateArray().First(i => i.GetProperty("code").GetString() == "GACH-6060");
+    Check("V1.3 Web: /api/inventory — gạch tồn 115 m², trạng thái Đủ (statusId 0, không chip)",
+        gachJson.GetProperty("stock").GetDouble() == 115 && gachJson.GetProperty("statusId").GetInt32() == 0);
+    var hetJson = await http7.GetStringAsync("http://localhost:18083/api/inventory?status=HetHang");
+    using var hetDoc = System.Text.Json.JsonDocument.Parse(hetJson);
+    Check("V1.3 Web: /api/inventory?status=HetHang — chỉ còn vật tư hết hàng (Keo 502 + Bản lề)",
+        hetDoc.RootElement.GetProperty("items").EnumerateArray().All(i => i.GetProperty("statusId").GetInt32() == 3) &&
+        hetDoc.RootElement.GetProperty("total").GetInt32() == svcCount7);
+    var needsJson = await http7.GetStringAsync("http://localhost:18083/api/inventory/needs");
+    using var needsDoc = System.Text.Json.JsonDocument.Parse(needsJson);
+    Check("V1.3 Web: /api/inventory/needs — có Bản lề thiếu 4 cái, 1 việc",
+        needsDoc.RootElement.EnumerateArray().Any(n => n.GetProperty("name").GetString() == "Bản lề giảm chấn" &&
+            n.GetProperty("totalQuantity").GetDouble() == 4));
+    var slipsJson = await http7.GetStringAsync("http://localhost:18083/api/slips");
+    using var slipsDoc = System.Text.Json.JsonDocument.Parse(slipsJson);
+    var slipsRoot = slipsDoc.RootElement;
+    Check("V1.3 Web: /api/slips — 4 phiếu, mới nhất trước (XK-000002 đầu)",
+        slipsRoot.GetProperty("total").GetInt32() == 4 &&
+        slipsRoot.GetProperty("items")[0].GetProperty("code").GetString() == "XK-000002");
+    var slipsOutJson = await http7.GetStringAsync("http://localhost:18083/api/slips?type=Xuat");
+    using var slipsOutDoc = System.Text.Json.JsonDocument.Parse(slipsOutJson);
+    Check("V1.3 Web: /api/slips?type=Xuat — đúng 2 phiếu xuất",
+        slipsOutDoc.RootElement.GetProperty("total").GetInt32() == 2);
+    // Báo thiếu qua Web: còn hàng → stock.found=true + số tồn; tên lạ → found=false.
+    using var postResp = await http7.PostAsync($"http://localhost:18083/api/tasks/{task7.Id}/material",
+        new StringContent("{\"name\":\"Gạch men 60×60 (sửa)\",\"quantity\":2,\"unit\":\"m²\",\"shortage\":true}",
+            System.Text.Encoding.UTF8, "application/json"));
+    var postText = await postResp.Content.ReadAsStringAsync();
+    using var postDoc = System.Text.Json.JsonDocument.Parse(postText);
+    Check("V1.3 Web: báo thiếu gạch còn hàng — trả stock.found=true, stock=115 m²",
+        postResp.IsSuccessStatusCode && postDoc.RootElement.GetProperty("stock").GetProperty("found").GetBoolean() &&
+        postDoc.RootElement.GetProperty("stock").GetProperty("stock").GetDouble() == 115);
+    using var postResp2 = await http7.PostAsync($"http://localhost:18083/api/tasks/{task7.Id}/material",
+        new StringContent("{\"name\":\"Vật tư lạ chưa có\",\"quantity\":1,\"unit\":\"cái\",\"shortage\":true}",
+            System.Text.Encoding.UTF8, "application/json"));
+    var postText2 = await postResp2.Content.ReadAsStringAsync();
+    using var postDoc2 = System.Text.Json.JsonDocument.Parse(postText2);
+    Check("V1.3 Web: báo thiếu tên chưa có trong kho — stock.found=false, stock=0",
+        postResp2.IsSuccessStatusCode && !postDoc2.RootElement.GetProperty("stock").GetProperty("found").GetBoolean() &&
+        postDoc2.RootElement.GetProperty("stock").GetProperty("stock").GetDouble() == 0);
+    // WebApi không truyền InventoryService → endpoint kho trả 503 tiếng Việt.
+    using var webNoInv = new WebApi(svc7, photos7, webRoot7);
+    webNoInv.Start("http://localhost:18084/");
+    using var resp503 = await http7.GetAsync("http://localhost:18084/api/inventory");
+    var text503 = await resp503.Content.ReadAsStringAsync();
+    Check("V1.3 Web: kho chưa khởi tạo service → 503 tiếng Việt",
+        (int)resp503.StatusCode == 503 && text503.Contains("error"));
+}
 AppPaths.BaseDir = oldBase;
 
 Console.WriteLine(failures == 0 ? "\nSMOKE TEST: TẤT CẢ PASS" : $"\nSMOKE TEST: {failures} FAIL");

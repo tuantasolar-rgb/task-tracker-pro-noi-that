@@ -39,7 +39,7 @@
         <ColumnDefinition Width="200"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <!-- Sidebar 200px, 6 mục theo luồng việc (V1.2: thêm Dashboard làm mục thứ 2) -->
+      <!-- Sidebar 200px, 8 mục theo luồng việc (V1.3: thêm Kho + Phiếu kho sau Dự án, trước Cài đặt) -->
       <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
         <StackPanel Margin="0,12,0,0">
           <Button x:Name="NavToday" Content="Việc hôm nay" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today"/>
@@ -47,6 +47,8 @@
           <Button x:Name="NavKanban" Content="Bảng tiến độ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kanban"/>
           <Button x:Name="NavList" Content="Danh sách việc" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="List"/>
           <Button x:Name="NavProjects" Content="Dự án" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Projects"/>
+          <Button x:Name="NavInventory" Content="Kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Inventory"/>
+          <Button x:Name="NavSlips" Content="Phiếu kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Slips"/>
           <Button x:Name="NavSettings" Content="Cài đặt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings"/>
           <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource Yellow}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
           <TextBlock Text="Web thợ: localhost:8080" Foreground="{StaticResource TextSub}" FontSize="13" Margin="16,12,16,0" TextWrapping="Wrap"/>

@@ -1,0 +1,30 @@
+PASS  migration: bảng Materials được tạo khi mở DB 1.2.2
+PASS  migration: bảng StockSlips được tạo khi mở DB 1.2.2
+PASS  migration: index IX_StockSlips_Material có
+PASS  migration: dữ liệu cũ nguyên vẹn — 2 người dùng
+PASS  migration: dữ liệu cũ nguyên vẹn — 1 dự án
+PASS  migration: dữ liệu cũ nguyên vẹn — 4 việc
+PASS  migration: dữ liệu cũ nguyên vẹn — 5 đề xuất/báo thiếu
+PASS  migration: cột SampleBatchId được thêm vào Tasks (vòng migrate V1.1 vẫn chạy)
+PASS  FormatQty: 20,5 → "20,5" (vi-VN) hoặc "20.5" (en-US) — đúng dấu của máy
+PASS  FormatQty: 20,50 → bằng 20,5 (bỏ số 0 thừa)
+PASS  FormatQty: 2 → "2"
+PASS  FormatQty: 0,25 → 2 chữ số thập phân
+PASS  FormatQty: 100 → "100"
+PASS  mã phiếu: lần đầu NK-000001 / XK-000001
+PASS  Cần mua: Bản lề gom 4 việc → hiện 3 việc + 1 việc nữa, tổng 10 cái
+PASS  Cần mua: Gạch men 1 việc, tổng 5 m², không việc nữa
+PASS  Cần mua: đúng 2 vật tư (tên chưa có trong danh mục vẫn tính tồn = 0)
+PASS  Cần mua: Bản lề tồn 0 vẫn ở lại; Gạch tồn 100 đã ra khỏi danh sách
+PASS  mã phiếu: sau NK-000001 thì NK-000002, XK vẫn XK-000001
+PASS  tồn sau nhập: Bản lề 0 → 5
+PASS  tồn sau phiếu NK-000001 = 5 (đối chiếu hộp chi tiết phiếu)
+PASS  Cần mua: sau khi nhập đủ, danh sách trống
+PASS  phiếu xuất XK-000001, tồn 5 → 3
+PASS  xuất đúng bằng tồn (3) được phép, tồn → 0
+PASS  xuất khi tồn = 0 thì bị chặn đúng câu chữ
+PASS  kiểm tra tồn theo tên lạ → found=false, tồn 0
+PASS  kiểm tra tồn theo tên đúng như đã lưu — tồn 0
+PASS  kiểm tra tồn theo tên — chữ hoa ASCII không phân biệt
+
+V1.3 PROBE: TẤT CẢ PASS

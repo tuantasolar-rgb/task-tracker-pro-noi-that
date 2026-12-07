@@ -96,6 +96,7 @@ internal static class Program
             AppState.Tasks = svc;
             AppState.Photos = new PhotoService(svc);
             AppState.Samples = new SampleDataService(db, svc, AppState.Photos, null);
+            AppState.Inventory = new InventoryService(db, svc);
 
             // Nạp App.xaml (tài nguyên AppBg/CardBg/TextSub...) để TaskRow/MainWindow
             // chạy đúng như app thật: new App() KHÔNG nạp App.xaml — chỉ
@@ -131,6 +132,28 @@ internal static class Program
                 var w = new MainWindow();
                 if (w.Content is null) throw new InvalidOperationException("MainWindow rong sau ctor.");
                 w.RefreshAll();
+            });
+            // V1.3: màn kho mới — khởi tạo + Refresh với vật tư thật (bắt lỗi XAML
+            // StaticResource ở màn mới ngay trên CI, như vụ TodayView 07/12).
+            Check("InventoryView.Refresh voi vat tu that + loc theo ten (S3 -> S8)", () =>
+            {
+                var inv = new InventoryService(db, svc);
+                var mat = inv.AddMaterial("GACH-6060", "Gạch men 60×60", "m²", MaterialGroup.Khac, 100, 20, 5);
+                var v = new InventoryView();
+                v.Refresh();
+                if (v.Content is null) throw new InvalidOperationException("InventoryView rong sau Refresh.");
+                v.ShowForMaterial("Gạch men 60×60", overdue.Id);
+                _ = mat;
+            });
+            Check("SlipEditView khoi tao + Refresh Nhap/Xuat da chon san vat tu + viec", () =>
+            {
+                var inv = new InventoryService(db, svc);
+                var mat = inv.ListMaterials(MaterialFilter.Default).First().Material;
+                var v = new SlipEditView();
+                v.Refresh(SlipType.Nhap, mat.Id, null);
+                if (v.Content is null) throw new InvalidOperationException("SlipEditView rong sau Refresh Nhap.");
+                v.Refresh(SlipType.Xuat, mat.Id, overdue.Id);
+                if (v.Content is null) throw new InvalidOperationException("SlipEditView rong sau Refresh Xuat.");
             });
             _ = upcoming; // đã dùng để kiểm TodayFor ở trên (upc.Count == 2).
         }

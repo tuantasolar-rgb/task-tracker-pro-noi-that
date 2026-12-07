@@ -73,6 +73,8 @@ qua FCC. **Chưa test được:**
 
 **Đề xuất test (khi được duyệt):** trên máy test riêng, cài FCC từ repo chính chủ → dán key Gemini đội Research vào Admin UI (chỉ dùng Gemini, không fallback) → gọi endpoint local `http://127.0.0.1:8082/v1/chat/completions` với 1 việc code nhỏ (VD: viết hàm Python kiểm tra số điện thoại VN + 3 test, rồi chạy test kiểm chứng) → ghi kết quả pass/fail + thời gian + token. Không cài harness ở bước test này (harness cài riêng sau, khi đã duyệt).
 
+**Quyết định 07/12/2026 (Trợ lý Chủ tịch, qua Giám đốc):** KHÔNG chạy test thật trên VM này. Các đội áp dụng kết luận "áp dụng có điều kiện" trong bản đánh giá mà không chờ test thật. Test thật chỉ làm sau trên máy test riêng, khi có người có thẩm quyền đồng ý và tự dán key vào Admin UI FCC. Việc đánh giá (id 38) hoàn thành; không còn việc chờ về FCC trên VM này.
+
 ## Rủi ro đã nêu (tóm tắt)
 
 - **AGPL:** chỉ dùng nội bộ, không nhúng vào app bán.

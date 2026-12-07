@@ -106,6 +106,29 @@ public sealed class AppDb : IDisposable
                 CreatedById INTEGER NOT NULL REFERENCES Users(Id),
                 Status INTEGER NOT NULL DEFAULT 0, DeletedAtUtc TEXT,
                 RootCount INTEGER NOT NULL DEFAULT 0, DeletedCount INTEGER NOT NULL DEFAULT 0);
+            -- V1.3: kho pha 1 — danh mục vật tư + phiếu nhập/xuất (1 kho xưởng, 1 phiếu = 1 vật tư).
+            -- KHÔNG có cột SampleBatchId: không có vật tư mẫu (quyết Giám đốc V1.3-11 điểm 4).
+            CREATE TABLE IF NOT EXISTS Materials (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Code TEXT NOT NULL UNIQUE, Name TEXT NOT NULL, Unit TEXT NOT NULL DEFAULT '',
+                [Group] INTEGER NOT NULL DEFAULT 5,
+                OpeningStock REAL NOT NULL DEFAULT 0,
+                WarnLevel REAL NOT NULL DEFAULT 0, CriticalLevel REAL NOT NULL DEFAULT 0,
+                CreatedAtUtc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS StockSlips (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Code TEXT NOT NULL UNIQUE, Type INTEGER NOT NULL,
+                MaterialId INTEGER NOT NULL REFERENCES Materials(Id),
+                Quantity REAL NOT NULL, SlipDate TEXT NOT NULL,
+                TaskId INTEGER REFERENCES Tasks(Id), ReceiverId INTEGER REFERENCES Users(Id),
+                Supplier TEXT NOT NULL DEFAULT '', UnitPrice REAL,
+                Note TEXT NOT NULL DEFAULT '',
+                CreatedById INTEGER NOT NULL REFERENCES Users(Id), CreatedAtUtc TEXT NOT NULL,
+                PoCode TEXT, QuoteCode TEXT);
+            CREATE INDEX IF NOT EXISTS IX_StockSlips_Material ON StockSlips(MaterialId);
+            CREATE INDEX IF NOT EXISTS IX_StockSlips_Type ON StockSlips(Type);
+            CREATE INDEX IF NOT EXISTS IX_StockSlips_Date ON StockSlips(SlipDate);
+            CREATE INDEX IF NOT EXISTS IX_StockSlips_Task ON StockSlips(TaskId);
             """;
         cmd.ExecuteNonQuery();
 

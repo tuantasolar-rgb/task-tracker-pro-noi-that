@@ -27,6 +27,9 @@ main { padding:16px; padding-bottom:96px; }
 .chip.ChoNghiemThu { color:var(--yellow); } .chip.HoanThanh { color:var(--green); } .chip.Huy { color:var(--sub); }
 /* V1.1: chip MẪU — nền vàng #F59E0B, chữ đen #0F1117, bo 4px. */
 .chip.sample { background:#F59E0B; color:#0F1117; border-radius:4px; }
+/* V1.3: chip trạng thái tồn — vàng Tồn thấp, đỏ Nguy cấp/Hết hàng (đủ tồn không gắn chip). */
+.chip.low { color:var(--yellow); }
+.chip.critical { color:var(--red); }
 .progress { height:6px; background:var(--border); border-radius:3px; margin:10px 0; }
 .progress > div { height:6px; background:var(--cyan); border-radius:3px; }
 .actions { display:flex; gap:12px; margin-top:12px; flex-wrap:wrap; }

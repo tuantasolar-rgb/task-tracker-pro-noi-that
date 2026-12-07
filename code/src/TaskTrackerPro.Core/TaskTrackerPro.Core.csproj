@@ -9,5 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <!-- V1.3: import Excel danh mục vật tư — ClosedXML 0.105.0, LICENSE MIT đã kiểm chứng
+         (nuspec: https://licenses.nuget.org/MIT; phụ thuộc chính DocumentFormat.OpenXml 3.1.1
+         cũng MIT). Được phép dùng thương mại. Không dùng EPPlus (giấy phép Polyform). -->
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
   </ItemGroup>
 </Project>
