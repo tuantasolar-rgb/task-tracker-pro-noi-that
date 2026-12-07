@@ -1,5 +1,5 @@
 ; =============================================================================
-; Task Tracker Pro v1.2.1 — Inno Setup script
+; Task Tracker Pro v1.2.2 — Inno Setup script
 ; Build DUY NHAT tren GitHub Actions (windows-latest):
 ;   dotnet publish WPF win-x64 self-contained  ->  iscc TaskTrackerPro.iss
 ; KHONG build tren may nguoi dung, KHONG cai SDK, KHONG winget, KHONG
@@ -10,7 +10,7 @@
 ; =============================================================================
 
 #define MyAppName "Task Tracker Pro"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.2.2"
 #define MyAppPublisher "Task Tracker Pro"
 #define MyAppExeName "TaskTrackerPro.exe"
 #define MyAppId "{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}"
@@ -26,10 +26,10 @@ DefaultDirName={userpf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
 OutputDir=..\installer
-OutputBaseFilename=CaiDat-TaskTrackerPro-v1.2.1
+OutputBaseFilename=CaiDat-TaskTrackerPro-v1.2.2
 SetupIconFile=..\code\src\TaskTrackerPro.Wpf\app.ico
 UninstallDisplayIcon={app}\app\{#MyAppExeName}
-VersionInfoVersion=1.2.1.0
+VersionInfoVersion=1.2.2.0
 VersionInfoDescription={#MyAppName} - Theo doi viec thi cong noi that
 VersionInfoProductName={#MyAppName}
 Compression=lzma2/ultra

@@ -84,7 +84,10 @@ public static class ViewHelper
                 : (SolidColorBrush)Application.Current.Resources["TextSub"]
         };
         var left = new StackPanel { Children = { titleRow, sub, meta } };
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Children = { left } };
+        // 07/12/2026 — XÓA biến chết `header`: dòng cũ `new StackPanel { Children = { left } }`
+        // đã gán `left` làm con của `header`, rồi `top.Children.Add(left)` gán lại `left` cho
+        // `top` → InvalidOperationException "already the logical child" mỗi khi TodayView
+        // có việc để hiện (crash khi mở app trên máy thật 04/12, 06/12, 07/12 08:34:06).
         var top = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(StatusChip(t.Status), Dock.Right);
         top.Children.Add(StatusChip(t.Status));

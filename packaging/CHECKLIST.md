@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.1.exe — v1.2.1 (bản Inno Setup, 06/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v1.2.2.exe — v1.2.2 (bản Inno Setup, 07/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.2.1 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.2.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v1.2.2 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v1.2.2/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.2.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v1.2.2 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,26 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 1.2.2 (07/12/2026 — sửa triệt để crash khi mở app)
+
+- **Sửa lỗi gốc (ViewHelper.cs, đúng 1 dòng xóa):** bỏ biến chết `header` — dòng
+  `new StackPanel { Children = { left } }` đã gán `left` làm con của `header`, rồi
+  `top.Children.Add(left)` gán lại `left` cho `top` → InvalidOperationException
+  "already the logical child" mỗi khi TodayView có việc để hiện. Lỗi có từ 1.0.0.
+- **Phòng thủ NRE thoáng qua (MainWindow.xaml.cs):** `RefreshUserPicker()` kiểm tra
+  null (UserPicker / AppState.Tasks) rồi mới gán ItemsSource — nếu null thì ghi log
+  rõ bên nào null và bỏ qua chọn người dùng, app vẫn mở.
+- **Test hồi quy mới `tests/WpfSmokeTest/` (5 check):** TaskRow + TodayView.Refresh +
+  MainWindow ctor với việc thật ở cả 4 nhóm (quá hạn / hôm nay / sắp tới / chờ
+  nghiệm thu). Chỉ chạy thật trên Windows (CI).
+- **CI Verify:** thêm bước chạy WpfSmokeTest + mở app thật 15 giây sau khi cài
+  (không chỉ --selfcheck) rồi mới gỡ — lần chạy thật đầu tiên của WpfSmokeTest
+  là CI bản này; nếu bước đó đỏ thì dừng đóng gói.
+- Kiểm thử độc lập kết luận ĐẠT (build 0/0, WpfSmokeTest build 0/0, SmokeTest
+  111/111, DashboardWebProbe 27/27, quét lại toàn bộ Views sạch).
+- Ghi nhận để vòng sau (không chặn 1.2.2): N2 `DockPanel.SetDock` thừa trong
+  TaskRow (tạo 1 chip rồi bỏ, có từ 1.0.0, không crash) — sửa ở vòng polish sau.
 
 ## ĐÃ SỬA ở 1.2.1 (06/12/2026 — sửa ghi log để chẩn đoán crash khi mở app)
 

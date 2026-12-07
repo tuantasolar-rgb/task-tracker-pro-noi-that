@@ -24,9 +24,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         AppState.Main = this;
-        UserPicker.ItemsSource = AppState.Tasks.ListUsers();
-        UserPicker.DisplayMemberPath = "Name";
-        UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
+        RefreshUserPicker();
         Show("Today");
         RefreshSaveStatus();
         // V1.1: banner đợt mẫu đang bật phải hiện ngay khi mở app (trước đây chỉ
@@ -34,10 +32,29 @@ public partial class MainWindow : Window
         RefreshSampleBanner();
     }
 
+    /// <summary>07/12/2026 — phòng thủ lỗi thoáng qua (1 lần, 08:34:01, bản 1.2.1):
+    /// UserPicker null sau InitializeComponent nên dòng gán ItemsSource ném
+    /// NullReferenceException ở MainWindow.xaml.cs:27. Không tìm được đường code xác định
+    /// nào gây ra: AppState.Tasks luôn được gán trong StartApp trước khi DoStartup tạo
+    /// MainWindow (cùng code chạy lại 5 giây sau thì qua được dòng 27); cùng BAML, cùng
+    /// dữ liệu, cùng máy — chỉ xảy ra đúng 1 lần trong 5 lần mở. Nếu tái hiện, app vẫn mở
+    /// (chỉ mất chọn người dùng ở thanh trên) và log ghi rõ bên nào null để chẩn đoán tiếp.
+    /// Không dùng ở đây để giấu lỗi thật: Tasks null vẫn để lộ ở Show() ngay sau đó.</summary>
+    private void RefreshUserPicker()
+    {
+        if (UserPicker is null || AppState.Tasks is null)
+        {
+            App.LogStartupError($"MainWindow: UserPicker null={UserPicker is null}, AppState.Tasks null={AppState.Tasks is null} sau InitializeComponent — bỏ qua chọn người dùng (app vẫn mở).");
+            return;
+        }
+        UserPicker.ItemsSource = AppState.Tasks.ListUsers();
+        UserPicker.DisplayMemberPath = "Name";
+        UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
+    }
+
     public void RefreshAll()
     {
-        UserPicker.ItemsSource = AppState.Tasks.ListUsers();
-        UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
+        RefreshUserPicker();
         RefreshSaveStatus();
         RefreshSampleBanner();
         (_today as IRefreshable)?.Refresh();

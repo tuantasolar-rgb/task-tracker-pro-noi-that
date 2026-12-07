@@ -42,6 +42,41 @@
 > hoàn thành, đúng 10 mục 7.1, mã TT-000001) và đang chờ kiểm thử lại —
 > **V1 đóng băng, không thêm tính năng mới vào V1.** Mọi đề xuất mới vào
 > V1.2 hoặc V2. "Mẫu việc" và "ghi chú thay đổi" đã chốt để V2 (02/12).
+>
+> **Mẫu deep-dive đối thủ — recon chuẩn (Giám đốc duyệt 07/12/2026, từ
+> thử nghiệm replica-skill trên Fieldwire; file thử nghiệm:
+> `THU-NGHIEM-replica-skill.md`). Dùng cho mỗi đợt deep-dive 1 đối
+> thủ (không thay lịch quét tin hằng tháng):**
+> 1. **Bảng nguồn** — help/docs, pricing, changelog, store listing,
+>    video walkthrough công khai, trang hãng, API docs công khai; kèm
+>    URL từng dòng.
+> 2. **Màn hình S01...** — màn, cách tới, mục đích, thành phần chính,
+>    trạng thái (trống / đang tải / đã điền / lỗi / mobile).
+> 3. **Luồng F01...** — mục tiêu, màn hình đi qua, đếm bước happy path
+>    (con số để so khi làm tính năng tương tự), edge case.
+> 4. **Components lặp lại** — nút, bảng, modal, badge trạng thái...
+> 5. **Data model suy ra** — thực thể, trường, quan hệ, bằng chứng, độ
+>    tin cậy; đoán thì ghi là đoán. Độ tin cậy Gemini tự đánh phải hạ
+>    1 bậc nếu chưa kiểm chứng (Gemini không duyệt web).
+> 6. **Ma trận tính năng** — tính năng, nhóm, ưu tiên must / should /
+>    could, ghi chú cho Task Tracker Pro.
+> 7. **Skip-list** — không được / không nên clone + lý do.
+> 8. **Size S/M/L/XL + 3 phần khó nhất.**
+> 9. **Đào review** (mức 20 trích dẫn: G2, Capterra, Play/App Store,
+>    Reddit) — xếp 3 danh sách: ghét gì / thiếu gì / chưa ai giải quyết
+>    (góc định vị); kèm kế hoạch sửa cho Task Tracker Pro. Chỉ làm
+>    100+ khi đối thủ là đầu vào trực tiếp cho V1.2/V2.
+>
+> **Quy tắc bắt buộc khi deep-dive:**
+> - Luôn có **lượt kiểm chứng bằng tìm kiếm** (trang help + pricing +
+>   listing) vì Gemini không duyệt web nên bỏ sót tính năng (Fieldwire:
+>   bỏ ~15 tính năng: forms, RFI, submittal, change order, budget...).
+> - Review: **trích dẫn nguyên văn + link**, không bịa review. Chủ đề
+>   <3 review hoặc 1 nguồn = **MỎNG**, ghi rõ là mỏng, không trình
+>   thành xu hướng. Nguồn tổng hợp thứ cấp ghi rõ là thứ cấp.
+> - Chỉ học tính năng/luồng kiểu clean-room; không copy code/asset/
+>   nội dung app gốc; không cào sau đăng nhập/paywall/captcha; không
+>   clone app đem bán.
 
 ---
 
@@ -830,6 +865,247 @@ Pro.** Từ nay không viện dẫn dự án cũ nữa.
 
 ---
 
+## Đợt 5 — 07/12/2026 (deep-dive Buildertrend theo mẫu recon chuẩn + phát hiện phụ Fieldwire)
+
+> **Phương pháp:** mẫu recon chuẩn ở đầu file (Giám đốc duyệt 07/12).
+> Gemini (`gemini-3.5-flash-lite`) làm khung recon, sau đó kiểm chứng
+> bằng tìm kiếm (trang hãng, trang tính năng, G2, Capterra, bài tổng
+> hợp). Đào review mức 20 trích dẫn (G2, Capterra, bài tổng hợp thứ
+> cấp ghi rõ là thứ cấp).
+
+### 5.1 Buildertrend — deep-dive recon
+
+**Chọn trước ClickUp vì sát thi công nội thất hơn** (quản lý dự án nhà
+ở/sửa chữa: lịch, ngân sách, cổng khách, phát sinh). Đối thủ đã biết
+từ Đợt 1 (cổng khách + duyệt change order bằng số; giá công khai cuối
+$339–$829/tháng — nay đã lỗi thời, xem mục giá bên dưới).
+
+**Bảng nguồn (đã kiểm chứng):** buildertrend.com (trang tính năng +
+cổng khách); projectmanager.com (danh sách tính năng + 3 gói);
+list.solar + connecteam (tính năng, AI 2025–2026); G2 (232 review,
+4.3/5); Capterra (1.461 review CA / 665 IL; Software Advice 2.486
+review, 4.5/5; Trustpilot chỉ 8 review, 2.4/5 — mẫu quá nhỏ, không
+dùng làm căn cứ chính).
+
+**Màn hình (Gemini nêu 4, đã kiểm chứng bổ sung):** S01 Dashboard dự
+án (tài chính + tiến độ + thông báo); S02 Lịch trình / Gantt; S03
+Phát sinh (Change Orders); S04 Cổng khách (timeline rút gọn, album
+ảnh, duyệt chọn mẫu). **Bổ sung đã kiểm chứng có qua trang tính năng
+hãng:** Daily Logs (nhật ký + ảnh + thời tiết), Budget/Invoices/Bills
+(dự toán, hóa đơn, thanh toán), Selections (chọn vật liệu + hạn mức +
+ký duyệt), Documents/Files, Messages, Time Clock (chấm công GPS +
+geofencing), Lead/CRM, Warranties. Web app có 5 khu vực cấp cao:
+Sales, Jobs, Project Management, Files, Messaging.
+
+**Luồng (Gemini):** F01 lên lịch + phân công thợ (S01 → S02 → thêm
+việc → ngày bắt đầu/kết thúc → giao thợ → lưu; edge: thợ trùng lịch,
+ngày kết thúc trước ngày bắt đầu); F02 tạo + duyệt phát sinh khi khách
+đổi mẫu (S01 → S03 → tạo mới → mô tả + chi phí → gửi khách duyệt;
+edge: khách không đồng ý giá). **F03 suy ra từ trang cổng khách hãng
+(chưa quan sát trực tiếp):** khách duyệt selection/phát sinh + thanh
+toán trên portal (S04 → xem → ký → trả tiền).
+
+**Components (Gemini):** thanh Gantt, thẻ tóm tắt tài chính, badge
+duyệt (Đã duyệt/Từ chối/Đang chờ), ô chọn mẫu kèm ảnh nhỏ.
+
+**Data model suy ra (độ tin cậy đã hạ 1 bậc theo quy tắc mới — Gemini
+không duyệt web):** Project (id, tên, khách, ngân sách, ngày bắt
+đầu/kết thúc) — Trung bình; Schedule Task (id, project_id, tên, ngày
+bắt đầu/kết thúc, người phụ trách, trạng thái) — Trung bình; Change
+Order (id, project_id, mô tả, chi phí, trạng thái) — Thấp (đoán);
+Client Selection (id, project_id, hạng mục, lựa chọn, trạng thái
+duyệt) — Thấp (đoán). Bổ sung (suy ra từ tính năng hãng, Thấp, đoán):
+DailyLog, Invoice, Document, TimeEntry.
+
+**Ma trận tính năng — đã kiểm chứng:**
+
+| Tính năng | Nhóm | Ưu tiên cho Task Tracker Pro | Ghi chú |
+|---|---|---|---|
+| Lịch trình Gantt (phụ thuộc, critical path, baseline, đồng bộ lịch) | Tiến độ | Must — V1.2 | Đợt 1 đã đề xuất lịch chung V1.2; thêm phụ thuộc/baseline ở V2 |
+| Daily Logs (nhật ký + ảnh + thời tiết + báo trễ) | Hiện trường | Should — V1.2 | Nhật ký ngày = dạng báo cáo tiến độ theo ngày |
+| Quản lý phát sinh (Change Orders) | Tài chính | Should — V2 | Chính là "ghi chú thay đổi" đã chốt V2 (Đợt 4) |
+| Báo giá/đề xuất (Estimates/Proposals) | Tài chính | Must — V2 | Báo giá V2 pha 1 (Đợt 4); Buildertrend tách Proposals và Estimates thành 2 module gây nhập trùng — bài học: gộp 1 luồng |
+| Ngân sách + chi phí thực tế (Budget, estimate-vs-actual) | Tài chính | Should — V2 | Cần dữ liệu báo giá (Đợt 4) |
+| Selections (chọn vật liệu + hạn mức + ký duyệt) | Khách | Could — V2.1 | Khách nội thất hay đổi mẫu; làm đơn giản, không portal cloud |
+| Hóa đơn + thanh toán online | Tài chính | Skip thanh toán online; hóa đơn để V2 | Thu tiền mặt/chuyển khoản là đủ cho xưởng VN |
+| Cổng khách (Client Portal) | Khách | Skip — cloud | Không làm portal cloud; Web thợ V1 đã là kênh nội bộ |
+| Cổng thầu phụ (Sub Portal) | Đội | Skip | Thợ dùng Web V1, không cần tài khoản phức tạp |
+| Chấm công GPS + geofencing | Nhân sự | Could — V2.1 | Chỉ khi cần tính giờ vào ngân sách |
+| Lead/CRM + bán hàng | Bán hàng | Skip | Ngoài phạm vi quản lý thi công |
+| Bảo hành (Warranties) | Sau bàn giao | Could — V2.1 | |
+| Quản lý tài liệu + tin nhắn | Tài liệu | Could — V2 | Ảnh/file đã có V1; tin nhắn dùng kênh sẵn có |
+| AI (AI Client Updates, AI Bill Capture, AI Plans, AI Submittals) | AI | Chỉ theo dõi | Cần cloud; không chạy offline |
+| Tổ chức file/ảnh (tìm lại được) | Tài liệu | Must — đã có V1 | Bài học: ảnh tải sai chỗ là tìm không ra (review G2) |
+
+**Skip-list:** cổng khách cloud, thanh toán online, Lead/CRM, AI
+cloud — lý do: cần server/cloud, trái offline-first, ngoài phạm vi
+quản lý thi công nội bộ.
+
+**Size:** XL toàn bộ Buildertrend; thu gọn (lịch + phát sinh + báo
+giá) thì L (Gemini — đồng ý). **3 phần khó nhất (Gemini — đồng ý):**
+Gantt trên WPF (không có thư viện Gantt cao cấp sẵn, phải tự viết
+Custom Control); liên kết phát sinh với tổng chi phí dự án cho khớp
+số trên SQLite; tránh xếp 1 thợ trùng lịch 2 nơi cùng lúc.
+
+**Giá — kiểm chứng lại, CÓ THAY ĐỔI so với Đợt 1:** Buildertrend
+**bỏ công bố giá trong 2026, chuyển sang báo giá theo doanh thu xây
+dựng hằng năm** (điền form → gặp sale → báo giá). Gói công khai cuối
+(late 2024): Essential $449/tháng trả năm ($499 trả tháng), Advanced
+$719 ($799), Complete $989 ($1.099). Ước tính bên thứ ba 2026:
+$339–$1.099/tháng (nguồn: werxapp, submittal.io, toolsvine — kiểm
+chứng trang giá hãng 28/11/2026). **Một giá cho cả công ty, không
+tính theo người** (unlimited users) — khác Fieldwire tính theo đầu
+người. Kèm: hợp đồng tối thiểu 1 năm, phí setup $400–$1.500+, tự động
+gia hạn có tăng giá sẵn tới 10%, không hoàn tiền; hỗ trợ Tier 1
+$100/tháng hoặc Tier 2 $300/tháng; phí thanh toán thẻ 2,99%, ACH $15.
+Nguồn: https://www.werxapp.com/compare/buildertrend/ ,
+https://submittal.io/blog/buildertrend-pricing ,
+https://toolsvine.com/blog/best-software-for-commercial-contractors-2026/
+— giá cũ $339–$829/tháng ở Đợt 1 đã lỗi thời, lấy mức này thay thế.
+
+### 5.2 Buildertrend — đào review thật (mức 20 trích dẫn)
+
+**Mẫu:** ~20 trích dẫn nguyên văn trực tiếp (G2 ~12, Capterra ~8) +
+2 bài tổng hợp thứ cấp (ressiosoftware, getonecrew — ghi rõ là thứ
+cấp, trích lại review Capterra có tên người). G2: 232 review, 4.3/5.
+Chưa đạt 100+ review thô — đủ xếp chủ đề (xem quy tắc ở đầu file).
+
+**A. Người dùng ghét gì:**
+
+1. **Giá cao + hợp đồng năm + gia hạn không báo trước, từ chối hoàn
+   tiền — VỮNG (G2 + Capterra, nhiều review):** Sam L., Director, 0/5,
+   07/11/2026: "We were charged $7,428.97 for another year of
+   subscription without any prior warning or renewal notification...
+   Buildertrend refused to refund the payment, insisting that we were
+   committed to a two-year contract." Amber A., Owner, 0/5, 28/09/2026:
+   "After being a long-term customer, I was strong armed in de signing
+   an annual contract... I have to pay almost $1000 a month through the
+   end of May because of the contract." Capterra, 28/09/2026, 1.0: "I
+   felt pressured to sign because I was told our pricing was increasing
+   and that signing would keep our current rate... They refused and are
+   requiring us to stay under contract through May 2027." Shaun V.,
+   5/5, G2: "I think Buildertrend is expensive. Although it is one of
+   the best tools in the industry, I believe it may be overpriced."
+   G2 tự đếm: expensive 4 lượt. Link:
+   https://www.g2.com/products/buildertrend/reviews?filters%5Bnps_score%5D%5B%5D=1 ,
+   https://www.capterra.ca/software/70092/buildertrend?page=2&countries[]=us
+2. **Học khó / quá nhiều tính năng / giao diện cồng kềnh — VỮNG (G2 +
+   Capterra):** Capterra, 10/10/2026, 4.0: "Steep Learning Curve &
+   Clunky Interface: Navigating the platform can feel tedious and
+   redundant, requiring multiple clicks and deep menus to complete basic
+   tasks." Capterra, 08/04/2026, 5.0: "The main drawback of
+   Buildertrend is that it can be overwhelming at first due to the sheer
+   number of features and options." G2 tự đếm: complexity 3 lượt,
+   learning curve 2 lượt. Link như trên +
+   https://www.capterra.co.il/software/70092/buildertrend?company_size[]=B
+3. **Cập nhật liên tục đổi giao diện/tính năng, mất chức năng cũ,
+   không auto-save — VỮNG (G2 + Capterra):** Kari S., 1.5/5, G2: "The
+   software update at the end of last year really messed everything up.
+   There is no auto-save; then, when you press save five times and try
+   to close a window, it still says there are unsaved changes. There
+   are no shortcut keys for save, ok, cancel, NO CTRL F, so much time
+   is wasted scrolling through the windows. Windows aren't movable or
+   resizeable" + "The format of the proposals used to be very
+   streamlined and easy to customize... Now there is no way to show the
+   totals of sub groups or to even make sub groups at all, and the
+   formatting of the line items is big, bulky, looks terrible and can't
+   be customized!" G2: "Frequent updates that change features I have
+   been using"; "The hardest part is they are always changing things".
+   Capterra 10/10/2026: "lack of modern quality-of-life features like
+   reliable auto-save functionality". G2 tự đếm: update issues 2 lượt.
+4. **Thợ/thầu phụ không chịu dùng app — VỮNG (Capterra, qua tổng hợp
+   thứ cấp Ressio — trích lại review Capterra có tên):** Ben T., PM
+   sửa chữa: "not all subcontractors were fast to transition to the
+   app"; Salina T., điều phối: "the adoption of the technology would be
+   challenging for our labour force that was used to paper". Nguồn:
+   https://www.ressiosoftware.com/blog/buildertrend-reviews-what-builders-say
+   (thứ cấp — chưa đọc trực tiếp trang Capterra của 2 review này).
+5. **Chậm / lag, không xuất PDF trực tiếp, tùy biến hạn chế — TRUNG
+   BÌNH (G2, nhiều review ngắn):** Eduardo R., 2/5, 20/05/2026: "The
+   slow loading speed and the lack of manageability are my main issues."
+   G2: "No direct option to export the report in pdf. Sometimes it
+   lags"; "Sometimes when you want to be more free to customize, you
+   can't." G2 tự đếm: file organization 1 lượt ("photos uploaded
+   incorrectly become hard to locate").
+6. **Khó xuất dữ liệu khi rời đi (khóa dữ liệu) — MỎNG (1 review
+   Capterra, nhưng chi tiết + khớp chủ đề hợp đồng ở A1):** 04/12/2025,
+   2.0: "it's extremely difficult to export your information if you
+   ever decide to leave... there is no simple or bulk way to download
+   years' worth of files, photos, proposals, and customer information...
+   I've been forced to continue paying for a platform I'm no longer
+   actively using simply because I need access to my historical project
+   data." Ghi là mỏng theo luật skill.
+7. **Nhập liệu trùng lặp / Proposals và Estimates tách rời — MỎNG (1
+   review G2):** "Proposals and Estimates are separate modules. You can
+   import proposals to estimates, but not if you want to template any of
+   your allowances or selections. Basically, no matter what you do,
+   you're stuck doing a bunch of manual entry every time you set up a
+   new job. Also lots of duplicate entry with allowances and
+   selections." + "Having to set up a new account for repeat customers
+   instead of combining for a second job." Ghi là mỏng.
+8. **Lịch trình đơn giản, không đủ cho việc phức tạp — MỎNG (1 review
+   Capterra, qua tổng hợp thứ cấp OneCrew):** Dillon B., PM, 07/04/2026:
+   "scheduling function works but stays very simple, and it would not
+   allow for the complexity needed on larger commercial projects."
+   Nguồn:
+   https://www.getonecrew.com/post/buildertrend-reviews (thứ cấp).
+   Lưu ý cho mình: đội nhỏ thì lịch đơn giản là ưu điểm, nhưng phải có
+   phụ thuộc/mốc khi việc lớn dần.
+9. **Tích hợp hạn chế — MỎNG (1 review Capterra, qua OneCrew):**
+   Michael D., COO, 08/03/2026: "Not being able to link a job page to
+   an ERP or another CRM, in his words, is a huge opportunity lost."
+
+**B. Người dùng xin thêm:** auto-save đáng tin + phím tắt (A3); xuất
+dữ liệu hàng loạt 1 chạm (A6); tổng theo nhóm con + định dạng báo giá
+tùy biến (A3); gộp tài khoản khách quen (A7); xuất PDF trực tiếp (A5);
+tích hợp AI tốt hơn (Capterra 28/09/2026: "I wish it had better AI
+integration").
+
+**C. Chưa ai giải quyết (góc định vị):** xưởng nhỏ bị khóa vào hợp
+đồng năm + giá báo kín + tăng giá khi gia hạn, dữ liệu khó lấy ra,
+thợ giấy không chịu đăng nhập app. **Góc định vị cho Task Tracker
+Pro:** "Cho xưởng nội thất nhỏ ghét hợp đồng năm, giá báo kín và dữ
+liệu bị khóa — Task Tracker Pro mua một lần, dữ liệu SQLite nằm trên
+máy mình, thợ dùng Web không cần tài khoản phức tạp." Bằng chứng: A1
+(nhiều review, 2 nguồn) + A4 + A6 (mỏng).
+
+**Kế hoạch sửa cho Task Tracker Pro (top 8):**
+
+| # | Sửa gì | Cỡ | Bằng chứng |
+|---|---|---|---|
+| 1 | Không hợp đồng năm, không gia hạn tự động, giá công khai một lần | S — đã có (bán key một lần) | A1 |
+| 2 | Auto-save + phím tắt + cửa sổ tùy biến được (không bẫy "unsaved changes") | S/M — V1.2 polish | A3 |
+| 3 | Xuất dữ liệu đầy đủ 1 chạm + xuất PDF báo cáo trực tiếp | S/M — V1.2 | A6 (mỏng) + A5 |
+| 4 | Báo giá 1 luồng (không tách Proposals/Estimates), hạng mục theo nhóm có tổng nhóm | M — V2 báo giá | A7 (mỏng) + A3 |
+| 5 | Tạo việc/dự án từ mẫu, không nhập trùng (mẫu việc V2, mẫu dự án) | S/M — V2 | A7 (mỏng) |
+| 6 | Thợ dùng Web đơn giản, không bắt đăng nhập phức tạp | S — đã có V1 Web | A4 |
+| 7 | Lịch có phụ thuộc + mốc/baseline (V1.2 lịch chung, thêm phụ thuộc ở V2) | M — V1.2/V2 | A8 (mỏng) |
+| 8 | Xuất Excel cho kế toán (không cần ERP) | S — V1.2 | A9 (mỏng) |
+
+**Kết luận deep-dive Buildertrend:** recon qua Gemini lại bỏ sót
+~10 tính năng (daily logs, estimates/proposals, budget/invoices,
+selections chi tiết, sub portal, time clock, lead/CRM, warranties,
+AI) — xác nhận lần 2 quy tắc "luôn kiểm chứng bằng tìm kiếm". Bài học
+lớn nhất cho V2 báo giá: **gộp Proposals + Estimates thành 1 luồng,
+hạng mục theo nhóm có tổng nhóm** (tránh lỗi nhập trùng của
+Buildertrend); và **auto-save + xuất dữ liệu 1 chạm** là 2 tính năng
+rẻ nhưng người dùng nhắc nhiều nhất.
+
+### 5.3 Phát hiện phụ — Fieldwire (từ thử nghiệm replica-skill 07/12)
+
+- **AI "Field Intelligence" (10/2026):** hỏi đáp trên dữ liệu dự án
+  (ai làm việc gì, hệ thống nào đã duyệt), tạo việc bằng giọng nói,
+  gợi ý làm rõ RFI, chuyển cập nhật nói thành báo cáo có cấu trúc,
+  biến vấn đề trên form thành việc có người phụ trách. Cần cloud —
+  chỉ theo dõi, không làm.
+- **Giá Fieldwire kiểm chứng lại:** trả năm Basic $0 (5 người, 3 dự
+  án, 100 tờ), Pro $39, Business $64, Business Plus $89 mỗi
+  người/tháng — đúng như Đợt 1. Trả tháng: $54 / $79 / $104 (theo help
+  center hãng). Lưu ý: bảng so sánh G2 ghi Business tháng là $74 —
+  sai so với help center ($79), lấy help center làm chuẩn. Nguồn:
+  https://help.fieldwire.com/hc/en-us/articles/202634054-Fieldwire-Pricing-and-Overages ,
+  https://www.workyard.com/compare/fieldwire-review
+
 ## Đang theo dõi tiếp (chưa có phát hiện mới — chỉ để không quên)
 
 - Giá ClickUp gói Max mới + giá Brain² sau khi rời gói miễn phí.
@@ -853,6 +1129,9 @@ Pro.** Từ nay không viện dẫn dự án cũ nữa.
   với danh mục biểu đồ/lọc ở Đợt 4 xem còn thiếu gì.
 - Ký điện tử ở VN (pháp lý, chữ ký số) — nghiên cứu riêng trước khi
   làm báo giá pha 2 (V2.1).
+- Buildertrend: giá đã chuyển sang báo giá theo doanh thu (2026) — theo
+  dõi có công bố lại giá không; AI Bill Capture / AI Plans có xuống
+  gói thấp không.
 - ClickUp Artifacts (4.11, 04/12): thuộc gói nào, có xuống gói miễn
   phí không — để biết xu hướng "AI tạo dashboard" có rẻ dần không.
 - Procore: các mục ghi "Available December 15" có chạy thật ngày
@@ -862,7 +1141,4 @@ Pro.** Từ nay không viện dẫn dự án cũ nữa.
 
 ---
 
-*Cập nhật cuối: 06/12/2026 (Đợt 4 — lệnh Chủ tịch: thêm dashboard động,
-xuất nhập kho, báo giá hợp đồng; dashboard V1.2 chi tiết, kho V1.3 pha 1,
-báo giá/hợp đồng V2 pha 1). Đợt sau ghi tiếp xuống dưới, không xóa đợt
-cũ.*
+*Cập nhật cuối: 07/12/2026 (Đợt 5 — deep-dive Buildertrend theo mẫu recon chuẩn + phát hiện phụ Fieldwire AI/giá. Đợt sau ghi tiếp xuống dưới, không xóa đợt cũ.*
