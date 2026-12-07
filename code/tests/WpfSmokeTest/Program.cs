@@ -98,8 +98,11 @@ internal static class Program
             AppState.Samples = new SampleDataService(db, svc, AppState.Photos, null);
 
             // Nạp App.xaml (tài nguyên AppBg/CardBg/TextSub...) để TaskRow/MainWindow
-            // chạy đúng như app thật. Không gọi Run() nên StartupUri không tạo cửa sổ.
-            _ = new App();
+            // chạy đúng như app thật: new App() KHÔNG nạp App.xaml — chỉ
+            // InitializeComponent() (mà Main tự sinh gọi trước Run()) mới nạp.
+            // Không gọi Run() nên StartupUri không tạo cửa sổ.
+            var app = new App();
+            app.InitializeComponent();
 
             Check("TaskRow voi viec that (qua han) — loi 1 cu no o day", () =>
             {
