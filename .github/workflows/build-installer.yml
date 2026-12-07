@@ -167,7 +167,7 @@ jobs:
             throw 'App that ghi log loi khoi dong trong 15 giay dau (xem log o tren).'
           }
           if ($appProc.HasExited) { throw 'App that thoat trong 15 giay dau (crash khi mo).' }
-          Write-Output "App that dang chay sau 15 giay (PID $($appProc.Id)) — mo app OK."
+          Write-Output "App that dang chay sau 15 giay (PID $($appProc.Id)) - mo app OK."
           try { Stop-Process -Id $appProc.Id -Force } catch { Write-Output 'Khong tat duoc app (da thoat?).' }
           Start-Sleep -Seconds 3
           & "$installDir\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
