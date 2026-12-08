@@ -15,8 +15,12 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+  
 jobs:
-  build:
+  quality-gate:
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -26,12 +30,46 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.x'
+          cache: true
+          cache-dependency-path: 'code/**/*.csproj'
+
+      - name: Restore app.ico from repo
+        shell: powershell
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content packaging/app.ico.b64 -Raw).Trim())
+          [IO.File]::WriteAllBytes('code/src/TaskTrackerPro.Wpf/app.ico', $bytes)
+          $magic = [IO.File]::ReadAllBytes('code/src/TaskTrackerPro.Wpf/app.ico')[0..3]
+          if (-not (($magic[0] -eq 0) -and ($magic[1] -eq 0) -and ($magic[2] -eq 1) -and ($magic[3] -eq 0))) { throw 'app.ico khong dung dinh dang ICO' }
+
+      - name: Format check
+        run: dotnet format code/TaskTrackerPro.sln --verify-no-changes
+
+      - name: Build with warnings as errors
+        run: dotnet build code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj -c Release --warnaserror
+
+      - name: Vulnerable packages scan
+        run: dotnet list code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj package --vulnerable --include-transitive
+
+  build:
+    needs: quality-gate
+    timeout-minutes: 15
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+          cache: true
+          cache-dependency-path: 'code/**/*.csproj'
 
       - name: Mark progress
         shell: powershell
         run: |
           'checkout-ok' | Out-File -FilePath build-progress.txt -Encoding utf8
-
+  
       - name: Restore app.ico from repo
         shell: powershell
         run: |
