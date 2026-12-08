@@ -142,6 +142,10 @@ public partial class App : Application
         AppState.Photos = new PhotoService(AppState.Tasks);
         // V1.1: dữ liệu mẫu dùng ảnh giữ chỗ do WPF render tại chỗ (không ảnh thật).
         AppState.Samples = new SampleDataService(db, AppState.Tasks, AppState.Photos, SamplePlaceholderImage.Create);
+        // O1 (V2-13): quét dọn file ảnh mẫu mồ côi (app chết giữa commit → xóa file ở lần xóa đợt mẫu trước).
+        // Chạy phòng thủ: lỗi quét chỉ ghi log, không chặn mở app (Q4).
+        try { AppState.Samples.SweepOrphanSamplePhotos(); }
+        catch (Exception ex) { LogStartupError("Quét dọn ảnh mẫu mồ côi lỗi: " + FormatExceptionChain(ex)); }
         // V1.3: dịch vụ kho — truyền vào WebApi như DashboardService ở V1.2 (không truyền
         // thì endpoint kho trả 503).
         AppState.Inventory = new InventoryService(db, AppState.Tasks);

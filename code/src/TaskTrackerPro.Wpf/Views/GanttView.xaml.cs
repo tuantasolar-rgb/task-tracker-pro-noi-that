@@ -214,8 +214,10 @@ public partial class GanttView : UserControl, IRefreshable
     private void UpdateBaseline_Click(object sender, RoutedEventArgs e)
     {
         if (ProjectPicker.SelectedItem is not ComboBoxItem sel || sel.Tag is not long projectId) return;
-        if (MessageBox.Show("Cập nhật baseline sẽ thay toàn bộ baseline cũ bằng ngày hiện tại của các việc. Tiếp tục?",
-                "Cập nhật baseline", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        // N10 (V2-13): hộp xác nhận riêng thay MessageBox (MessageBox không đổi được nhãn nút).
+        var dlg = new BaselineConfirmDialog();
+        dlg.Owner = Window.GetWindow(this);
+        if (dlg.ShowDialog() != true) return;
         ViewHelper.Run(() =>
         {
             Gantt.SetBaseline(projectId);

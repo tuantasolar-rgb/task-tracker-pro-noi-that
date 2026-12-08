@@ -19,6 +19,10 @@ public partial class BomView : UserControl, IRefreshable
     private long? _quoteId;
     private QuoteDetail? _detail;
     private bool _locked;
+    // N9 (V2-13): ô chọn vật tư + lựa chọn trước đó (để hủy hộp thì về đúng chỗ cũ).
+    private ComboBox? _matBox;
+    private long? _prevMatId;
+    private bool _reloadingMatBox;
 
     public BomView() => InitializeComponent();
 
@@ -91,10 +95,10 @@ public partial class BomView : UserControl, IRefreshable
             foreach (var it in d.Items)
                 itemBox.Items.Add(new ComboBoxItem { Content = $"{it.Description} ({MoneyFormat.Vnd(it.Amount)})", Tag = it.Id });
             itemBox.SelectedIndex = 0;
-            var matBox = new ComboBox { Width = 260, Margin = new Thickness(0, 0, 8, 0) };
-            foreach (var m in Inv.ListMaterials(new MaterialFilter()).Select(x => x.Material))
-                matBox.Items.Add(new ComboBoxItem { Content = $"{m.Code} — {m.Name} ({m.Unit})", Tag = m.Id });
-            if (matBox.Items.Count > 0) matBox.SelectedIndex = 0;
+            var matBox = new ComboBox { Name = "MatBox", Width = 260, Margin = new Thickness(0, 0, 8, 0) };
+            _matBox = matBox;
+            PopulateMatBox(null);
+            matBox.SelectionChanged += MatBox_SelectionChanged;
             var qtyBox = new TextBox { Width = 90, Text = "1", Margin = new Thickness(0, 0, 8, 0) };
             row.Children.Add(itemBox); row.Children.Add(matBox); row.Children.Add(qtyBox);
             row.Children.Add(ViewHelper.ActionButton("Thêm dòng BOM", () => ViewHelper.Run(() =>
@@ -152,6 +156,63 @@ public partial class BomView : UserControl, IRefreshable
             needsCard.Children.Add(line);
         }
         Body.Children.Add(Card(needsCard));
+    }
+
+    // N9 (V2-13): nạp lại danh sách vật tư vào ô chọn S13 (kèm mục
+    // "＋ Thêm vật tư mới…" ở cuối). selectId: chọn sẵn vật tư đó; null = chọn vật tư
+    // đầu tiên nếu có; không có vật tư nào thì để trống (không chọn sẵn mục thêm mới,
+    // để người dùng bấm vào mới mở hộp).
+    private void PopulateMatBox(long? selectId)
+    {
+        if (_matBox is null) return;
+        _reloadingMatBox = true;
+        try
+        {
+            _matBox.Items.Clear();
+            var materials = Inv.ListMaterials(new MaterialFilter()).Select(x => x.Material).ToList();
+            foreach (var m in materials)
+                _matBox.Items.Add(new ComboBoxItem { Content = $"{m.Code} — {m.Name} ({m.Unit})", Tag = m.Id });
+            _matBox.Items.Add(new ComboBoxItem { Content = "＋ Thêm vật tư mới…", Tag = null });
+            ComboBoxItem? sel = null;
+            if (selectId is not null)
+                sel = _matBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is long id && id == selectId.Value);
+            sel ??= materials.Count > 0 ? (ComboBoxItem)_matBox.Items[0] : null;
+            _matBox.SelectedItem = sel;
+            _prevMatId = sel?.Tag as long?;
+        }
+        finally { _reloadingMatBox = false; }
+    }
+
+    /// <summary>N9 (V2-13): chọn mục "＋ Thêm vật tư mới…" thì mở ngay MaterialDialog
+    /// của S8. Lưu xong nạp lại ô chọn + chọn sẵn vật tư vừa thêm; hủy thì về lựa chọn trước đó.</summary>
+    private void MatBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_reloadingMatBox) return;
+        if (sender is not ComboBox box || box.SelectedItem is not ComboBoxItem sel) return;
+        if (sel.Tag is long id)
+        {
+            _prevMatId = id;
+            return;
+        }
+        // Mục "＋ Thêm vật tư mới…" (Tag null) — không bao giờ coi là vật tư.
+        var dlg = new MaterialDialog(null);
+        dlg.Owner = Window.GetWindow(this);
+        if (dlg.ShowDialog() == true && dlg.SavedMaterial is not null)
+            PopulateMatBox(dlg.SavedMaterial.Id);
+        else
+            RestoreMatSelection();
+    }
+
+    private void RestoreMatSelection()
+    {
+        if (_matBox is null) return;
+        _reloadingMatBox = true;
+        try
+        {
+            _matBox.SelectedItem = _prevMatId is null ? null
+                : _matBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is long id && id == _prevMatId.Value);
+        }
+        finally { _reloadingMatBox = false; }
     }
 
     private StackPanel BuildLineRow(BomLine l)

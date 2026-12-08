@@ -178,8 +178,7 @@ public sealed class SampleDataService
             for (var i = 0; i < photoDefs.Length; i++)
             {
                 var (taskId, kind, label, day) = photoDefs[i];
-                var rel = CreatePlaceholder(tx, batchId, taskId, kind, label, i + 1, mgr, day, now);
-                _ = rel;
+                _ = CreatePlaceholder(tx, batchId, taskId, kind, label, i + 1, mgr, day, now); // null = không tạo được ảnh, bỏ qua dòng Photo đó (O2)
                 progress?.Invoke(66 + (i + 1) * 3);
             }
 
@@ -239,6 +238,38 @@ public sealed class SampleDataService
     /// (nghiệm thu → ảnh mẫu + file ảnh → checklist → vật tư → việc → dự án), chỉ xóa dòng
     /// có SampleBatchId = Id đợt. Lũy đẳng: dòng mẫu xóa tay trước thì bỏ qua, xóa lại không lỗi.
     /// Header đợt giữ lại làm vết audit (Status=Deleted + DeletedAtUtc + số dòng đã xóa).</summary>
+    /// <summary>O1 (V2-13): quét dọn file ảnh mẫu mồ côi khi mở app. Xóa file trong
+    /// Photos/mau/ có tên bắt đầu bằng "mau_" mà không dòng Photo nào tham chiếu
+    /// (kiểm cả RelativePath và ThumbnailPath). Trả về số file đã xóa. Quét này cũng
+    /// dọn file mồ côi do app chết giữa CreateBatch (file đã tạo, dòng DB rollback).
+    /// Lỗi từng file không làm hỏng cả lần quét; thư mục mau/ chưa có thì trả 0.</summary>
+    public int SweepOrphanSamplePhotos()
+    {
+        var mauDir = Path.Combine(_photos.PhotoRoot, "mau");
+        if (!Directory.Exists(mauDir)) return 0;
+        var referenced = new HashSet<string>(StringComparer.Ordinal);
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT RelativePath, ThumbnailPath FROM Photos;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                referenced.Add(r.GetString(0));
+                if (!r.IsDBNull(1)) referenced.Add(r.GetString(1));
+            }
+        }
+        var deleted = 0;
+        foreach (var file in Directory.GetFiles(mauDir))
+        {
+            var name = Path.GetFileName(file);
+            if (!name.StartsWith("mau_", StringComparison.Ordinal)) continue;
+            if (referenced.Contains("mau/" + name)) continue;
+            try { File.Delete(file); deleted++; }
+            catch { /* file đang khóa — để lại cho lần quét sau */ }
+        }
+        return deleted;
+    }
+
     public int DeleteBatch(User admin, long batchId)
     {
         if (admin.Role != Role.QuanLy)
@@ -284,7 +315,13 @@ public sealed class SampleDataService
             }
             tx.Commit();
             // Xóa file ảnh mẫu sau khi DB đã xóa xong (file không còn tham chiếu).
-            foreach (var rel in photoPaths) _photos.DeleteFileByRelativePath(rel);
+            // O1: chịu lỗi từng file — file đang bị khóa/không xóa được không được làm
+            // hỏng cả lần xóa đợt (đợt đã đánh dấu Đã xóa trong DB rồi).
+            foreach (var rel in photoPaths)
+            {
+                try { _photos.DeleteFileByRelativePath(rel); }
+                catch { /* bỏ qua file lỗi, tiếp tục xóa file khác */ }
+            }
             return deleted;
         }
         catch
@@ -418,15 +455,24 @@ public sealed class SampleDataService
     }
 
     /// <summary>Tạo file ảnh giữ chỗ qua hàm ngoài rồi ghi dòng Photo mẫu (không nén — ảnh giữ chỗ đã nhỏ).
-    /// Hàm ngoài nhận (thư mục đích, tên file, nhãn loại ảnh) và trả về đường dẫn tương đối trong kho ảnh.</summary>
-    private string CreatePlaceholder(SqliteTransaction tx, long batchId, long taskId, PhotoKind kind, string label, int seq, long mgr, DateOnly day, DateTime now)
+    /// Hàm ngoài nhận (thư mục đích, tên file, nhãn loại ảnh) và trả về đường dẫn tương đối trong kho ảnh.
+    /// O2 (V2-13): hàm tạo ảnh là bắt buộc để có ảnh giữ chỗ (WPF luôn truyền
+    /// SamplePlaceholderImage.Create). Không tạo được file ảnh — không có hàm tạo ảnh, hoặc
+    /// hàm trả đường dẫn nhưng file không tồn tại — thì KHÔNG ghi dòng Photo, trả null
+    /// để bên gọi bỏ qua. Không dòng Photo nào được trỏ file chưa tồn tại.</summary>
+    private string? CreatePlaceholder(SqliteTransaction tx, long batchId, long taskId, PhotoKind kind, string label, int seq, long mgr, DateOnly day, DateTime now)
     {
         var fileName = $"mau_{label}_{seq:D2}.png";
-        var rel = _placeholderImage is not null
-            ? _placeholderImage(Path.Combine(_photos.PhotoRoot, "mau"), fileName, KindLabel(kind))
-            : $"mau/{fileName}"; // không có hàm tạo ảnh — chỉ ghi dòng DB (đường dẫn chưa có file thật)
+        if (_placeholderImage is null) return null;
+        var rel = _placeholderImage(Path.Combine(_photos.PhotoRoot, "mau"), fileName, KindLabel(kind));
         long size = 0;
-        try { var f = new FileInfo(Path.Combine(_photos.PhotoRoot, rel)); if (f.Exists) size = f.Length; } catch { /* bỏ qua */ }
+        try
+        {
+            var f = new FileInfo(Path.Combine(_photos.PhotoRoot, rel));
+            if (!f.Exists) return null;
+            size = f.Length;
+        }
+        catch { return null; }
         using var cmd = tx.Connection!.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "INSERT INTO Photos (TaskId, RelativePath, ThumbnailPath, Kind, TakenAtUtc, TakenById, Note, FileSizeBytes, SampleBatchId) VALUES ($t, $r, $th, $k, $at, $by, $n, $sz, $b);";

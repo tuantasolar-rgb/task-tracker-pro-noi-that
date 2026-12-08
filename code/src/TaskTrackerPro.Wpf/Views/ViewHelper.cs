@@ -93,8 +93,11 @@ public static class ViewHelper
         // `top` → InvalidOperationException "already the logical child" mỗi khi TodayView
         // có việc để hiện (crash khi mở app trên máy thật 04/12, 06/12, 07/12 08:34:06).
         var top = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(StatusChip(t.Status), Dock.Right);
-        top.Children.Add(StatusChip(t.Status));
+        // N2 (V2-13): tao chip 1 lan duy nhat roi gan Dock cho dung chip do
+        // (truoc day SetDock gan cho 1 chip roi vo, chip duoc them la chip khac khong co Dock).
+        var chip = StatusChip(t.Status);
+        DockPanel.SetDock(chip, Dock.Right);
+        top.Children.Add(chip);
         top.Children.Add(left);
 
         var body = new StackPanel { Margin = new Thickness(16) };

@@ -15,6 +15,8 @@ public partial class QuotesView : UserControl, IRefreshable
     private QuoteService Quotes => AppState.Quotes;
     private bool IsManager => AppState.Tasks.CurrentUser.Role == Role.QuanLy;
     private bool _pipelineMode;
+    // N5 (V2-13): tooltip khi 2 ô ngày bị mờ ở Pipeline (dùng chung cho cả 2 ô).
+    private const string DateFilterPipelineTooltip = "Lọc khoảng ngày chỉ áp dụng ở chế độ Danh sách.";
 
     public QuotesView()
     {
@@ -41,10 +43,19 @@ public partial class QuotesView : UserControl, IRefreshable
         }
         var (sent, approved, winRate) = Quotes.Summary();
         SummaryText.Text = $"Đã gửi {sent} · Khách duyệt {approved} · Tỉ lệ thắng {winRate}%";
+        // N5 (V2-13): lọc khoảng ngày theo ngày báo giá. Ở Pipeline, 2 ô ngày bị mờ
+        // + tooltip (pipeline hiện thương vụ, thương vụ không có ngày riêng); ngày đã
+        // chọn vẫn giữ khi đổi chế độ (Q3).
+        FromPicker.IsEnabled = !_pipelineMode;
+        ToPicker.IsEnabled = !_pipelineMode;
+        FromPicker.ToolTip = _pipelineMode ? DateFilterPipelineTooltip : null;
+        ToPicker.ToolTip = _pipelineMode ? DateFilterPipelineTooltip : null;
         var filter = new QuoteFilter
         {
             Status = (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as QuoteStatus?,
             Search = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text,
+            From = FromPicker.SelectedDate is DateTime fd ? DateOnly.FromDateTime(fd) : null,
+            To = ToPicker.SelectedDate is DateTime td ? DateOnly.FromDateTime(td) : null,
         };
         ContentPanel.Children.Clear();
         if (_pipelineMode) RenderPipeline();
@@ -56,11 +67,21 @@ public partial class QuotesView : UserControl, IRefreshable
         var list = Quotes.ListQuotes(filter);
         if (list.Count == 0)
         {
+            // N5 (V2-13): Từ > Đến — không hiện MessageBox, vùng danh sách hiện câu lỗi.
+            if (filter.From is not null && filter.To is not null && filter.From > filter.To)
+            {
+                EmptyText.Text = "Khoảng ngày chưa đúng — ngày bắt đầu phải trước ngày kết thúc.";
+                EmptyPanel.Visibility = Visibility.Visible;
+                EmptyClearButton.Visibility = Visibility.Visible;
+                return;
+            }
             EmptyText.Text = string.IsNullOrWhiteSpace(SearchBox.Text) && filter.Status is null
                 ? "Chưa có báo giá nào — bấm “+ Tạo báo giá”."
                 : "Không có báo giá theo bộ lọc hiện tại.";
             EmptyPanel.Visibility = Visibility.Visible;
+            // N5: nút "Xóa bộ lọc" trong trạng thái trống hiện khi bất kỳ 1 trong 4 bộ lọc đang bật.
             EmptyClearButton.Visibility = filter.Status is not null || !string.IsNullOrWhiteSpace(SearchBox.Text)
+                || filter.From is not null || filter.To is not null
                 ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
@@ -94,7 +115,8 @@ public partial class QuotesView : UserControl, IRefreshable
         grid.Children.Add(Cell(q.ProjectName, 2));
         grid.Children.Add(Cell(MoneyFormat.Vnd(totals.GrandTotal), 3, right: true));
         grid.Children.Add(StatusCell(q.Status, 4));
-        grid.Children.Add(Cell(q.Status == QuoteStatus.Nhap ? "—" : q.UpdatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"), 5));
+        // N6 (V2-13): cột "Ngày gửi" = ngày gửi lần đầu trong history (chưa gửi thì "—").
+        grid.Children.Add(Cell(Quotes.GetSentDate(q.Id) is DateOnly sent ? sent.ToString("dd/MM/yyyy") : "—", 5));
         grid.Children.Add(Cell(q.ValidUntil.ToString("dd/MM/yyyy"), 6));
         var card = new Border
         {
@@ -206,6 +228,15 @@ public partial class QuotesView : UserControl, IRefreshable
                 Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
                 Margin = new Thickness(0, 0, 0, 12)
             });
+            // N7 (V2-13): cột trống hiện "Kéo thương vụ vào đây." ngay dưới dòng đếm.
+            // Chỉ là dòng chữ (không viền/nền, không bấm được); thả lên chữ vẫn rơi vào cột.
+            if (inStage.Count == 0)
+                stack.Children.Add(new TextBlock
+                {
+                    Text = "Kéo thương vụ vào đây.",
+                    FontSize = 13,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
+                });
             foreach (var (deal, quote, days) in inStage)
             {
                 var card = new Border
@@ -294,6 +325,9 @@ public partial class QuotesView : UserControl, IRefreshable
     {
         SearchBox.Text = "";
         StatusFilter.SelectedIndex = 0;
+        // N5: "Xóa bộ lọc" xóa cả 4 thứ: Trạng thái + Tìm + Từ ngày + Đến ngày.
+        FromPicker.SelectedDate = null;
+        ToPicker.SelectedDate = null;
         Refresh();
     }
 

@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.1.exe — v2.0.1 (bản Inno Setup, 08/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.2.exe — v2.0.2 (bản Inno Setup, 08/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v2.0.1 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v2.0.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v2.0.2 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v2.0.2/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v2.0.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v2.0.2 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,12 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 2.0.2 (08/12/2026 — vòng polish N5–N10 + O1/O2/O-3/N2, không tính năng mới)
+
+- **Vòng polish 2.0.2 (việc id 83, thiết kế V2-13):** N5 — lọc khoảng ngày ở S11 (ô Từ ngày/Đến ngày, giữ ngày đã chọn khi đổi Danh sách ↔ Pipeline, nút "Xóa bộ lọc" xóa cả 4 bộ lọc, lỗi Từ > Đến hiện trong vùng danh sách, 2 ô ngày mờ + tooltip ở Pipeline); N6 — cột "Ngày gửi" ở S11 (ngày gửi đầu tiên, chưa gửi hiện "—"); N7 — cột pipeline trống hiện "Kéo thương vụ vào đây."; N8 — giữ nút ↑/↓, nút ↑ dòng đầu / nút ↓ dòng cuối mỗi nhóm mờ đi (quyết Giám đốc, việc id 82); N9 — mục "＋ Thêm vật tư mới…" cuối ô chọn vật tư ở S13 mở hộp thoại vật tư S8 rồi chọn sẵn vật tư vừa thêm; N10 — cập nhật baseline ở S15 hỏi xác nhận bằng hộp "Cập nhật baseline" [Hủy] [Chốt lại], Esc = Hủy; N2 — chip trạng thái thẻ việc sang mép phải; O-3 — tìm vật tư không cần gõ dấu (GIẢM tìm thấy "giảm chấn"); O1 — quét file mẫu mồ côi lúc mở app (chỉ ghi log, không chặn mở app); O2 — đợt mẫu không có hàm tạo ảnh thì có 0 ảnh giữ chỗ (không tạo dòng Photo trỏ file chưa tồn tại).
+- **Test:** build 0/0, format đạt, xUnit 13/13 (2 cũ + 11 mới O-3/N6/N5/O2/O1), SmokeTest 263/263, DashboardWebProbe 27/27, WpfSmokeTest build 0/0 (23 check — 16 cũ + 7 mới N2/N5/N6/N7/N8/N9/N10, chạy thật lần đầu trên CI bản này). Kiểm thử độc lập kết luận ĐẠT (việc id 84). Workflow thêm bước `dotnet test` cho tests/TaskTrackerPro.Tests vào job quality-gate (chạy thật trên CI Windows, test đỏ làm đỏ cả lượt CI).
+- **HUONG-DAN:** thêm mục "Vòng polish giao diện (mới ở v2.0.2)"; số màn hình vẫn 16 (S0–S15).
 
 ## ĐÃ SỬA ở 2.0.1 (08/12/2026 — vòng polish Dashboard S7 + Web S0, không tính năng mới)
 

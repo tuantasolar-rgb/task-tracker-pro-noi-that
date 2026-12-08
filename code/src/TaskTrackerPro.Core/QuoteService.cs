@@ -303,6 +303,20 @@ public sealed class QuoteService
         return list;
     }
 
+    /// <summary>N6 (V2-13): ngày gửi lần đầu — lần đầu tiên đổi trạng thái Nháp→Đã gửi
+    /// trong QuoteStatusHistory (ChangedAtUtc → giờ địa phương → ngày). Thu hồi rồi
+    /// gửi lại vẫn lấy lần gửi đầu. Chưa gửi (không có dòng Nháp→Đã gửi) thì null.</summary>
+    public DateOnly? GetSentDate(long quoteId)
+    {
+        var first = ListHistory(quoteId)
+            .FirstOrDefault(h => h.FromStatus == QuoteStatus.Nhap && h.ToStatus == QuoteStatus.DaGui);
+        if (first is null) return null;
+        var utc = first.ChangedAtUtc.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(first.ChangedAtUtc, DateTimeKind.Utc)
+            : first.ChangedAtUtc;
+        return DateOnly.FromDateTime(utc.ToLocalTime());
+    }
+
     public Deal? GetDeal(long id)
     {
         using var cmd = _db.Conn.CreateCommand();

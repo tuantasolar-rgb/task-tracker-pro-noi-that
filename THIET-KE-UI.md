@@ -1376,7 +1376,8 @@ S3 (nghiệm thu) + S5 (mẫu 5 bước).
   nhóm "Vật liệu X + Nhân công Y = Z". Mỗi nhóm có ô chọn **Giai đoạn**
   (Đo đạc / Sản xuất / Vận chuyển / Lắp đặt / Nghiệm thu — dùng khi
   tạo dự án, mục V2-4; mặc định: Lắp đặt). Nút "+ Thêm dòng" (trong
-  nhóm) và "+ Thêm nhóm". Kéo-thả để đổi thứ tự dòng trong nhóm.
+  nhóm) và "+ Thêm nhóm". Nút ↑/↓ để đổi thứ tự dòng trong nhóm
+  (dòng đầu không có ↑, dòng cuối không có ↓).
 - **Nhóm (3) Tổng tiền (tự tính, không gõ tay):** Tạm tính (tổng các
   dòng) → Chiết khấu (nhập % hoặc số tiền — nhập 1 bên, bên kia tự
   tính) → VAT (ô nhập %, **không ghi số mặc định trong bản này** —
@@ -1737,3 +1738,278 @@ S3 (nghiệm thu) + S5 (mẫu 5 bước).
 >    Khác 0% (không có căn cứ). Tất cả sửa được từng dòng BOM; các giá
 >    trị theo ứng dụng (tủ bếp 15%, cửa 18%, CNC 30%) người soạn sửa
 >    tay, app không tự đoán từ tên nhóm hạng mục.
+
+## V2-13. Vòng polish 2.0.2 — N5–N10 + việc nhỏ còn treo (việc 82)
+
+- **Nguồn:** `V1.1-VIEC-NHO-VONG-SAU.md` (N5–N10, O1, O2, O-3, N2)
+  + báo cáo `test-team/BAO-CAO-KIEM-THU-V2-20261208.md` (N1–N6).
+  **Phạm vi:** chỉ sửa đúng các mục dưới đây, không thêm tính năng
+  mới, không đổi luồng đã duyệt. **Không làm N3/N4** (dữ liệu mẫu V2
+  và V1.3 — vòng riêng, phải chạy lại toàn bộ test đợt mẫu).
+- **Cách đọc:** mỗi mục ghi đúng chữ hiển thị + hành vi + chỗ code
+  chạm vào (đã kiểm chứng trên code 2.0.0). Đội Code hỏi lại bằng
+  grill-me trước khi code — câu hỏi mở duy nhất là N8 (mục N8).
+
+### N5 — S11 thêm lọc khoảng ngày (mục V2-2: hàng lọc đã ghi "khoảng ngày")
+
+- **Hiện trạng đã kiểm chứng:** hàng lọc S11 chỉ có Trạng thái (170px)
+  + Tìm mã/khách/công trình (260px) + "Xóa bộ lọc". Service
+  `QuoteFilter` đã có `From`/`To` (`DateOnly?`, lọc theo `QuoteDate`
+  = ngày báo giá — `ListQuotes` đã áp `QuoteDate >= $from` /
+  `<= $to`), chỉ UI chưa hiện.
+- **Thêm vào hàng lọc, sau ô Tìm, trước nút "Xóa bộ lọc":** nhãn
+  "Từ ngày:" + `DatePicker` (rộng 150px, như `FromPicker`/`ToPicker`
+  của S7) + nhãn "Đến ngày:" + `DatePicker` (rộng 150px). Cao 48px
+  theo chuẩn control nhà. Nhãn 14px, căn giữa dọc, cùng kiểu với
+  nhãn "Trạng thái:"/"Tìm:" đã có.
+- **Hành vi:** đổi ngày là lọc lại ngay (`SelectedDateChanged` →
+  `Filter_Changed` → `Refresh()`, như Trạng thái/Tìm — không có nút
+  "Áp dụng"). `From`/`To` để trống được (mở 1 đầu). Lọc theo **ngày
+  báo giá** (`QuoteDate`), không phải ngày gửi.
+- **Chỉ áp dụng ở chế độ Danh sách.** Ở chế độ Pipeline, 2 ô chọn
+  ngày bị mờ (`IsEnabled = false`) + tooltip "Lọc khoảng ngày chỉ áp
+  dụng ở chế độ Danh sách." (pipeline hiện thương vụ, thương vụ
+  không có ngày riêng; lọc pipeline theo ngày là việc khác, không
+  làm trong vòng này).
+- **Từ > Đến:** không hiện MessageBox. Vùng danh sách hiện trạng thái
+  trống: "Khoảng ngày chưa đúng — ngày bắt đầu phải trước ngày kết
+  thúc." + nút "Xóa bộ lọc".
+- **"Xóa bộ lọc"** (cả nút trên hàng lọc và nút trong trạng thái
+  trống) xóa cả 4 thứ: Trạng thái + Tìm + Từ ngày + Đến ngày. Nút
+  "Xóa bộ lọc" trong trạng thái trống hiện khi bất kỳ 1 trong 4 bộ
+  lọc đang bật (hiện tại chỉ xét Trạng thái/Tìm — bổ sung Từ/Đến).
+
+### N6 — S11 cột "Ngày gửi" lấy ngày gửi thật (mục V2-2: cột "Ngày gửi")
+
+- **Hiện trạng đã kiểm chứng:** `QuotesView.BuildListRow` hiện
+  `UpdatedAtUtc` cho báo giá không phải Nháp — với báo giá
+  Duyệt/Từ chối/Hết hạn thì đó là ngày đổi trạng thái gần nhất
+  (VD ngày duyệt), không phải ngày gửi.
+- **Quy rõ:** cột "Ngày gửi" = ngày của **lần đầu tiên** đổi trạng
+  thái Nháp→Đã gửi trong `QuoteStatusHistory` (`ChangedAtUtc` →
+  giờ địa phương → `dd/MM/yyyy`). Báo giá chưa gửi (Nháp) hiện "—"
+  (như hiện tại). Không có dòng Nháp→Đã gửi nào (chỉ phòng thủ —
+  `SendQuote` luôn ghi history) thì hiện "—".
+- **Thu hồi rồi gửi lại:** vẫn lấy lần gửi **đầu tiên** (ngày báo giá
+  lần đầu đến tay khách; các lần gửi lại xem trong lịch sử báo giá).
+- **Chỗ code:** thêm hàm service lấy ngày gửi (VD
+  `QuoteService.GetSentDate(quoteId)`) để logic nằm 1 chỗ, test
+  được; `BuildListRow` gọi hàm đó thay cho `UpdatedAtUtc`. Mỗi dòng
+  thêm 1 truy vấn history (bảng nhỏ, cùng mẫu với `ComputeTotals`
+  đã gọi mỗi dòng — chấp nhận được).
+
+### N7 — Pipeline cột trống hiện "Kéo thương vụ vào đây." (mục V2-2)
+
+- **Hiện trạng đã kiểm chứng:** cột không có thương vụ chỉ hiện tên
+  giai đoạn + "0 thương vụ". Thả thẻ vào cột trống vẫn chạy.
+- **Chốt chữ + vị trí:** ngay dưới dòng "0 thương vụ", thêm 1 dòng
+  chữ đúng nguyên văn **"Kéo thương vụ vào đây."** (có dấu chấm cuối
+  câu, như thiết kế V2-2) — cỡ 13px, màu chữ phụ, cùng lề trái 16px
+  với tên giai đoạn. Chỉ hiện khi cột có 0 thương vụ; có thẻ rồi thì
+  dòng này biến mất (RenderPipeline vẽ lại mỗi lần Refresh).
+- **Không phải thẻ:** dòng chữ không có viền/nền, không bấm được.
+  Cột vẫn nhận thả như hiện tại (`AllowDrop` đã có trên Border;
+  chữ nằm trong StackPanel của cột nên thả lên chữ vẫn rơi vào cột).
+
+### N8 — S12 đổi thứ tự hạng mục: GIỮ nút ↑/↓ (Giám đốc đã quyết (a) — xem cuối mục V2-13)
+
+- **Hiện trạng đã kiểm chứng:** `QuoteEditView` đổi thứ tự bằng 2 nút
+  `↑`/`↓` (SecondaryButton, tooltip "Chuyển lên"/"Chuyển xuống"),
+  gọi `QuoteService.MoveItem(id, up)` rồi `Refresh()`. Chức năng
+  đúng (SmokeTest đã kiểm lên/xuống). Thiết kế V2-3 (trước khi sửa)
+  ghi "Kéo-thả để đổi thứ tự dòng trong nhóm" — chỉ khác cách tương
+  tác; V2-3 đã sửa theo quyết (a) của Giám đốc.
+- **Khuyến nghị của đội thiết kế: GIỮ nút ↑/↓, sửa 1 dòng thiết kế
+  V2-3 cho khớp.** Lý do:
+  1. **Bàn phím:** nút bấm được bằng Tab + Space/Enter; kéo-thả chỉ
+     dùng được bằng chuột. Hướng accessibility của app (focus tím
+     2px nhìn thấy được; review Apple H-2: tương tác chính phải
+     dùng được bằng bàn phím) ưu tiên nút.
+  2. **Xung đột:** mỗi dòng là các ô nhập sửa trực tiếp (mô tả/số
+     lượng/đơn vị/đơn giá, lưu khi rời ô). Kéo-thả bắt đầu trên dòng
+     sẽ đụng với bấm vào ô để sửa/chọn chữ; muốn kéo-thả phải thêm
+     tay cầm kéo + vùng chạm riêng.
+  3. **Khớp API sẵn có:** `MoveItem(id, up)` chỉ đổi 1 bước lên/xuống
+     (đã ở đầu/cuối thì không làm gì). Kéo-thả tới vị trí bất kỳ cần
+     API mới đổi tới vị trí đích + chỉ báo vị trí chèn + tính toán
+     vị trí thả — code mới cho lợi ích bằng 0 trên form desktop.
+  4. **Đã kiểm thử:** đường nút đã qua SmokeTest; hành vi khác
+     (Xóa hạng mục) trong cùng dòng cũng là nút — nhất quán.
+- **Dù chọn phương án nào, làm thêm điểm nhỏ này:** nút `↑` ở dòng
+  đầu và nút `↓` ở dòng cuối trong mỗi nhóm phải mờ đi (disabled).
+  Hiện tại bấm vào đó `MoveItem` không làm gì (đã kiểm: ở đầu/cuối
+  thì return) — người dùng bấm mà không thấy gì đổi, tưởng nút hỏng.
+- **Quyết của Giám đốc (08/12/2026, việc 82): chọn (a) giữ nút ↑/↓.**
+  V2-3 đã sửa thành "Nút ↑/↓ để đổi thứ tự dòng trong nhóm (dòng đầu
+  không có ↑, dòng cuối không có ↓)." Không làm kéo-thả trong vòng này
+  (xem ghi cuối mục V2-13).
+
+### N9 — S13 "Thêm vật tư mới" ngay trong ô chọn (mục V2-5)
+
+- **Hiện trạng đã kiểm chứng:** ô chọn mã vật tư (`matBox`, rộng
+  260px) chỉ liệt kê vật tư đã có trong kho; chưa chọn gì mà bấm
+  thêm dòng thì báo `RuleException` "Chọn vật tư trong kho trước
+  (thêm vật tư ở S8 nếu chưa có)." — phải sang S8 thêm tay rồi quay
+  lại. Thiết kế V2-5 ghi "chưa có thì 'Thêm vật tư mới' ngay trong
+  ô chọn".
+- **Thêm mục cuối ô chọn:** **"＋ Thêm vật tư mới…"** (đúng chữ này,
+  có dấu … cuối). Chọn mục này thì mở ngay `MaterialDialog` — đúng
+  hộp thoại S8 đang dùng (7 trường: Mã · Tên · Đơn vị · Nhóm ·
+  Tồn đầu · Mức cảnh báo · Mức nguy cấp; cùng kiểm tra: mã không
+  trống + không trùng, tên/đơn vị không trống). Không làm hộp thoại
+  mới.
+- **Sau khi lưu:** nạp lại danh sách vật tư vào ô chọn, **chọn sẵn
+  vật tư vừa thêm**, ở yên trong S13 (không chuyển màn). Dòng BOM
+  vẫn thêm bằng nút thêm dòng như hiện tại (người soạn bấm thêm sau
+  khi đã chọn xong hạng mục + vật tư).
+- **Hủy hộp thoại:** trả ô chọn về lựa chọn trước đó (không để mục
+  "＋ Thêm vật tư mới…" nằm lại làm lựa chọn hiện tại).
+- **Phòng thủ:** mục "＋ Thêm vật tư mới…" không bao giờ được coi là
+  1 vật tư — nếu nút thêm dòng bấm khi mục này đang chọn thì báo
+  đúng lỗi cũ ("Chọn vật tư trong kho trước…").
+- **Quyền:** S13 chỉ Quản lý/Admin; `AddMaterial` đã yêu cầu Quản lý
+  — không thêm quyền mới.
+
+### N10 — Gantt hộp xác nhận "Cập nhật baseline" đúng chữ thiết kế (mục V2-8)
+
+- **Hiện trạng đã kiểm chứng:** `GanttView` hiện dùng `MessageBox`:
+  "Cập nhật baseline sẽ thay toàn bộ baseline cũ bằng ngày hiện tại
+  của các việc. Tiếp tục?" — tiêu đề "Cập nhật baseline", nút Có/Không.
+- **Chốt đúng chữ thiết kế (V2-8):** tiêu đề **"Cập nhật baseline"**,
+  nội dung đúng nguyên văn **"Chốt lại sẽ thay baseline cũ — các so
+  sánh trước đây mất hiệu lực."**, 2 nút **[Hủy] [Chốt lại]**.
+- **Không dùng `MessageBox` được:** `MessageBox` của WPF không đổi
+  được nhãn nút (chỉ có Có/Không/OK/Hủy cố định). Làm hộp xác nhận
+  nhỏ dạng `Window` riêng, theo đúng mẫu `MaterialDialog` đã có
+  (Window con, `Owner` là cửa sổ chính, `ShowDialog()`).
+- **Nút:** "Chốt lại" = nút chính tím (`PrimaryButton`); "Hủy" = nút
+  phụ (`SecondaryButton`). Focus mặc định ở **"Hủy"** (lựa chọn an
+  toàn — đây là hành động phá hủy baseline cũ); Esc = Hủy. Bấm
+  "Chốt lại" chạy đúng logic cập nhật hiện có; bấm "Hủy" đóng hộp,
+  không làm gì.
+- **Hành vi không đổi:** chỉ đổi câu chữ + nhãn nút. Service vẫn chụp
+  ngày kế hoạch hiện tại của các việc làm baseline mới (câu thiết kế
+  không nhắc "ngày hiện tại" nhưng hành vi giữ nguyên).
+
+### O1 — `DeleteBatch`: không để sót file ảnh mẫu mồ côi
+
+- **Hiện trạng đã kiểm chứng** (`SampleDataService.DeleteBatch`):
+  thu thập đường dẫn ảnh mẫu trước transaction; transaction xóa dòng
+  DB rồi commit; **sau commit** mới xóa file trên đĩa
+  (`_photos.DeleteFileByRelativePath`). App chết đúng khoảng giữa →
+  còn sót file `mau_*` trong `Photos/mau/` (không hại dữ liệu, file
+  nào cũng mang tên `mau_*`).
+- **Giữ nguyên thứ tự xóa sau commit — KHÔNG dời xóa file lên trước
+  commit.** Nếu xóa file trước rồi transaction rollback thì dòng
+  Photo còn đó mà file đã mất — hỏng tham chiếu, tệ hơn file mồ côi.
+- **Làm 2 việc:**
+  1. Vòng xóa file sau commit phải chịu lỗi từng file (try/catch mỗi
+     file — file đang bị khóa không được làm hỏng cả lần xóa đợt
+     mẫu; đợt đã đánh dấu Đã xóa trong DB rồi).
+  2. **Quét dọn khi mở app:** lúc app WPF khởi động (sau khi mở DB),
+     xóa file trong `Photos/mau/` mà **không dòng Photo nào tham
+     chiếu** (kiểm cả `RelativePath` và `ThumbnailPath), chỉ file
+     tên bắt đầu bằng `mau_`. Quét này cũng dọn file mồ côi do app
+     chết giữa `CreateBatch` (file đã tạo, dòng DB rollback).
+- **Nghiệm thu:** giết app đúng khoảng commit → xóa file (mô phỏng
+  bằng cách làm 1 file không xóa được) → mở app lại, file mồ côi
+  biến mất; không dòng Photo nào trỏ file đã mất.
+
+### O2 — `CreateBatch` với hàm tạo ảnh `null` không được ghi dòng Photo
+
+- **Hiện trạng đã kiểm chứng** (`SampleDataService.CreatePlaceholder`):
+  khi `_placeholderImage` là `null`, code vẫn INSERT dòng Photo trỏ
+  tới `mau/<tên file>` chưa tồn tại (cỡ file = 0). Trong app thật
+  không chạm được (WPF luôn truyền `SamplePlaceholderImage.Create`
+  ở `App.xaml.cs`) — chỉ là đường chết.
+- **Chặn ở đây, không chỉ ghi chú:** trong `CreatePlaceholder`, nếu
+  không tạo được file ảnh thì **không INSERT dòng Photo** (trả về
+  null; bên gọi bỏ qua). Không dòng Photo nào được trỏ file chưa tồn
+  tại. Thêm ghi chú trên `CreateBatch`/`CreatePlaceholder`: hàm tạo
+  ảnh là bắt buộc để có ảnh giữ chỗ; WPF luôn truyền
+  `SamplePlaceholderImage.Create`.
+- **Ảnh hưởng test:** đợt mẫu tạo không có hàm tạo ảnh sẽ có 0 ảnh
+  giữ chỗ (trước đây là 9 dòng Photo trỏ file không có thật). Test
+  đợt mẫu phải truyền hàm tạo ảnh (WPF đã truyền) — sửa kỳ vọng đếm
+  ảnh nếu test nào đang đếm dòng Photo của đợt không có generator.
+- **Phương án đã loại:** ném lỗi ngay đầu `CreateBatch` khi generator
+  là null — làm hỏng luôn việc tạo đợt mẫu cho bên gọi không có
+  generator; bỏ qua dòng Photo thì đợt mẫu vẫn tạo được đầy đủ việc/
+  checklist/vật tư, chỉ thiếu ảnh giữ chỗ.
+
+### O-3 — Tìm vật tư chuẩn hóa không dấu (chỉ tìm vật tư, vòng này)
+
+- **Hiện trạng đã kiểm chứng:** `InventoryService.ListMaterials`
+  tìm bằng `Code LIKE $q COLLATE NOCASE OR Name LIKE $q COLLATE
+  NOCASE`. `NOCASE` của SQLite chỉ gấp chữ hoa ASCII — gõ "GIẢM"
+  không khớp "giảm", "ONG" không khớp "Ống". S3 → S8 và Web truyền
+  đúng tên đã lưu nên vẫn khớp; chỉ gõ tay khác hoa/thường có dấu
+  mới trượt.
+- **Cách chuẩn hóa (chỉ áp cho tìm vật tư trong vòng này):** thêm
+  hàm chuẩn hóa dùng chung (VD `TextNormalize`): tách dấu bằng
+  `string.Normalize(FormD)` → bỏ ký tự không cách (NonSpacingMark)
+  → đổi Đ/đ thành D/d → `ToLowerInvariant`. Trong `ListMaterials`,
+  khi có từ tìm thì lọc trong bộ nhớ bằng `Contains` sau khi chuẩn
+  hóa cả 2 phía (mã + tên), thay cho `LIKE ... COLLATE NOCASE` của
+  từ tìm đó. Giữ nguyên lọc Nhóm trong SQL và `ORDER BY Name
+  COLLATE NOCASE` (chỉ là thứ tự hiển thị).
+- **Vì sao lọc trong bộ nhớ:** bảng vật tư nhỏ (danh mục của 1 xưởng;
+  hàm này vốn đã trả toàn bộ danh sách cho S8) — không cần migration
+  thêm cột chuẩn hóa, không cần hàm SQLite tự đăng ký.
+- **Nghiệm thu:** gõ "GIẢM" tìm thấy "giảm chấn"; gõ "ONG" tìm thấy
+  "Ống nước"; gõ "dinh" tìm thấy "ĐINH"; gõ "MDF" vẫn tìm thấy như
+  cũ; tìm từng phần vẫn được.
+- **Ngoài phạm vi vòng này:** tìm báo giá/thương vụ/việc
+  (`QuoteService`, `TaskService`) dùng cùng mẫu `LIKE NOCASE` và
+  cùng hạn chế — ghi nhận để vòng sau, không sửa trong 2.0.2.
+
+### N2 — `ViewHelper.TaskRow`: gán Dock cho đúng chip
+
+- **Hiện trạng đã kiểm chứng** (`ViewHelper.cs`, `TaskRow`): dòng
+  `DockPanel.SetDock(StatusChip(t.Status), Dock.Right)` tạo 1 chip
+  rồi gán Dock cho nó, nhưng chip đó không bao giờ được thêm vào cây;
+  chip được thêm là 1 `StatusChip` khác tạo ở dòng sau, không có Dock
+  (mặc định Left). Kết quả: chip trạng thái nằm **bên trái** thay vì
+  bên phải như ý định + lãng phí 1 object. Có từ 1.0.0, không crash,
+  không ảnh hưởng chức năng.
+- **Sửa:** tạo chip 1 lần duy nhất rồi gán Dock cho đúng chip đó:
+  `var chip = StatusChip(t.Status); DockPanel.SetDock(chip,
+  Dock.Right); top.Children.Add(chip); top.Children.Add(left);`
+  Xóa dòng `SetDock` thừa và lần tạo `StatusChip` thứ hai.
+- **Thay đổi nhìn thấy được:** chip trạng thái trong thẻ việc chuyển
+  từ mép trái sang **mép phải** (đúng ý định). Kiểm thử xem bằng mắt
+  trên S0/S1: chip nằm phải, tiêu đề/mô tả chiếm phần còn lại
+  (`LastChildFill = true` trên `DockPanel` giữ nguyên).
+
+### Không làm trong vòng này
+
+- **N3** (thêm vật tư mẫu + phiếu mẫu vào đợt mẫu V1.1) và **N4**
+  (dữ liệu mẫu V2: báo giá mẫu + hợp đồng mẫu + BOM mẫu): vòng riêng.
+  Đổi nội dung đợt mẫu đã duyệt thì phải chạy lại toàn bộ test đợt
+  mẫu (tạo/xóa 1 đợt, đếm dòng DB) — không gộp vào vòng polish
+  2.0.2.
+
+### Nghiệm thu vòng polish 2.0.2 (cho Kiểm thử độc lập)
+
+- N5: lọc Từ/Đến lọc đúng theo ngày báo giá; Từ > Đến hiện câu lỗi
+  trong vùng danh sách (không MessageBox); "Xóa bộ lọc" xóa cả 4;
+  Pipeline mờ 2 ô ngày + tooltip đúng.
+- N6: báo giá Đã gửi/Duyệt/Từ chối/Hết hạn hiện đúng ngày gửi lần
+  đầu; Nháp hiện "—"; thu hồi rồi gửi lại vẫn hiện ngày gửi đầu.
+- N7: cột pipeline trống hiện đúng chữ "Kéo thương vụ vào đây.";
+  thả thẻ vào cột trống vẫn đổi giai đoạn.
+- N8: theo quyết của Giám đốc (mục N8) — nếu giữ nút: nút ↑ dòng
+  đầu và nút ↓ dòng cuối mờ đi; đổi thứ tự vẫn đúng.
+- N9: chọn "＋ Thêm vật tư mới…" mở đúng `MaterialDialog` của S8;
+  lưu xong vật tư mới được chọn sẵn trong S13, ở yên S13; hủy thì
+  ô chọn về lựa chọn cũ.
+- N10: hộp xác nhận đúng chữ + đúng 2 nhãn nút [Hủy] [Chốt lại];
+  focus mặc định Hủy; Esc = Hủy; hành vi chốt baseline không đổi.
+- O1: giết app giữa commit và xóa file → mở lại, file mồ côi biến
+  mất; không dòng Photo nào trỏ file đã mất.
+- O2: tạo đợt mẫu không có hàm tạo ảnh → 0 dòng Photo giữ chỗ (không
+  còn dòng trỏ file chưa tồn tại); đợt mẫu có generator vẫn đủ 9 ảnh.
+- O-3: "GIẢM"/"ONG"/"dinh" tìm đúng vật tư có dấu (mục O-3).
+- N2: chip trạng thái thẻ việc nằm mép phải trên S0/S1 (xem bằng mắt).
+
+**Quyết của Giám đốc (08/12/2026, việc 82) — N8: chọn (a) giữ nút ↑/↓.** Lý do: nút dùng được bằng bàn phím (nhất quán với polish bàn phím 2.0.1), không đụng các ô nhập sửa trực tiếp trong dòng, khớp API `MoveItem` 1 bước sẵn có, đường nút đã qua SmokeTest. Sửa 1 dòng V2-3 thành "Nút ↑/↓ để đổi thứ tự dòng trong nhóm (dòng đầu không có ↑, dòng cuối không có ↓)." Kèm: nút ↑ dòng đầu và nút ↓ dòng cuối trong mỗi nhóm phải mờ đi. Không làm kéo-thả trong vòng này.

@@ -184,11 +184,9 @@ public sealed class InventoryService
     {
         using var cmd = _db.Conn.CreateCommand();
         var where = new List<string>();
-        if (!string.IsNullOrWhiteSpace(f.Search))
-        {
-            where.Add("(Code LIKE $q COLLATE NOCASE OR Name LIKE $q COLLATE NOCASE)");
-            cmd.Parameters.AddWithValue("$q", "%" + f.Search.Trim() + "%");
-        }
+        // O-3 (V2-13): KHÔNG lọc từ tìm bằng LIKE ... COLLATE NOCASE trong SQL nữa
+        // (NOCASE chỉ gấp chữ hoa ASCII — gõ "GIẢM" không khớp "giảm", "ONG" không
+        // khớp "Ống"). Lọc trong bộ nhớ sau khi đọc, chuẩn hóa cả 2 phía.
         if (f.Group is not null)
         {
             where.Add("[Group] = $g");
@@ -205,6 +203,14 @@ public sealed class InventoryService
                 var stock = m.OpeningStock + SlipSum(m.Id);
                 rows.Add((m, stock, StatusOf(stock, m.WarnLevel, m.CriticalLevel)));
             }
+        }
+        // O-3 (V2-13): lọc từ tìm trong bộ nhớ sau khi chuẩn hóa cả 2 phía
+        // (mã + tên) — giữ tìm từng phần (Contains) như LIKE %...% trước đây.
+        if (!string.IsNullOrWhiteSpace(f.Search))
+        {
+            var q = TextNormalize.Normalize(f.Search.Trim());
+            rows = rows.Where(x => TextNormalize.Normalize(x.Item1.Code).Contains(q, StringComparison.Ordinal)
+                || TextNormalize.Normalize(x.Item1.Name).Contains(q, StringComparison.Ordinal)).ToList();
         }
         if (f.Status is not null) rows = rows.Where(x => x.Item3 == f.Status.Value).ToList();
         // Mức nghiêm trọng: Hết hàng 0 · Nguy cấp 1 · Tồn thấp 2 · Đủ 3 — rồi tên A–Z.

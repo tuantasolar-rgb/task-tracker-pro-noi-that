@@ -126,6 +126,98 @@ internal static class Program
         return found;
     }
 
+    private static bool ContainsText(DependencyObject root, string text)
+    {
+        var found = false;
+        void Walk(DependencyObject d)
+        {
+            if (found) return;
+            if (d is TextBlock tb && tb.Text == text) { found = true; return; }
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        return found;
+    }
+
+    private static Button? FindButtonByContent(DependencyObject root, string content)
+    {
+        Button? found = null;
+        void Walk(DependencyObject d)
+        {
+            if (found is not null) return;
+            if (d is Button b && b.Content as string == content) { found = b; return; }
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        return found;
+    }
+
+    /// <summary>Tìm dòng danh sách S11 chứa mã báo giá rồi đọc ô ở cột cho trước.</summary>
+    private static string? ListRowCellText(DependencyObject root, string code, int col)
+    {
+        Border? foundRow = null;
+        void Walk(DependencyObject d)
+        {
+            if (foundRow is not null) return;
+            if (d is Border b && b.Child is Grid g && g.Children.OfType<TextBlock>().Any(tb => tb.Text == code))
+            { foundRow = b; return; }
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        if (foundRow?.Child is not Grid grid) return null;
+        return grid.Children.OfType<TextBlock>().FirstOrDefault(tb => Grid.GetColumn(tb) == col)?.Text;
+    }
+
+    private static List<T> FindAll<T>(DependencyObject root, Func<T, bool>? pred = null) where T : DependencyObject
+    {
+        var list = new List<T>();
+        void Walk(DependencyObject d)
+        {
+            if (d is T t && (pred is null || pred(t))) list.Add(t);
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        return list;
+    }
+
+    /// <summary>Lái hộp MaterialDialog đang mở trên CI: chờ hộp xuất hiện, điền 3 trường
+    /// bắt buộc theo thứ tự Mã/Tên/Đơn vị, rồi bấm Lưu hoặc Hủy. Chạy trên luồng phụ
+    /// trong khi luồng chính đang kẹt trong ShowDialog (khung dispatcher lồng nhau
+    /// vẫn bơm Invoke nên lái được). Hết 10s không thấy hộp thì ném TimeoutException.</summary>
+    private static Task DriveMaterialDialog(string code, string name, bool save)
+    {
+        return Task.Run(() =>
+        {
+            MaterialDialog? dlg = null;
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (dlg is null && DateTime.UtcNow < deadline)
+            {
+                dlg = Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Windows.OfType<MaterialDialog>().FirstOrDefault());
+                if (dlg is null) Thread.Sleep(100);
+            }
+            if (dlg is null) throw new TimeoutException("Khong thay hop MaterialDialog mo ra (N9).");
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (save)
+                {
+                    var boxes = FindAll<TextBox>(dlg);
+                    if (boxes.Count < 3) throw new InvalidOperationException("Hop MaterialDialog thieu o nhap.");
+                    boxes[0].Text = code;
+                    boxes[1].Text = name;
+                    boxes[2].Text = "cái";
+                }
+                var btn = FindAll<Button>(dlg, b => b.Content as string == (save ? "Lưu vật tư" : "Hủy")).SingleOrDefault()
+                    ?? throw new InvalidOperationException("Hop MaterialDialog thieu nut Luu/Huy.");
+                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+        });
+    }
+
     /// <summary>Giả lập phím bấm trên 1 control. KeyEventArgs bắt buộc PresentationSource
     /// khác null (truyền null ném ArgumentNullException "inputSource") nên lấy source
     /// từ cửa sổ đang hiện — check này Show MainWindow trước nên element đã có source.</summary>
@@ -204,6 +296,22 @@ internal static class Program
                 if (row.Child is not StackPanel body || body.Children.Count < 1)
                     throw new InvalidOperationException("TaskRow tra ve Border rong.");
             });
+            // N2 (V2-13): chip trang thai phai o mep phai (Dock.Right) — hien tai
+            // SetDock gan cho 1 chip roi vo, chip duoc them vao khong co Dock.
+            Check("TaskRow chip trang thai nam mep phai (N2)", () =>
+            {
+                var row = ViewHelper.TaskRow(overdue, svc);
+                if (row.Child is not StackPanel body || body.Children.Count < 1 || body.Children[0] is not DockPanel top)
+                    throw new InvalidOperationException("TaskRow khong co DockPanel top.");
+                var chip = top.Children.OfType<Border>().SingleOrDefault()
+                    ?? throw new InvalidOperationException("TaskRow khong co chip trang thai.");
+                if (((TextBlock)chip.Child).Text != TaskStatusNames.NameOf(overdue.Status))
+                    throw new InvalidOperationException("Chip tim duoc khong phai chip trang thai.");
+                if (DockPanel.GetDock(chip) != Dock.Right)
+                    throw new InvalidOperationException("Chip trang thai phai o mep phai (Dock.Right), hien tai: " + DockPanel.GetDock(chip) + " (N2).");
+                if (top.Children.Count != 2)
+                    throw new InvalidOperationException("TaskRow top phai co dung 2 con (chip + trai).");
+            });
             Check("TaskRow voi viec co checklist + nut hanh dong (showActions)", () =>
             {
                 var row = ViewHelper.TaskRow(todayTask, svc, showActions: true);
@@ -259,6 +367,135 @@ internal static class Program
                 v.Refresh();
                 if (v.Content is null) throw new InvalidOperationException("QuotesView rong sau Refresh.");
             });
+            // N5 (V2-13): S11 loc khoang ngay — 2 o ngay 150px, loc dung/loai dung,
+            // Tu > Den hien cau loi trong vung danh sach, Xoa bo loc xoa ca 4,
+            // Pipeline mo 2 o ngay + tooltip, ve Danh sach ngay van con (Q3).
+            Check("QuotesView S11 loc khoang ngay (N5)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách lọc ngày", "0900000001", "Hà Nội", "Nhà lọc ngày");
+                var today = DateOnly.FromDateTime(DateTime.Now);
+                var v = new QuotesView();
+                v.Refresh();
+                var from = FindByName<DatePicker>(v, "FromPicker")
+                    ?? throw new InvalidOperationException("S11 thieu o chon Tu ngay (N5).");
+                var to = FindByName<DatePicker>(v, "ToPicker")
+                    ?? throw new InvalidOperationException("S11 thieu o chon Den ngay (N5).");
+                if (from.Width != 150 || to.Width != 150)
+                    throw new InvalidOperationException("2 o chon ngay phai rong 150 (N5).");
+                if (!from.IsEnabled || !to.IsEnabled)
+                    throw new InvalidOperationException("O Danh sach, 2 o chon ngay phai bat (N5).");
+                from.SelectedDate = today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+                to.SelectedDate = today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                v.Refresh();
+                if (!ContainsText(v, q.Code))
+                    throw new InvalidOperationException("Loc khoang ngay phai hien bao gia trong khoang (N5).");
+                from.SelectedDate = today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                to.SelectedDate = today.AddDays(2).ToDateTime(TimeOnly.MinValue);
+                v.Refresh();
+                if (ContainsText(v, q.Code))
+                    throw new InvalidOperationException("Loc khoang ngay phai an bao gia ngoai khoang (N5).");
+                from.SelectedDate = today.AddDays(2).ToDateTime(TimeOnly.MinValue);
+                to.SelectedDate = today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                v.Refresh();
+                var emptyText = FindByName<TextBlock>(v, "EmptyText")
+                    ?? throw new InvalidOperationException("S11 thieu TextBlock EmptyText.");
+                if (emptyText.Text != "Khoảng ngày chưa đúng — ngày bắt đầu phải trước ngày kết thúc.")
+                    throw new InvalidOperationException("Tu > Den phai hien cau loi trong vung danh sach (N5).");
+                var emptyClear = FindByName<Button>(v, "EmptyClearButton")
+                    ?? throw new InvalidOperationException("S11 thieu nut EmptyClearButton.");
+                if (emptyClear.Visibility != Visibility.Visible)
+                    throw new InvalidOperationException("Tu > Den: nut Xoa bo loc trong vung trong phai hien (N5).");
+                var clear = FindButtonByContent(v, "Xóa bộ lọc")
+                    ?? throw new InvalidOperationException("S11 thieu nut Xoa bo loc.");
+                clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (from.SelectedDate is not null || to.SelectedDate is not null)
+                    throw new InvalidOperationException("Xoa bo loc phai xoa ca Tu ngay + Den ngay (N5).");
+                if (FindByName<ComboBox>(v, "StatusFilter")!.SelectedIndex != 0 || FindByName<TextBox>(v, "SearchBox")!.Text != "")
+                    throw new InvalidOperationException("Xoa bo loc phai xoa ca Trang thai + Tim (N5).");
+                from.SelectedDate = today.AddDays(-1).ToDateTime(TimeOnly.MinValue);
+                to.SelectedDate = today.AddDays(1).ToDateTime(TimeOnly.MinValue);
+                var pipelineBtn = FindByName<Button>(v, "PipelineModeButton")
+                    ?? throw new InvalidOperationException("S11 thieu nut PipelineModeButton.");
+                pipelineBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (from.IsEnabled || to.IsEnabled)
+                    throw new InvalidOperationException("O Pipeline, 2 o chon ngay phai mo (N5).");
+                if (from.ToolTip as string != "Lọc khoảng ngày chỉ áp dụng ở chế độ Danh sách." ||
+                    to.ToolTip as string != "Lọc khoảng ngày chỉ áp dụng ở chế độ Danh sách.")
+                    throw new InvalidOperationException("O Pipeline, 2 o ngay phai co tooltip dung (N5).");
+                var listBtn = FindByName<Button>(v, "ListModeButton")
+                    ?? throw new InvalidOperationException("S11 thieu nut ListModeButton.");
+                listBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!from.IsEnabled || !to.IsEnabled)
+                    throw new InvalidOperationException("Ve Danh sach, 2 o ngay phai bat lai (N5).");
+                if (from.SelectedDate is null || to.SelectedDate is null)
+                    throw new InvalidOperationException("Ngay da chon phai giu khi doi che do (Q3).");
+                _ = q;
+            });
+            // N6 (V2-13): cot "Ngày gửi" = ngày gửi lần đầu trong history — gửi rồi
+            // duyệt thì vẫn hiện ngày gửi đầu (khác ngày duyệt, phân biệt bằng cách dời
+            // lần gửi đầu về 3 ngày trước); Nháp hiện "—".
+            Check("QuotesView S11 cot Ngay gui la ngay gui lan dau (N6)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách ngày gửi", "0900000002", "Hà Nội", "Nhà ngày gửi");
+                var g = AppState.Quotes.AddGroup(q.Id, "Lắp đặt", TemplateStep.LapDat);
+                AppState.Quotes.AddItem(q.Id, g.Id, "Tủ bếp", 1, "cái", 5_000_000, QuoteItemType.VatLieu);
+                var v = new QuotesView();
+                v.Refresh();
+                if (ListRowCellText(v, q.Code, 5) != "—")
+                    throw new InvalidOperationException("Bao gia Nhap phai hien '—' o cot Ngay gui (N6).");
+                AppState.Quotes.SendQuote(q.Id);
+                using (var cmd = AppState.Db.Conn.CreateCommand())
+                {
+                    cmd.CommandText = "UPDATE QuoteStatusHistory SET ChangedAtUtc = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-3 days') WHERE QuoteId = $q AND FromStatus = $f AND ToStatus = $t";
+                    cmd.Parameters.AddWithValue("$q", q.Id);
+                    cmd.Parameters.AddWithValue("$f", (int)QuoteStatus.Nhap);
+                    cmd.Parameters.AddWithValue("$t", (int)QuoteStatus.DaGui);
+                    cmd.ExecuteNonQuery();
+                }
+                AppState.Quotes.MarkApproved(q.Id);
+                v.Refresh();
+                var firstSent = DateOnly.FromDateTime(DateTime.Now.AddDays(-3)).ToString("dd/MM/yyyy");
+                if (ListRowCellText(v, q.Code, 5) != firstSent)
+                    throw new InvalidOperationException($"Bao gia Duyet phai hien ngay gui lan dau {firstSent} o cot Ngay gui, hien tai: {ListRowCellText(v, q.Code, 5)} (N6).");
+                _ = g;
+            });
+            // N7 (V2-13): cot pipeline trong (0 thương vụ) hiện đúng chữ "Kéo thương vụ
+            // vào đây." ngay dưới dòng đếm; cột có thẻ thì không hiện dòng này.
+            Check("QuotesView pipeline cot trong hien 'Kéo thương vụ vào đây.' (N7)", () =>
+            {
+                var v = new QuotesView();
+                v.Refresh();
+                var pipelineBtn = FindByName<Button>(v, "PipelineModeButton")
+                    ?? throw new InvalidOperationException("S11 thieu nut PipelineModeButton.");
+                pipelineBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var columns = FindAll<Border>(v, b => b.Tag is DealStage);
+                if (columns.Count != 5)
+                    throw new InvalidOperationException($"Pipeline phai co 5 cot, hien tai: {columns.Count} (N7).");
+                var emptyCount = 0;
+                foreach (var col in columns)
+                {
+                    var cards = FindAll<Border>(col, b => b.Tag is long);
+                    var hints = FindAll<TextBlock>(col, tb => tb.Text == "Kéo thương vụ vào đây.");
+                    if (cards.Count == 0)
+                    {
+                        emptyCount++;
+                        if (hints.Count != 1)
+                            throw new InvalidOperationException($"Cot trong {(DealStage)col.Tag!} phai co dung 1 dong 'Kéo thương vụ vào đây.', hien tai: {hints.Count} (N7).");
+                        var stack = ((ScrollViewer)col.Child).Content as StackPanel
+                            ?? throw new InvalidOperationException("Cot pipeline thieu StackPanel.");
+                        if (stack.Children.Count < 3 || stack.Children[2] is not TextBlock hint || hint.Text != "Kéo thương vụ vào đây.")
+                            throw new InvalidOperationException("Dong 'Kéo thương vụ vào đây.' phai nam ngay duoi dong dem (N7).");
+                        if (hint.FontSize != 13)
+                            throw new InvalidOperationException("Dong 'Kéo thương vụ vào đây.' phai co 13px (N7).");
+                    }
+                    else if (hints.Count != 0)
+                    {
+                        throw new InvalidOperationException($"Cot {(DealStage)col.Tag!} co the thi khong duoc hien dong 'Kéo thương vụ vào đây.' (N7).");
+                    }
+                }
+                if (emptyCount == 0)
+                    throw new InvalidOperationException("Can it nhat 1 cot trong de kiem N7.");
+            });
             Check("QuoteEditView khoi tao + Refresh voi bao gia Nhap (S12)", () =>
             {
                 var q = AppState.Quotes.ListQuotes(QuoteFilter.Default).First(x => x.Status == QuoteStatus.Nhap);
@@ -266,12 +503,73 @@ internal static class Program
                 v.Refresh(q.Id);
                 if (v.Content is null) throw new InvalidOperationException("QuoteEditView rong sau Refresh.");
             });
+            // N8 (V2-13): nut ↑ dong dau va nut ↓ dong cuoi trong moi nhom phai mo di
+            // (disabled); cac nut giua van bat. Quyet Giam doc: giu nut ↑/↓, khong keo-tha.
+            Check("QuoteEditView S12 nut len/xuong mo o dau/cuoi nhom (N8)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách đổi thứ tự", "0900000003", "Hà Nội", "Nhà đổi thứ tự");
+                var g = AppState.Quotes.AddGroup(q.Id, "Lắp đặt", TemplateStep.LapDat);
+                AppState.Quotes.AddItem(q.Id, g.Id, "Hạng mục 1", 1, "cái", 1_000_000, QuoteItemType.VatLieu);
+                AppState.Quotes.AddItem(q.Id, g.Id, "Hạng mục 2", 1, "cái", 2_000_000, QuoteItemType.VatLieu);
+                AppState.Quotes.AddItem(q.Id, g.Id, "Hạng mục 3", 1, "cái", 3_000_000, QuoteItemType.VatLieu);
+                var v = new QuoteEditView();
+                v.Refresh(q.Id);
+                var ups = FindAll<Button>(v, b => b.Content as string == "↑");
+                var downs = FindAll<Button>(v, b => b.Content as string == "↓");
+                if (ups.Count != 3 || downs.Count != 3)
+                    throw new InvalidOperationException($"Can dung 3 nut ↑ + 3 nut ↓ (3 hang muc), hien tai: {ups.Count} ↑ / {downs.Count} ↓ (N8).");
+                if (ups[0].IsEnabled)
+                    throw new InvalidOperationException("Nut ↑ dong dau phai mo di (N8).");
+                if (!ups[1].IsEnabled || !ups[2].IsEnabled)
+                    throw new InvalidOperationException("Nut ↑ cac dong giua/cuoi phai bat (N8).");
+                if (downs[2].IsEnabled)
+                    throw new InvalidOperationException("Nut ↓ dong cuoi phai mo di (N8).");
+                if (!downs[0].IsEnabled || !downs[1].IsEnabled)
+                    throw new InvalidOperationException("Nut ↓ cac dong dau/giua phai bat (N8).");
+            });
             Check("BomView khoi tao + Refresh voi bao gia that (S13)", () =>
             {
                 var q = AppState.Quotes.ListQuotes(QuoteFilter.Default).First(x => x.Status == QuoteStatus.Nhap);
                 var v = new BomView();
                 v.Refresh(q.Id);
                 if (v.Content is null) throw new InvalidOperationException("BomView rong sau Refresh.");
+            });
+            // N9 (V2-13): S13 "＋ Thêm vật tư mới…" — mục thêm mới ở cuối ô chọn; chọn thì mở
+            // MaterialDialog; lưu xong nạp lại ô chọn + chọn sẵn vật tư vừa thêm, ở yên S13
+            // (ô số lượng vẫn giữ nguyên — không Refresh lại toàn màn); hủy thì về lựa chọn cũ.
+            Check("BomView S13 '＋ Thêm vật tư mới…' mo MaterialDialog (N9)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách BOM mới", "0900000004", "Hà Nội", "Nhà BOM mới");
+                var g = AppState.Quotes.AddGroup(q.Id, "Lắp đặt", TemplateStep.LapDat);
+                AppState.Quotes.AddItem(q.Id, g.Id, "Tủ bếp", 1, "cái", 5_000_000, QuoteItemType.VatLieu);
+                AppState.Inventory.AddMaterial("GO-SOI", "Gỗ sồi", "m3", MaterialGroup.Go, 10, 2, 1);
+                var v = new BomView();
+                v.Refresh(q.Id);
+                var matBox = FindByName<ComboBox>(v, "MatBox")
+                    ?? throw new InvalidOperationException("S13 thieu o chon vat tu MatBox (N9).");
+                var items = matBox.Items.OfType<ComboBoxItem>().ToList();
+                var addItem = items[^1];
+                if (addItem.Content as string != "＋ Thêm vật tư mới…" || addItem.Tag is not null)
+                    throw new InvalidOperationException("Muc cuoi o chon vat tu phai la '＋ Thêm vật tư mới…' (N9).");
+                var qtyBox = FindAll<TextBox>(v, tb => tb.Width == 90).SingleOrDefault()
+                    ?? throw new InvalidOperationException("S13 thieu o so luong.");
+                qtyBox.Text = "7";
+                var driver = DriveMaterialDialog("VLT-N9", "Vật tư mới N9", save: true);
+                matBox.SelectedIndex = matBox.Items.Count - 1;
+                driver.GetAwaiter().GetResult();
+                var afterSave = matBox.Items.OfType<ComboBoxItem>().ToList();
+                var saved = afterSave.FirstOrDefault(i => i.Content as string == "VLT-N9 — Vật tư mới N9 (cái)");
+                if (saved is null)
+                    throw new InvalidOperationException("Luu xong, o chon vat tu phai co vat tu vua them (N9).");
+                if (matBox.SelectedItem != saved)
+                    throw new InvalidOperationException("Luu xong, o chon phai chon san vat tu vua them (N9).");
+                if (qtyBox.Text != "7")
+                    throw new InvalidOperationException("Luu xong phai o yen S13 — o so luong khong duoc reset (N9).");
+                var driver2 = DriveMaterialDialog("", "", save: false);
+                matBox.SelectedIndex = matBox.Items.Count - 1;
+                driver2.GetAwaiter().GetResult();
+                if (matBox.SelectedItem != saved)
+                    throw new InvalidOperationException("Huy hop thi o chon phai ve lua chon truoc do (N9).");
             });
             Check("ContractsView khoi tao + Refresh voi hop dong that (S14)", () =>
             {
@@ -363,6 +661,29 @@ internal static class Program
                 var v = new GanttView();
                 v.Refresh();
                 if (v.Content is null) throw new InvalidOperationException("GanttView rong sau Refresh.");
+            });
+            // N10 (V2-13): hộp xác nhận "Cập nhật baseline" — đúng chữ thiết kế, 2 nút
+            // [Hủy] [Chốt lại] ("Chốt lại" Primary, "Hủy" Secondary), focus mặc định Hủy, Esc = Hủy.
+            Check("Hop xac nhan baseline dung chu + nut + focus Huy (N10)", () =>
+            {
+                var dlg = new BaselineConfirmDialog();
+                if (dlg.Title != "Cập nhật baseline")
+                    throw new InvalidOperationException("Hop baseline phai co tieu de 'Cập nhật baseline' (N10).");
+                var body = FindAll<TextBlock>(dlg, tb => tb.Text == "Chốt lại sẽ thay baseline cũ — các so sánh trước đây mất hiệu lực.");
+                if (body.Count != 1)
+                    throw new InvalidOperationException("Hop baseline phai co dung noi dung thiet ke (N10).");
+                var cancel = FindAll<Button>(dlg, b => b.Content as string == "Hủy").SingleOrDefault()
+                    ?? throw new InvalidOperationException("Hop baseline thieu nut Huy (N10).");
+                var confirm = FindAll<Button>(dlg, b => b.Content as string == "Chốt lại").SingleOrDefault()
+                    ?? throw new InvalidOperationException("Hop baseline thieu nut Chot lai (N10).");
+                if (cancel.Style != (Style)Application.Current.Resources["SecondaryButton"])
+                    throw new InvalidOperationException("Nut Huy phai dung SecondaryButton (N10).");
+                if (confirm.Style != (Style)Application.Current.Resources["PrimaryButton"])
+                    throw new InvalidOperationException("Nut Chot lai phai dung PrimaryButton (N10).");
+                if (!cancel.IsCancel)
+                    throw new InvalidOperationException("Nut Huy phai la IsCancel de Esc = Huy (N10).");
+                if (FocusManager.GetFocusedElement(dlg) != cancel)
+                    throw new InvalidOperationException("Focus mac dinh phai o nut Huy (N10).");
             });
             // Polish S7 (viec 72): tom tat + M-1 + focus/TabIndex + truc 13px + responsive.
             // Du lieu: hoan thanh 1 viec (BĐ3 co 1 tuan) + cho viec cho nghiem thu lui 5 ngay

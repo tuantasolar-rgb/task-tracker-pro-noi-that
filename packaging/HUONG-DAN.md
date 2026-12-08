@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.1
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.2
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v2.0.1.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v2.0.2.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -108,6 +108,19 @@ phục bản cũ.
   bấm (trước đây bấm vào không làm gì); tab "Chi tiết việc" mờ đi khi chưa
   chọn việc nào; chữ đỏ quá hạn tương phản rõ hơn.
 
+## Vòng polish giao diện (mới ở v2.0.2)
+
+- Màn Báo giá (S11): lọc báo giá theo khoảng ngày (ô Từ ngày / Đến ngày);
+  cột "Ngày gửi" hiện ngày gửi báo giá đầu tiên (chưa gửi thì hiện "—");
+  cột pipeline trống có dòng gợi ý "Kéo thương vụ vào đây."
+- Màn Soạn báo giá (S12): nút ↑/↓ đổi thứ tự hạng mục mờ đi ở đầu/cuối nhóm.
+- Màn Định mức vật tư (S13): chọn "＋ Thêm vật tư mới…" cuối ô chọn vật tư
+  để tạo vật tư ngay tại chỗ, không cần sang màn Kho.
+- Màn Gantt (S15): cập nhật baseline hỏi xác nhận trước ("Chốt lại sẽ thay
+  baseline cũ — các so sánh trước đây mất hiệu lực.").
+- Màn Việc hôm nay: chip trạng thái của thẻ việc nằm ở mép phải.
+- Màn Kho (S8): tìm vật tư không cần gõ dấu (gõ GIẢM vẫn tìm thấy "giảm chấn").
+
 ## Web cho thợ trên điện thoại
 
 - App tự mở Web thợ ở `http://localhost:8080/` trên máy tính.
@@ -123,7 +136,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v2.0.1)
+## Giới hạn đã biết (v2.0.2)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng

@@ -314,8 +314,9 @@ public partial class QuoteEditView : UserControl, IRefreshable
             }
             inner.Children.Add(head);
             // Dòng hạng mục.
-            foreach (var it in d.Items.Where(i => i.GroupId == g.Id).OrderBy(i => i.Order).ThenBy(i => i.Id))
-                inner.Children.Add(BuildItemRow(g, it));
+            var groupItems = d.Items.Where(i => i.GroupId == g.Id).OrderBy(i => i.Order).ThenBy(i => i.Id).ToList();
+            for (var i = 0; i < groupItems.Count; i++)
+                inner.Children.Add(BuildItemRow(g, groupItems[i], i == 0, i == groupItems.Count - 1));
             // Thêm hạng mục trong nhóm.
             if (!_locked)
             {
@@ -376,7 +377,7 @@ public partial class QuoteEditView : UserControl, IRefreshable
             _itemsPanel.Children.Add(new TextBlock { Text = "Chưa có nhóm hạng mục nào — thêm nhóm rồi thêm hạng mục.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
     }
 
-    private StackPanel BuildItemRow(QuoteGroup g, QuoteItem it)
+    private StackPanel BuildItemRow(QuoteGroup g, QuoteItem it, bool isFirst, bool isLast)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         var descBox = new TextBox { Text = it.Description, Width = 320, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
@@ -411,9 +412,11 @@ public partial class QuoteEditView : UserControl, IRefreshable
         typeBox.SelectionChanged += (_, _) => SaveItem();
         if (!_locked)
         {
-            var upBtn = new Button { Content = "↑", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển lên" };
+            // N8 (V2-13): nut ↑ dong dau va nut ↓ dong cuoi trong moi nhom mo di
+            // (MoveItem o dau/cuoi khong lam gi — bam ma khong thay doi thi tuong nut hong).
+            var upBtn = new Button { Content = "↑", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển lên", IsEnabled = !isFirst };
             upBtn.Click += (_, _) => ViewHelper.Run(() => { Quotes.MoveItem(it.Id, up: true); Refresh(); });
-            var downBtn = new Button { Content = "↓", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển xuống" };
+            var downBtn = new Button { Content = "↓", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển xuống", IsEnabled = !isLast };
             downBtn.Click += (_, _) => ViewHelper.Run(() => { Quotes.MoveItem(it.Id, up: false); Refresh(); });
             var delBtn = new Button { Content = "Xóa", Style = (Style)Application.Current.Resources["DangerTextButton"] };
             delBtn.Click += (_, _) =>

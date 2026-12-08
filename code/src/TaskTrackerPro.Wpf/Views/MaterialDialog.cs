@@ -22,6 +22,10 @@ public sealed class MaterialDialog : Window
     private readonly TextBox _warnBox = new() { Text = "0" };
     private readonly TextBox _criticalBox = new() { Text = "0" };
 
+    /// <summary>N9 (V2-13): vật tư vừa tạo qua hộp này (null khi sửa hoặc chưa lưu) —
+    /// S13 dùng để chọn sẵn vật tư vừa thêm sau khi hộp đóng.</summary>
+    public Material? SavedMaterial { get; private set; }
+
     public MaterialDialog(long? materialId)
     {
         _existing = materialId is null ? null : _inv.GetMaterial(materialId.Value);
@@ -101,7 +105,7 @@ public sealed class MaterialDialog : Window
         {
             var group = (_groupBox.SelectedItem as ComboBoxItem)?.Tag as MaterialGroup? ?? MaterialGroup.Khac;
             if (_existing is null)
-                _inv.AddMaterial(_codeBox.Text, _nameBox.Text, _unitBox.Text, group, opening, warn, critical);
+                SavedMaterial = _inv.AddMaterial(_codeBox.Text, _nameBox.Text, _unitBox.Text, group, opening, warn, critical);
             else
                 _inv.UpdateMaterial(_existing.Id, _nameBox.Text, _unitBox.Text, group, warn, critical);
             AppState.MarkSaved();
