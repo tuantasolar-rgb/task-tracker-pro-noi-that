@@ -475,6 +475,13 @@ internal static class Program
             {
                 var w = new MainWindow();
                 w.Show("Dashboard");
+                // Mo cua so THAT: MainWindow.Show(string) chi doi man hinh, khong mo cua
+                // so nen chua co HWND/PresentationSource — KeyEventArgs bat buoc source
+                // khac null (loi run #27: PressKey nem "Khong co PresentationSource").
+                // Runner mo duoc app that 15 giay o buoc Verify nen Show() chay duoc.
+                w.Show();
+                try
+                {
                 var view = FindFirst<DashboardView>(w)
                     ?? throw new InvalidOperationException("Khong tim thay DashboardView trong MainWindow.");
                 var host = FindByName<ContentControl>(w, "MainContent")
@@ -508,6 +515,11 @@ internal static class Program
                 PressMouse(card1, UIElement.MouseLeftButtonUpEvent);
                 if (((SolidColorBrush)card1.Background).Color != cardBg.Color)
                     throw new InvalidOperationException("Tha chuot phai tra nen ve #1E222D (M-6).");
+                }
+                finally
+                {
+                    w.Close();
+                }
             });
             _ = upcoming; // đã dùng để kiểm TodayFor ở trên (upc.Count == 2).
         }
