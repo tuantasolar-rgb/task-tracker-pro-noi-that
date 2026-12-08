@@ -152,8 +152,14 @@ public partial class DashboardView : UserControl, IRefreshable
         var msg = CardMessage(_statusRows.Count > 0);
         SetCardState(StatePanel1, State1, Retry1, Plot1, msg, _loadFailed);
         // M-4: dòng tóm tắt dưới tiêu đề — số chính ngay dưới câu hỏi; trống/lỗi thì xóa.
-        Summary1.Text = msg is null && _statusRows.Count > 0
-            ? $"Mở {_statusRows.Sum(s => s.Count)} việc — nhiều nhất {TaskStatusNames.NameOf(_statusRows[0].Status)} ({_statusRows[0].Count})"
+        // "Mở" chỉ tính việc chưa hoàn thành (Mới/Đang làm/Chờ nghiệm thu) — ByStatus
+        // có đủ 4 dòng kể cả Hoàn thành nên KHÔNG cộng tổng 4 dòng (sẽ tính cả việc
+        // đã xong — lỗi này test CI bắt được ở run 2.0.1 #26). _statusRows đã xếp giảm
+        // dần theo Count nên dòng mở đầu tiên sau khi lọc là "nhiều nhất".
+        var openRows = _statusRows.Where(s => s.Status != WorkTaskStatus.HoanThanh).ToList();
+        var topOpen = openRows.FirstOrDefault();
+        Summary1.Text = msg is null && topOpen is not null && openRows.Sum(s => s.Count) > 0
+            ? $"Mở {openRows.Sum(s => s.Count)} việc — nhiều nhất {TaskStatusNames.NameOf(topOpen.Status)} ({topOpen.Count})"
             : "";
         if (msg is not null) { Plot1.Model = null; _model1 = null; return; }
         // M-2: nhãn danh mục chỉ còn tên — số + % đã hiện ngoài cột bằng LabelFormatString.

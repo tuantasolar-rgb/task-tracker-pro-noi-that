@@ -126,11 +126,16 @@ internal static class Program
         return found;
     }
 
-    /// <summary>Giả lập phím bấm trên 1 control (headless: không cần cửa sổ hiện;
-    /// KeyEventArgs nhận PresentationSource null vì chưa có cửa sổ nào được Show).</summary>
+    /// <summary>Giả lập phím bấm trên 1 control. KeyEventArgs bắt buộc PresentationSource
+    /// khác null (truyền null ném ArgumentNullException "inputSource") nên lấy source
+    /// từ cửa sổ đang hiện — check này Show MainWindow trước nên element đã có source.</summary>
     private static void PressKey(UIElement el, Key key)
     {
-        var args = new KeyEventArgs(Keyboard.PrimaryDevice, null, 0, key)
+        var source = PresentationSource.FromVisual(el)
+            ?? (Application.Current.MainWindow is not null ? PresentationSource.FromVisual(Application.Current.MainWindow) : null)
+            ?? Keyboard.PrimaryDevice.ActiveSource
+            ?? throw new InvalidOperationException("Khong co PresentationSource de gia lap phim.");
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key)
         {
             RoutedEvent = Keyboard.KeyDownEvent
         };
