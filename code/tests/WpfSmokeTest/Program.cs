@@ -66,8 +66,13 @@ internal static class Program
         Console.WriteLine($"FAIL: {name}: {ex.GetType().Name}: {ex.Message}");
     }
 
-    /// <summary>Gom toàn bộ chữ hiển thị trong cây visual của 1 control (TextBlock.Text +
-    /// Button.Content) để assert nội dung đã vẽ — dùng cho check F1/F2 (S12/S14).</summary>
+    /// <summary>Gom toàn bộ chữ hiển thị trong cây LOGIC của 1 control (TextBlock.Text +
+    /// Button.Content + TextBox.Text) để assert nội dung đã vẽ — dùng cho check F1/F2 (S12/S14).
+    /// PHẢI đi cây logic, không đi cây visual: control headless chưa từng measure thì template
+    /// (Expander/ContentPresenter/ScrollViewer) chưa áp dụng nên VisualTreeHelper trả 0 con —
+    /// CI 2.0.0 run 47959528557 đỏ 2/14 đúng vì AllText cũ đi cây visual nên trả chuỗi rỗng,
+    /// dù view đã tạo đủ TextBlock (đã đọc code QuoteEditView/ContractsView kiểm chứng).
+    /// Cây logic có đủ nội dung ngay khi Refresh() build xong, không cần measure.</summary>
     private static string AllText(DependencyObject root)
     {
         var sb = new System.Text.StringBuilder();
@@ -77,9 +82,10 @@ internal static class Program
             {
                 case TextBlock tb: sb.AppendLine(tb.Text); break;
                 case Button b when b.Content is string s: sb.AppendLine(s); break;
+                case TextBox tbx: sb.AppendLine(tbx.Text); break;
             }
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
-                Walk(VisualTreeHelper.GetChild(d, i));
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
         }
         Walk(root);
         return sb.ToString();
