@@ -92,9 +92,12 @@ public partial class ContractsView : UserControl, IRefreshable
             BorderBrush = _selectedContractId == c.Id
                 ? (SolidColorBrush)Application.Current.Resources["Cyan"]
                 : (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 0, 0, 8),
-            Child = grid, Cursor = System.Windows.Input.Cursors.Hand,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 10, 16, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = grid,
+            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Bấm để xem chi tiết"
         };
         var contractId = c.Id;
@@ -118,10 +121,13 @@ public partial class ContractsView : UserControl, IRefreshable
     {
         var tb = new TextBlock
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            Text = text,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         };
         Grid.SetColumn(tb, col);
         return tb;
@@ -139,11 +145,15 @@ public partial class ContractsView : UserControl, IRefreshable
         var chip = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x33, (byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF))),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 4, 10, 4),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = ContractStatusNames.NameOf(status), FontSize = 13, FontWeight = FontWeights.Bold,
+                Text = ContractStatusNames.NameOf(status),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb((byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF)))
             }
         };
@@ -174,7 +184,9 @@ public partial class ContractsView : UserControl, IRefreshable
                    $"Trạng thái: {ContractStatusNames.NameOf(c.Status)}" +
                    (c.SignDate is not null ? $" · Ngày ký: {c.SignDate:dd/MM/yyyy}" : "") +
                    (c.Status == ContractStatus.Huy && !string.IsNullOrWhiteSpace(c.CancelReason) ? $" · Lý do hủy: {c.CancelReason}" : ""),
-            FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+            FontSize = 15,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
         });
         var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         if (quote is not null)
@@ -191,7 +203,9 @@ public partial class ContractsView : UserControl, IRefreshable
         detail.Children.Add(new TextBlock
         {
             Text = $"Đã thu: {MoneyFormat.Vnd(paidTotal)} · Còn lại: {MoneyFormat.Vnd(c.TotalValue - paidTotal)}",
-            FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 12)
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 8, 0, 12)
         });
 
         // Đính kèm ảnh/scan hợp đồng đã ký.
@@ -204,7 +218,8 @@ public partial class ContractsView : UserControl, IRefreshable
             row.Children.Add(new TextBlock
             {
                 Text = $"{a.FileName} ({a.FileSizeBytes / 1024} KB) · {a.UploadedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} · {AppState.Tasks.UserName(a.UploadedById)}",
-                FontSize = 14, VerticalAlignment = VerticalAlignment.Center
+                FontSize = 14,
+                VerticalAlignment = VerticalAlignment.Center
             });
             var openBtn = ViewHelper.ActionButton("Mở file", () =>
             {
@@ -291,8 +306,11 @@ public partial class ContractsView : UserControl, IRefreshable
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16), Margin = new Thickness(0, 16, 0, 0), Child = detail
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 16, 0, 0),
+            Child = detail
         });
         DetailPanel.Visibility = Visibility.Visible;
     }
@@ -302,8 +320,11 @@ public partial class ContractsView : UserControl, IRefreshable
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         row.Children.Add(new TextBlock
         {
-            Text = $"Đợt {inst.Order}:", FontSize = 15, FontWeight = FontWeights.Bold,
-            VerticalAlignment = VerticalAlignment.Center, Width = 70
+            Text = $"Đợt {inst.Order}:",
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            VerticalAlignment = VerticalAlignment.Center,
+            Width = 70
         });
         if (c.Status == ContractStatus.ChuaKy)
         {
@@ -329,7 +350,9 @@ public partial class ContractsView : UserControl, IRefreshable
             row.Children.Add(new TextBlock
             {
                 Text = $"{MoneyFormat.Vnd(inst.Amount)} · Hạn {inst.DueDate:dd/MM/yyyy}",
-                FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Width = 320
+                FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center,
+                Width = 320
             });
         }
         var statusText = inst.Status == InstallmentStatus.DaThu
@@ -338,7 +361,9 @@ public partial class ContractsView : UserControl, IRefreshable
             : "Chưa thu";
         row.Children.Add(new TextBlock
         {
-            Text = statusText, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+            Text = statusText,
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
             Foreground = inst.Status == InstallmentStatus.DaThu
                 ? (SolidColorBrush)Application.Current.Resources["Green"]
                 : (SolidColorBrush)Application.Current.Resources["TextSub"]

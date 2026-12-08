@@ -1234,6 +1234,82 @@ nhóm "SaaS chung VN" để khỏi nghiên cứu lại.
 
 **Tóm tắt Đợt 6:** 12 ý tưởng → 9 đưa vào (V1.2: 4 ý — Eisenhower, Kanban polish, trùng lịch, Zalo tầng miễn phí + báo cáo 1 chạm; V2: 5 ý — pipeline báo giá, mẫu 5 bước, BOM, nghiệm thu, báo giá→dự án+xuất kho; V2.1+: Zalo tầng trả phí, bảo hành, chữ ký số sau nghiên cứu pháp lý); 1 ý là dữ liệu mẫu kho V1.3; 1 ý loại kiến trúc. Không phát hiện nào đổi phạm vi V1.2/V1.3/V2 đã chốt ở Đợt 4 — chỉ làm đầy chi tiết từng đợt.
 
+## Đợt 7 — 08/12/2026 (đánh giá repo skill GitHub để viết phần mềm, việc bản đồ id 59)
+
+> **Nguồn:** Giám đốc giao sáng 08/12 theo lệnh Chủ tịch: tìm repo
+> skill dạng SKILL.md phục vụ viết phần mềm desktop, ưu tiên
+> WPF/.NET/SQLite, kiểm thử, đóng gói Windows (Inno Setup, CI GitHub
+> Actions), quy trình code → test → đóng gói. Chi tiết từng repo trong
+> file riêng: `DANH-GIA-skill-repo-github.md` (26168 byte). Chỉ đọc
+> công khai, không clone/chạy/cài; cùng phương pháp với đánh giá
+> replica-skill 07/12.
+
+**Kết quả chính (13 repo đã đọc trực tiếp trang GitHub):**
+
+- **Thử trước (số 1): addyosmani/agent-skills** — MIT, 123.366 sao, 26
+  skill theo vòng đời Define → Plan → Build → Verify → Review → Ship.
+  2 skill thử đầu: `test-driven-development` + `ci-cd-and-automation`
+  (cổng kiểm tra + GH Actions + đưa lỗi CI trả lại cho agent). Không
+  gắn ngôn ngữ nên không kẹt .NET 10; hỗ trợ Gemini CLI chính thức.
+  Điểm trừ: ví dụ trong skill CI lấy từ Node — phải dịch lệnh sang
+  `dotnet test` / `dotnet build`.
+- **Thử số 2: dotnet/skills (Microsoft, chính thức)** — MIT, 6.500
+  sao. Plugin `dotnet-test` (QA) + `dotnet-msbuild` (chẩn đoán lỗi
+  build). Không có plugin WPF. Không dùng `sqlite-adonet` (viết cho
+  người sửa mã nguồn EF Core) và `optimizing-ef-core-queries` (app
+  mình dùng ADO.NET thô, không EF Core).
+- **Thử số 3: managedcode/dotnet-skills** — MIT, 530 sao, 204 skill.
+  Repo duy nhất có skill WPF riêng + bundle test (xUnit/NUnit/MSTest).
+  Phải đọc trực tiếp SKILL.md `wpf` trước khi tin.
+- **Thử số 4: novotnyllc/dotnet-artisan** — MIT, 239 sao. Bao trọn
+  vòng trong 1 repo (`dotnet-ui` có WPF + `dotnet-testing` +
+  `dotnet-devops` có GH Actions). Cộng đồng nhỏ nhất; đối chiếu với
+  (3) rồi chọn 1 bộ .NET duy nhất, tránh dùng 2 catalog song song.
+- **Lấy lẻ file:** `desktop-mvvm` (codewithmukesh, MIT, 864 sao —
+  skill MVVM/WPF sát nhất, nhưng cả kit kẹt .NET 10 nên chỉ lấy 1
+  file); `dotnet-slopwatch` + `crap-analysis` + `snapshot-testing`
+  (Aaronontheweb, MIT, 1.287 sao — slopwatch rất cần vì code đội do
+  Gemini viết); `playwright-dotnet` (github/awesome-copilot, MIT,
+  41.920 sao — chỉ test Web thợ cổng 8080, không test WPF);
+  `dotnet-test` SQLite (AI-Unified-Process, Apache-2.0);
+  `xunit-skill` + `flaky-test-fixes-skill` (lambdatest, MIT — repo là
+  phễu bán cloud TestMu AI, chỉ lấy 2 file text).
+- **Thử sau:** obra/superpowers (MIT, 100k+ sao) — TDD bắt buộc +
+  `systematic-debugging` mạnh, nhưng cứng nhắc (xóa code viết trước
+  test) và mất nửa tính năng khi chuyển sang Gemini; chỉ thử khi vòng
+  TDD ở (1) chạy được. anthropics/skills (205.606 sao, Apache 2.0 cho
+  nhiều skill nhưng không có LICENSE ở gốc) — chỉ lấy `webapp-testing`
+  làm tham khảo QA Web thợ.
+- **Tạm chưa:** christian289/dotnet-with-claudecode (MIT, 43 sao —
+  skill format XAML/C# hay nhưng kẹt .NET SDK 10.0.300+ + 3 plugin +
+  Serena MCP).
+- **Không dùng:** ComposioHQ/awesome-claude-skills (81.028 sao nhưng
+  GitHub không hiện giấy phép + README xin API key dịch vụ trả phí +
+  ngừng commit từ 24/07/2026); wshaddix/dotnet-skills (không giấy
+  phép); pst-build-ci (skill cho 1 app Python cụ thể); Aspire /
+  Akka.NET / Testcontainers / Blazor trong các repo trên (không khớp
+  desktop offline-first).
+
+**2 khoảng trống lớn (phát hiện quan trọng nhất của đợt này):**
+
+1. **Đóng gói Windows: không có skill Inno Setup nào.** Đề xuất tự
+   viết skill `windows-packaging` từ bài học trong `AGENTS.md` (CRLF,
+   bẫy xcopy, thư mục TEMP, Desktop OneDrive...) + workflow CI hiện
+   có — nối tiếp 3 skill tự viết đã có.
+2. **Kiểm thử UI desktop WPF: chưa kiểm chứng được.** 1 ứng viên
+   (FlaUI/WinAppDriver) không qua được kiểm tra an toàn của hệ thống
+   nên đã loại khỏi nguồn — cần vòng kiểm chứng riêng. Playwright chỉ
+   test được Web thợ.
+
+**Cảnh báo chung (áp cho mọi lần thử):** hầu hết repo skill .NET viết
+cho .NET 10/11, app mình .NET 8 — phần gắn phiên bản không áp mù được;
+mọi prompt thử phải ghi rõ ".NET 8, WPF, SQLite ADO.NET, offline-
+first". Skill là file text nên dùng làm prompt không nhúng code vào
+app — rủi ro giấy phép thấp hơn thư viện code; chỉ khi copy script/
+tool của skill vào app mới phải kiểm tra giấy phép phần đó. Cách thử:
+mỗi lần 1 repo/1–2 skill qua Gemini (dán SKILL.md vào prompt), đo rồi
+mới thử tiếp — như cách thử replica-skill.
+
 ## Đang theo dõi tiếp (chưa có phát hiện mới — chỉ để không quên)
 
 - Giá ClickUp gói Max mới + giá Brain² sau khi rời gói miễn phí.
@@ -1274,4 +1350,4 @@ nhóm "SaaS chung VN" để khỏi nghiên cứu lại.
 
 ---
 
-*Cập nhật cuối: 07/12/2026 (Đợt 6 — đánh giá nguồn Chủ tịch gửi: Gemini "Nội Thất Pro OS v2.0": Zalo GMF/ZNS làm được nhưng trả phí, BOM 8%–12% đúng cho tủ chuẩn, 5 hãng SaaS VN là đối thủ gián tiếp. Đợt sau ghi tiếp xuống dưới, không xóa đợt cũ.*
+*Cập nhật cuối: 08/12/2026 (Đợt 7 — đánh giá repo skill GitHub để viết phần mềm: thử trước addyosmani TDD+CI, rồi dotnet/skills Microsoft; khoảng trống: không có skill Inno Setup và chưa kiểm chứng được skill test UI desktop WPF. Đợt sau ghi tiếp xuống dưới, không xóa đợt cũ.*

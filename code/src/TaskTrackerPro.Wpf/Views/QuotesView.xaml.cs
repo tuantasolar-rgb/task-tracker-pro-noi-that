@@ -100,9 +100,13 @@ public partial class QuotesView : UserControl, IRefreshable
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 0, 0, 8),
-            Child = grid, Cursor = Cursors.Hand, ToolTip = "Bấm để soạn báo giá"
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 10, 16, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = grid,
+            Cursor = Cursors.Hand,
+            ToolTip = "Bấm để soạn báo giá"
         };
         var quoteId = q.Id;
         card.MouseLeftButtonUp += (_, _) => AppState.Main.ShowQuote(quoteId);
@@ -124,10 +128,13 @@ public partial class QuotesView : UserControl, IRefreshable
     {
         var tb = new TextBlock
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            Text = text,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         };
         Grid.SetColumn(tb, col);
         return tb;
@@ -146,11 +153,15 @@ public partial class QuotesView : UserControl, IRefreshable
         var chip = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x33, (byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF))),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 4, 10, 4),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = QuoteStatusNames.NameOf(status), FontSize = 13, FontWeight = FontWeights.Bold,
+                Text = QuoteStatusNames.NameOf(status),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb((byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF)))
             }
         };
@@ -176,9 +187,13 @@ public partial class QuotesView : UserControl, IRefreshable
             {
                 Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                 BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                Width = 300, Margin = new Thickness(0, 0, 16, 0), Padding = new Thickness(16),
-                AllowDrop = true, Tag = stage
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Width = 300,
+                Margin = new Thickness(0, 0, 16, 0),
+                Padding = new Thickness(16),
+                AllowDrop = true,
+                Tag = stage
             };
             col.Drop += Column_Drop;
             var stack = new StackPanel();
@@ -187,7 +202,9 @@ public partial class QuotesView : UserControl, IRefreshable
             stack.Children.Add(new TextBlock
             {
                 Text = inStage.Count + " thương vụ",
-                FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 12)
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                Margin = new Thickness(0, 0, 0, 12)
             });
             foreach (var (deal, quote, days) in inStage)
             {
@@ -195,9 +212,12 @@ public partial class QuotesView : UserControl, IRefreshable
                 {
                     Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                     BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 12),
-                    Cursor = Cursors.Hand, Tag = deal.Id,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(12),
+                    Margin = new Thickness(0, 0, 0, 12),
+                    Cursor = Cursors.Hand,
+                    Tag = deal.Id,
                     ToolTip = "Bấm để soạn báo giá · Kéo sang cột khác để đổi giai đoạn"
                 };
                 var inner = new StackPanel();
@@ -208,13 +228,18 @@ public partial class QuotesView : UserControl, IRefreshable
                     inner.Children.Add(new TextBlock
                     {
                         Text = $"{quote.Code} · {MoneyFormat.Vnd(Quotes.ComputeTotals(quote.Id).GrandTotal)} · {QuoteStatusNames.NameOf(quote.Status)}",
-                        FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap
+                        FontSize = 13,
+                        Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                        Margin = new Thickness(0, 4, 0, 0),
+                        TextWrapping = TextWrapping.Wrap
                     });
                 }
                 inner.Children.Add(new TextBlock
                 {
                     Text = $"Ở giai đoạn này {days} ngày",
-                    FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 0)
+                    FontSize = 13,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                    Margin = new Thickness(0, 4, 0, 0)
                 });
                 card.Child = inner;
                 card.MouseMove += Card_MouseMove;

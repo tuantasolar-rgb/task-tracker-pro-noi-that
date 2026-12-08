@@ -68,7 +68,8 @@ public partial class TaskListView : UserControl, IRefreshable
             CompletedFrom = _preset?.CompletedFrom,
             CompletedTo = _preset?.CompletedTo,
             VisibleToUserId = _preset?.VisibleToUserId,
-            Page = _page, PageSize = 50
+            Page = _page,
+            PageSize = 50
         };
         var (items, total) = svc.ListTasks(f);
         _total = total;

@@ -59,11 +59,14 @@ public sealed class SampleDataService
 
     private static SampleBatch ReadBatch(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1),
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
         CreatedAtUtc = DateTime.Parse(r.GetString(2)),
-        CreatedById = r.GetInt64(3), Status = (SampleBatchStatus)r.GetInt32(4),
+        CreatedById = r.GetInt64(3),
+        Status = (SampleBatchStatus)r.GetInt32(4),
         DeletedAtUtc = r.IsDBNull(5) ? null : DateTime.Parse(r.GetString(5)),
-        RootCount = r.GetInt32(6), DeletedCount = r.GetInt32(7)
+        RootCount = r.GetInt32(6),
+        DeletedCount = r.GetInt32(7)
     };
 
     // ---------- Tạo đợt ----------

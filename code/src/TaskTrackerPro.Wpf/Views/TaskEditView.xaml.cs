@@ -96,8 +96,10 @@ public partial class TaskEditView : UserControl, IRefreshable
         var note = new TextBlock
         {
             Text = $"Người giao: {svc.CurrentUser.Name} (tự lấy từ tài khoản đăng nhập). Mã việc tự sinh TT-000001, không sửa tay.",
-            FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
-            Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap
+            FontSize = 14,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap
         };
         Form.Children.Add(note);
         var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 16, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };

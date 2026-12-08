@@ -102,15 +102,26 @@ public sealed class QuoteService
 
     private static Quote ReadQuote(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1), DealId = r.GetInt64(2),
-        CustomerName = r.GetString(3), CustomerPhone = r.GetString(4), CustomerAddress = r.GetString(5),
-        ProjectName = r.GetString(6), QuoteDate = DateOnly.Parse(r.GetString(7)),
-        ValidDays = r.GetInt32(8), VatPercent = r.GetDouble(9), DepositPercent = r.GetDouble(10),
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
+        DealId = r.GetInt64(2),
+        CustomerName = r.GetString(3),
+        CustomerPhone = r.GetString(4),
+        CustomerAddress = r.GetString(5),
+        ProjectName = r.GetString(6),
+        QuoteDate = DateOnly.Parse(r.GetString(7)),
+        ValidDays = r.GetInt32(8),
+        VatPercent = r.GetDouble(9),
+        DepositPercent = r.GetDouble(10),
         DiscountPercent = r.IsDBNull(11) ? null : r.GetDouble(11),
         DiscountAmount = r.IsDBNull(12) ? null : r.GetInt64(12),
-        TermsText = r.GetString(13), Exclusions = r.GetString(14), ExtraUnitPriceNote = r.GetString(15),
-        Status = (QuoteStatus)r.GetInt32(16), CreatedById = r.GetInt64(17),
-        CreatedAtUtc = DateTime.Parse(r.GetString(18)), UpdatedAtUtc = DateTime.Parse(r.GetString(19)),
+        TermsText = r.GetString(13),
+        Exclusions = r.GetString(14),
+        ExtraUnitPriceNote = r.GetString(15),
+        Status = (QuoteStatus)r.GetInt32(16),
+        CreatedById = r.GetInt64(17),
+        CreatedAtUtc = DateTime.Parse(r.GetString(18)),
+        UpdatedAtUtc = DateTime.Parse(r.GetString(19)),
         ProjectId = r.IsDBNull(20) ? null : r.GetInt64(20)
     };
 
@@ -210,8 +221,11 @@ public sealed class QuoteService
         var list = new List<QuoteGroup>();
         while (r.Read()) list.Add(new QuoteGroup
         {
-            Id = r.GetInt64(0), QuoteId = r.GetInt64(1), Name = r.GetString(2),
-            Step = (TemplateStep)r.GetInt32(3), Order = r.GetInt32(4)
+            Id = r.GetInt64(0),
+            QuoteId = r.GetInt64(1),
+            Name = r.GetString(2),
+            Step = (TemplateStep)r.GetInt32(3),
+            Order = r.GetInt32(4)
         });
         return list;
     }
@@ -235,9 +249,15 @@ public sealed class QuoteService
         var list = new List<QuoteItem>();
         while (r.Read()) list.Add(new QuoteItem
         {
-            Id = r.GetInt64(0), QuoteId = r.GetInt64(1), GroupId = r.GetInt64(2),
-            Description = r.GetString(3), Quantity = r.GetDouble(4), Unit = r.GetString(5),
-            UnitPrice = r.GetInt64(6), Type = (QuoteItemType)r.GetInt32(7), Order = r.GetInt32(8)
+            Id = r.GetInt64(0),
+            QuoteId = r.GetInt64(1),
+            GroupId = r.GetInt64(2),
+            Description = r.GetString(3),
+            Quantity = r.GetDouble(4),
+            Unit = r.GetString(5),
+            UnitPrice = r.GetInt64(6),
+            Type = (QuoteItemType)r.GetInt32(7),
+            Order = r.GetInt32(8)
         });
         return list;
     }
@@ -251,9 +271,15 @@ public sealed class QuoteService
         if (!r.Read()) return null;
         return new QuoteItem
         {
-            Id = r.GetInt64(0), QuoteId = r.GetInt64(1), GroupId = r.GetInt64(2),
-            Description = r.GetString(3), Quantity = r.GetDouble(4), Unit = r.GetString(5),
-            UnitPrice = r.GetInt64(6), Type = (QuoteItemType)r.GetInt32(7), Order = r.GetInt32(8)
+            Id = r.GetInt64(0),
+            QuoteId = r.GetInt64(1),
+            GroupId = r.GetInt64(2),
+            Description = r.GetString(3),
+            Quantity = r.GetDouble(4),
+            Unit = r.GetString(5),
+            UnitPrice = r.GetInt64(6),
+            Type = (QuoteItemType)r.GetInt32(7),
+            Order = r.GetInt32(8)
         };
     }
 
@@ -266,9 +292,13 @@ public sealed class QuoteService
         var list = new List<QuoteStatusHistory>();
         while (r.Read()) list.Add(new QuoteStatusHistory
         {
-            Id = r.GetInt64(0), QuoteId = r.GetInt64(1),
-            FromStatus = (QuoteStatus)r.GetInt32(2), ToStatus = (QuoteStatus)r.GetInt32(3),
-            ChangedById = r.GetInt64(4), ChangedAtUtc = DateTime.Parse(r.GetString(5)), Reason = r.GetString(6)
+            Id = r.GetInt64(0),
+            QuoteId = r.GetInt64(1),
+            FromStatus = (QuoteStatus)r.GetInt32(2),
+            ToStatus = (QuoteStatus)r.GetInt32(3),
+            ChangedById = r.GetInt64(4),
+            ChangedAtUtc = DateTime.Parse(r.GetString(5)),
+            Reason = r.GetString(6)
         });
         return list;
     }
@@ -282,10 +312,14 @@ public sealed class QuoteService
         if (!r.Read()) return null;
         return new Deal
         {
-            Id = r.GetInt64(0), CustomerName = r.GetString(1), CustomerPhone = r.GetString(2),
-            CustomerAddress = r.GetString(3), ProjectName = r.GetString(4),
+            Id = r.GetInt64(0),
+            CustomerName = r.GetString(1),
+            CustomerPhone = r.GetString(2),
+            CustomerAddress = r.GetString(3),
+            ProjectName = r.GetString(4),
             Stage = (DealStage)r.GetInt32(5),
-            StageChangedAtUtc = DateTime.Parse(r.GetString(6)), CreatedAtUtc = DateTime.Parse(r.GetString(7))
+            StageChangedAtUtc = DateTime.Parse(r.GetString(6)),
+            CreatedAtUtc = DateTime.Parse(r.GetString(7))
         };
     }
 
@@ -320,10 +354,14 @@ public sealed class QuoteService
         using (var r = cmd.ExecuteReader())
             while (r.Read()) deals.Add(new Deal
             {
-                Id = r.GetInt64(0), CustomerName = r.GetString(1), CustomerPhone = r.GetString(2),
-                CustomerAddress = r.GetString(3), ProjectName = r.GetString(4),
+                Id = r.GetInt64(0),
+                CustomerName = r.GetString(1),
+                CustomerPhone = r.GetString(2),
+                CustomerAddress = r.GetString(3),
+                ProjectName = r.GetString(4),
                 Stage = (DealStage)r.GetInt32(5),
-                StageChangedAtUtc = DateTime.Parse(r.GetString(6)), CreatedAtUtc = DateTime.Parse(r.GetString(7))
+                StageChangedAtUtc = DateTime.Parse(r.GetString(6)),
+                CreatedAtUtc = DateTime.Parse(r.GetString(7))
             });
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return deals.Select(d => (d, GetDealQuote(d.Id),

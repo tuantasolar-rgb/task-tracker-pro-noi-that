@@ -188,14 +188,16 @@ public partial class DashboardView : UserControl, IRefreshable
         WaitingPanel.Children.Add(new TextBlock
         {
             Text = d!.WaitingTotal.ToString(),
-            FontSize = 36, FontWeight = FontWeights.Bold,
+            FontSize = 36,
+            FontWeight = FontWeights.Bold,
             Foreground = (SolidColorBrush)Application.Current.Resources["Yellow"],
             Margin = new Thickness(0, 0, 0, 4)
         });
         WaitingPanel.Children.Add(new TextBlock
         {
             Text = "việc đang chờ nghiệm thu",
-            FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            FontSize = 13,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
             Margin = new Thickness(0, 0, 0, 8)
         });
         foreach (var w in rows.Take(5))
@@ -203,7 +205,8 @@ public partial class DashboardView : UserControl, IRefreshable
             var waitText = new TextBlock
             {
                 Text = $"chờ {w.DaysWaiting} ngày",
-                FontSize = 13, FontWeight = FontWeights.Bold,
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
                 Foreground = w.TooLong
                     ? (SolidColorBrush)Application.Current.Resources["Yellow"]
                     : (SolidColorBrush)Application.Current.Resources["TextSub"]
@@ -217,7 +220,9 @@ public partial class DashboardView : UserControl, IRefreshable
             line.Children.Add(sub);
             var row = new Border
             {
-                Child = line, Cursor = Cursors.Hand, ToolTip = "Bấm để xem chi tiết",
+                Child = line,
+                Cursor = Cursors.Hand,
+                ToolTip = "Bấm để xem chi tiết",
                 Background = Brushes.Transparent
             };
             var taskId = w.TaskId;
@@ -248,7 +253,9 @@ public partial class DashboardView : UserControl, IRefreshable
             head.Children.Add(new TextBlock { Text = p.ProjectName, FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
             var bar = new ProgressBar
             {
-                Height = 10, Value = p.Percent, Maximum = 100,
+                Height = 10,
+                Value = p.Percent,
+                Maximum = 100,
                 Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"],
                 Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
                 BorderThickness = new Thickness(0)
@@ -258,7 +265,9 @@ public partial class DashboardView : UserControl, IRefreshable
             line.Children.Add(bar);
             var row = new Border
             {
-                Child = line, Cursor = Cursors.Hand, ToolTip = "Bấm để xem chi tiết",
+                Child = line,
+                Cursor = Cursors.Hand,
+                ToolTip = "Bấm để xem chi tiết",
                 Background = Brushes.Transparent
             };
             var projectId = p.ProjectId;
@@ -289,8 +298,12 @@ public partial class DashboardView : UserControl, IRefreshable
     {
         var axis = new CategoryAxis
         {
-            Position = position, TextColor = text, FontSize = 12,
-            TicklineColor = grid, AxislineColor = grid, GapWidth = 0.5
+            Position = position,
+            TextColor = text,
+            FontSize = 12,
+            TicklineColor = grid,
+            AxislineColor = grid,
+            GapWidth = 0.5
         };
         foreach (var l in labels) axis.Labels.Add(l);
         return axis;
@@ -309,14 +322,23 @@ public partial class DashboardView : UserControl, IRefreshable
         model.Axes.Add(MakeCategoryAxis(AxisPosition.Left, labels, text, grid));
         model.Axes.Add(new LinearAxis
         {
-            Position = AxisPosition.Bottom, Minimum = 0, AbsoluteMinimum = 0, MinimumPadding = 0,
-            TextColor = text, FontSize = 12, TicklineColor = grid, AxislineColor = grid,
-            MajorGridlineStyle = LineStyle.Solid, MajorGridlineColor = grid
+            Position = AxisPosition.Bottom,
+            Minimum = 0,
+            AbsoluteMinimum = 0,
+            MinimumPadding = 0,
+            TextColor = text,
+            FontSize = 12,
+            TicklineColor = grid,
+            AxislineColor = grid,
+            MajorGridlineStyle = LineStyle.Solid,
+            MajorGridlineColor = grid
         });
         model.Series.Add(new BarSeries
         {
             ItemsSource = values.Select(v => new BarItem { Value = v }).ToList(),
-            FillColor = fill, LabelPlacement = LabelPlacement.Outside, LabelFormatString = "{0}"
+            FillColor = fill,
+            LabelPlacement = LabelPlacement.Outside,
+            LabelFormatString = "{0}"
         });
         return model;
     }
@@ -334,14 +356,23 @@ public partial class DashboardView : UserControl, IRefreshable
         model.Axes.Add(MakeCategoryAxis(AxisPosition.Bottom, labels, text, grid));
         model.Axes.Add(new LinearAxis
         {
-            Position = AxisPosition.Left, Minimum = 0, AbsoluteMinimum = 0, MinimumPadding = 0,
-            TextColor = text, FontSize = 12, TicklineColor = grid, AxislineColor = grid,
-            MajorGridlineStyle = LineStyle.Solid, MajorGridlineColor = grid
+            Position = AxisPosition.Left,
+            Minimum = 0,
+            AbsoluteMinimum = 0,
+            MinimumPadding = 0,
+            TextColor = text,
+            FontSize = 12,
+            TicklineColor = grid,
+            AxislineColor = grid,
+            MajorGridlineStyle = LineStyle.Solid,
+            MajorGridlineColor = grid
         });
         model.Series.Add(new BarSeries
         {
             ItemsSource = values.Select(v => new BarItem { Value = v }).ToList(),
-            FillColor = Cyan, LabelPlacement = LabelPlacement.Outside, LabelFormatString = "{0}"
+            FillColor = Cyan,
+            LabelPlacement = LabelPlacement.Outside,
+            LabelFormatString = "{0}"
         });
         return model;
     }
@@ -356,54 +387,54 @@ public partial class DashboardView : UserControl, IRefreshable
         switch (plot.Name)
         {
             case "Plot1":
-            {
-                var hit = _model1?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
-                if (hit is null) return;
-                var index = (int)Math.Round(hit.Index);
-                if (index < 0 || index >= _statusRows.Count) return;
-                AppState.Main.ShowList(ApplyScope(new TaskFilter { Status = _statusRows[index].Status }));
-                break;
-            }
+                {
+                    var hit = _model1?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
+                    if (hit is null) return;
+                    var index = (int)Math.Round(hit.Index);
+                    if (index < 0 || index >= _statusRows.Count) return;
+                    AppState.Main.ShowList(ApplyScope(new TaskFilter { Status = _statusRows[index].Status }));
+                    break;
+                }
             case "Plot2":
-            {
-                var hit = _model2?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
-                if (hit is null) return;
-                var index = (int)Math.Round(hit.Index);
-                if (index < 0 || index >= _overdueRows.Count) return;
-                AppState.Main.ShowList(ApplyScope(new TaskFilter
                 {
-                    Overdue = true,
-                    AssigneeId = _overdueRows[index].UserId
-                }));
-                break;
-            }
+                    var hit = _model2?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
+                    if (hit is null) return;
+                    var index = (int)Math.Round(hit.Index);
+                    if (index < 0 || index >= _overdueRows.Count) return;
+                    AppState.Main.ShowList(ApplyScope(new TaskFilter
+                    {
+                        Overdue = true,
+                        AssigneeId = _overdueRows[index].UserId
+                    }));
+                    break;
+                }
             case "Plot3":
-            {
-                var hit = _model3?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
-                if (hit is null) return;
-                var index = (int)Math.Round(hit.Index);
-                if (index < 0 || index >= _weekRows.Count) return;
-                var week = _weekRows[index];
-                var preset = new TaskFilter
                 {
-                    Status = WorkTaskStatus.HoanThanh,
-                    CompletedFrom = week.WeekStart,
-                    CompletedTo = week.WeekStart.AddDays(6)
-                };
-                AppState.Main.ShowList(ApplyScope(preset));
-                break;
-            }
+                    var hit = _model3?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
+                    if (hit is null) return;
+                    var index = (int)Math.Round(hit.Index);
+                    if (index < 0 || index >= _weekRows.Count) return;
+                    var week = _weekRows[index];
+                    var preset = new TaskFilter
+                    {
+                        Status = WorkTaskStatus.HoanThanh,
+                        CompletedFrom = week.WeekStart,
+                        CompletedTo = week.WeekStart.AddDays(6)
+                    };
+                    AppState.Main.ShowList(ApplyScope(preset));
+                    break;
+                }
             case "Plot6":
-            {
-                var hit = _model6?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
-                if (hit is null) return;
-                var index = (int)Math.Round(hit.Index);
-                if (index < 0 || index >= _shortageRows.Count) return;
-                // V1.3-6: BĐ6 đổi đích drill-down — bấm 1 hàng vật tư → S8 Kho đã lọc vật tư đó
-                // (trước đây → S3). Đường sang S3 vẫn còn ở dòng tóm tắt trên Web.
-                AppState.Main.ShowInventory(_shortageRows[index].Name);
-                break;
-            }
+                {
+                    var hit = _model6?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
+                    if (hit is null) return;
+                    var index = (int)Math.Round(hit.Index);
+                    if (index < 0 || index >= _shortageRows.Count) return;
+                    // V1.3-6: BĐ6 đổi đích drill-down — bấm 1 hàng vật tư → S8 Kho đã lọc vật tư đó
+                    // (trước đây → S3). Đường sang S3 vẫn còn ở dòng tóm tắt trên Web.
+                    AppState.Main.ShowInventory(_shortageRows[index].Name);
+                    break;
+                }
         }
     }
 
@@ -492,7 +523,10 @@ public partial class DashboardView : UserControl, IRefreshable
                     var bitmap = exporter.ExportToBitmap(printModel);
                     doc.Blocks.Add(new BlockUIContainer(new System.Windows.Controls.Image
                     {
-                        Source = bitmap, Width = 640, Stretch = Stretch.Uniform, Margin = new Thickness(0, 4, 0, 4)
+                        Source = bitmap,
+                        Width = 640,
+                        Stretch = Stretch.Uniform,
+                        Margin = new Thickness(0, 4, 0, 4)
                     }));
                 }
                 if (i == 3)

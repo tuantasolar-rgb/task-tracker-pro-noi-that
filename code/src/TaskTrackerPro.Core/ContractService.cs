@@ -53,11 +53,17 @@ public sealed class ContractService
 
     private static Contract ReadContract(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1), QuoteId = r.GetInt64(2),
-        CustomerName = r.GetString(3), ProjectName = r.GetString(4),
-        TotalValue = r.GetInt64(5), SignDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
-        Status = (ContractStatus)r.GetInt32(7), CancelReason = r.IsDBNull(8) ? null : r.GetString(8),
-        CreatedById = r.GetInt64(9), CreatedAtUtc = DateTime.Parse(r.GetString(10))
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
+        QuoteId = r.GetInt64(2),
+        CustomerName = r.GetString(3),
+        ProjectName = r.GetString(4),
+        TotalValue = r.GetInt64(5),
+        SignDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
+        Status = (ContractStatus)r.GetInt32(7),
+        CancelReason = r.IsDBNull(8) ? null : r.GetString(8),
+        CreatedById = r.GetInt64(9),
+        CreatedAtUtc = DateTime.Parse(r.GetString(10))
     };
 
     private const string ContractCols =
@@ -117,8 +123,11 @@ public sealed class ContractService
         var list = new List<PaymentInstallment>();
         while (r.Read()) list.Add(new PaymentInstallment
         {
-            Id = r.GetInt64(0), ContractId = r.GetInt64(1), Order = r.GetInt32(2),
-            Amount = r.GetInt64(3), DueDate = DateOnly.Parse(r.GetString(4)),
+            Id = r.GetInt64(0),
+            ContractId = r.GetInt64(1),
+            Order = r.GetInt32(2),
+            Amount = r.GetInt64(3),
+            DueDate = DateOnly.Parse(r.GetString(4)),
             Status = (InstallmentStatus)r.GetInt32(5),
             PaidAtUtc = r.IsDBNull(6) ? null : DateTime.Parse(r.GetString(6)),
             PaymentMethod = r.IsDBNull(7) ? null : r.GetString(7)
@@ -135,9 +144,13 @@ public sealed class ContractService
         var list = new List<ContractAttachment>();
         while (r.Read()) list.Add(new ContractAttachment
         {
-            Id = r.GetInt64(0), ContractId = r.GetInt64(1), RelativePath = r.GetString(2),
-            FileName = r.GetString(3), FileSizeBytes = r.GetInt64(4),
-            UploadedById = r.GetInt64(5), UploadedAtUtc = DateTime.Parse(r.GetString(6))
+            Id = r.GetInt64(0),
+            ContractId = r.GetInt64(1),
+            RelativePath = r.GetString(2),
+            FileName = r.GetString(3),
+            FileSizeBytes = r.GetInt64(4),
+            UploadedById = r.GetInt64(5),
+            UploadedAtUtc = DateTime.Parse(r.GetString(6))
         });
         return list;
     }
@@ -219,8 +232,11 @@ public sealed class ContractService
             if (!r.Read()) throw new RuleException("Đợt thanh toán không tồn tại.");
             inst = new PaymentInstallment
             {
-                Id = r.GetInt64(0), ContractId = r.GetInt64(1), Order = r.GetInt32(2),
-                Amount = r.GetInt64(3), DueDate = DateOnly.Parse(r.GetString(4)),
+                Id = r.GetInt64(0),
+                ContractId = r.GetInt64(1),
+                Order = r.GetInt32(2),
+                Amount = r.GetInt64(3),
+                DueDate = DateOnly.Parse(r.GetString(4)),
                 Status = (InstallmentStatus)r.GetInt32(5),
                 PaidAtUtc = r.IsDBNull(6) ? null : DateTime.Parse(r.GetString(6)),
                 PaymentMethod = r.IsDBNull(7) ? null : r.GetString(7)
@@ -279,8 +295,11 @@ public sealed class ContractService
             if (!r.Read()) throw new RuleException("Đợt thanh toán không tồn tại.");
             inst = new PaymentInstallment
             {
-                Id = r.GetInt64(0), ContractId = r.GetInt64(1), Order = r.GetInt32(2),
-                Amount = r.GetInt64(3), DueDate = DateOnly.Parse(r.GetString(4)),
+                Id = r.GetInt64(0),
+                ContractId = r.GetInt64(1),
+                Order = r.GetInt32(2),
+                Amount = r.GetInt64(3),
+                DueDate = DateOnly.Parse(r.GetString(4)),
                 Status = (InstallmentStatus)r.GetInt32(5),
                 PaidAtUtc = r.IsDBNull(6) ? null : DateTime.Parse(r.GetString(6)),
                 PaymentMethod = r.IsDBNull(7) ? null : r.GetString(7)
@@ -382,9 +401,13 @@ public sealed class ContractService
             using var r = cmd.ExecuteReader();
             if (r.Read()) att = new ContractAttachment
             {
-                Id = r.GetInt64(0), ContractId = r.GetInt64(1), RelativePath = r.GetString(2),
-                FileName = r.GetString(3), FileSizeBytes = r.GetInt64(4),
-                UploadedById = r.GetInt64(5), UploadedAtUtc = DateTime.Parse(r.GetString(6))
+                Id = r.GetInt64(0),
+                ContractId = r.GetInt64(1),
+                RelativePath = r.GetString(2),
+                FileName = r.GetString(3),
+                FileSizeBytes = r.GetInt64(4),
+                UploadedById = r.GetInt64(5),
+                UploadedAtUtc = DateTime.Parse(r.GetString(6))
             };
         }
         if (att is null) throw new RuleException("Đính kèm không tồn tại.");
@@ -394,7 +417,8 @@ public sealed class ContractService
             if (full.StartsWith(basePath + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 || string.Equals(full, basePath, StringComparison.Ordinal))
             {
-                try { File.Delete(full); } catch (IOException) { /* file đang mở — bỏ qua, DB vẫn xóa */ }
+                try { File.Delete(full); }
+                catch (IOException) { /* file đang mở — bỏ qua, DB vẫn xóa */ }
                 catch (UnauthorizedAccessException) { /* không có quyền xóa file — bỏ qua, DB vẫn xóa */ }
             }
         }

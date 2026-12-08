@@ -82,7 +82,8 @@ public partial class GanttView : UserControl, IRefreshable
             var label = new TextBlock
             {
                 Text = rangeStart.AddDays(w * 7).ToString("dd/MM"),
-                FontSize = 12, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
+                FontSize = 12,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
             };
             Canvas.SetLeft(label, w * PxPerWeek + 2);
             headerCanvas.Children.Add(label);
@@ -103,14 +104,18 @@ public partial class GanttView : UserControl, IRefreshable
             info.Children.Add(new TextBlock
             {
                 Text = $"{t.Code} · {StageNames.NameOf(t.Stage)} · {AppState.Tasks.UserName(t.AssigneeId)}",
-                FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], TextWrapping = TextWrapping.Wrap
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                TextWrapping = TextWrapping.Wrap
             });
             var flagLine = row.Flag == GanttFlag.NotSet
                 ? "Chưa chốt baseline"
                 : $"Thực tế {row.ActualPercent}% · Kế hoạch {row.PlannedPercent}% · {GanttFlagNames.NameOf(row.Flag)}";
             info.Children.Add(new TextBlock
             {
-                Text = flagLine, FontSize = 13, FontWeight = row.Flag == GanttFlag.Late ? FontWeights.Bold : FontWeights.Normal,
+                Text = flagLine,
+                FontSize = 13,
+                FontWeight = row.Flag == GanttFlag.Late ? FontWeights.Bold : FontWeights.Normal,
                 Foreground = row.Flag switch
                 {
                     GanttFlag.Late => (SolidColorBrush)Application.Current.Resources["Red"],
@@ -127,8 +132,12 @@ public partial class GanttView : UserControl, IRefreshable
             {
                 var line = new Line
                 {
-                    X1 = w * PxPerWeek, Y1 = 0, X2 = w * PxPerWeek, Y2 = 52,
-                    Stroke = (SolidColorBrush)Application.Current.Resources["CardBorder"], StrokeThickness = 1
+                    X1 = w * PxPerWeek,
+                    Y1 = 0,
+                    X2 = w * PxPerWeek,
+                    Y2 = 52,
+                    Stroke = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                    StrokeThickness = 1
                 };
                 canvas.Children.Add(line);
             }
@@ -143,8 +152,10 @@ public partial class GanttView : UserControl, IRefreshable
                 var pw = Math.Max(8, X(be) - X(bs));
                 var planned = new Border
                 {
-                    Width = pw, Height = 14,
-                    BorderBrush = purple, BorderThickness = new Thickness(2),
+                    Width = pw,
+                    Height = 14,
+                    BorderBrush = purple,
+                    BorderThickness = new Thickness(2),
                     Background = new SolidColorBrush(Color.FromArgb(0x33, 0x7C, 0x3A, 0xED)),
                     CornerRadius = new CornerRadius(4)
                 };
@@ -152,8 +163,10 @@ public partial class GanttView : UserControl, IRefreshable
                 canvas.Children.Add(planned);
                 var actual = new Border
                 {
-                    Width = Math.Max(0, pw * row.ActualPercent / 100.0), Height = 14,
-                    Background = cyan, CornerRadius = new CornerRadius(4)
+                    Width = Math.Max(0, pw * row.ActualPercent / 100.0),
+                    Height = 14,
+                    Background = cyan,
+                    CornerRadius = new CornerRadius(4)
                 };
                 Canvas.SetLeft(actual, px); Canvas.SetTop(actual, 30);
                 canvas.Children.Add(actual);
@@ -166,8 +179,10 @@ public partial class GanttView : UserControl, IRefreshable
                 var pw = Math.Max(8, X(t.DueDate) - X(s));
                 var actual = new Border
                 {
-                    Width = Math.Max(0, pw * row.ActualPercent / 100.0), Height = 14,
-                    Background = cyan, CornerRadius = new CornerRadius(4)
+                    Width = Math.Max(0, pw * row.ActualPercent / 100.0),
+                    Height = 14,
+                    Background = cyan,
+                    CornerRadius = new CornerRadius(4)
                 };
                 Canvas.SetLeft(actual, px); Canvas.SetTop(actual, 30);
                 canvas.Children.Add(actual);

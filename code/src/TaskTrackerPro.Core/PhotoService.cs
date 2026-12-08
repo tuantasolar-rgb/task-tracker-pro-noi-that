@@ -61,7 +61,8 @@ public sealed class PhotoService
         var full = Path.GetFullPath(Path.Combine(_photoRoot, relativePath));
         if (!full.StartsWith(_photoRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             && !string.Equals(full, _photoRoot, StringComparison.Ordinal)) return;
-        try { File.Delete(full); } catch (IOException) { /* file đang mở — bỏ qua, DB vẫn xóa */ }
+        try { File.Delete(full); }
+        catch (IOException) { /* file đang mở — bỏ qua, DB vẫn xóa */ }
         catch (UnauthorizedAccessException) { /* không có quyền xóa file — bỏ qua, DB vẫn xóa */ }
     }
 }

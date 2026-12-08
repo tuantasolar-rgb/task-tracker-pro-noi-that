@@ -83,9 +83,14 @@ public sealed class InventoryService
 
     private static Material ReadMaterial(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1), Name = r.GetString(2), Unit = r.GetString(3),
-        Group = (MaterialGroup)r.GetInt32(4), OpeningStock = r.GetDouble(5),
-        WarnLevel = r.GetDouble(6), CriticalLevel = r.GetDouble(7),
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
+        Name = r.GetString(2),
+        Unit = r.GetString(3),
+        Group = (MaterialGroup)r.GetInt32(4),
+        OpeningStock = r.GetDouble(5),
+        WarnLevel = r.GetDouble(6),
+        CriticalLevel = r.GetDouble(7),
         CreatedAtUtc = DateTime.Parse(r.GetString(8))
     };
 
@@ -358,13 +363,18 @@ public sealed class InventoryService
 
     private static StockSlip ReadSlip(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1), Type = (SlipType)r.GetInt32(2),
-        MaterialId = r.GetInt64(3), Quantity = r.GetDouble(4),
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
+        Type = (SlipType)r.GetInt32(2),
+        MaterialId = r.GetInt64(3),
+        Quantity = r.GetDouble(4),
         SlipDate = DateOnly.Parse(r.GetString(5)),
         TaskId = r.IsDBNull(6) ? null : r.GetInt64(6),
         ReceiverId = r.IsDBNull(7) ? null : r.GetInt64(7),
-        Supplier = r.GetString(8), UnitPrice = r.IsDBNull(9) ? null : r.GetDouble(9),
-        Note = r.GetString(10), CreatedById = r.GetInt64(11),
+        Supplier = r.GetString(8),
+        UnitPrice = r.IsDBNull(9) ? null : r.GetDouble(9),
+        Note = r.GetString(10),
+        CreatedById = r.GetInt64(11),
         CreatedAtUtc = DateTime.Parse(r.GetString(12)),
         PoCode = r.IsDBNull(13) ? null : r.GetString(13),
         QuoteCode = r.IsDBNull(14) ? null : r.GetString(14)

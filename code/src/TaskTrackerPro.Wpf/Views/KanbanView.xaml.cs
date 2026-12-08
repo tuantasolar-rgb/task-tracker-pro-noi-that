@@ -36,9 +36,13 @@ public partial class KanbanView : UserControl, IRefreshable
             {
                 Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                 BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                Width = 300, Margin = new Thickness(0, 0, 16, 0), Padding = new Thickness(16),
-                AllowDrop = true, Tag = stage
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Width = 300,
+                Margin = new Thickness(0, 0, 16, 0),
+                Padding = new Thickness(16),
+                AllowDrop = true,
+                Tag = stage
             };
             col.Drop += Column_Drop;
             var stack = new StackPanel();
@@ -46,7 +50,9 @@ public partial class KanbanView : UserControl, IRefreshable
             stack.Children.Add(new TextBlock
             {
                 Text = tasks.Count(t => t.Stage == stage) + " việc",
-                FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 12)
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                Margin = new Thickness(0, 0, 0, 12)
             });
             foreach (var t in tasks.Where(t => t.Stage == stage))
             {

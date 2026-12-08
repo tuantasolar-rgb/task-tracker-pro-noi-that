@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
+    <!-- addyosmani (việc id 61): cảnh báo biên dịch = lỗi, như job quality-gate. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>TaskTrackerPro.Wpf</RootNamespace>
     <AssemblyName>TaskTrackerPro</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>

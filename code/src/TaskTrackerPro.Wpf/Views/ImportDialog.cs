@@ -41,7 +41,10 @@ public sealed class ImportDialog : Window
         _step1.Children.Add(new TextBlock
         {
             Text = "File đúng 7 cột: Mã | Tên | Đơn vị | Nhóm | Tồn đầu | Mức cảnh báo | Mức nguy cấp. Tối đa 2.000 dòng/lần.",
-            FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap
+            FontSize = 14,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Margin = new Thickness(0, 4, 0, 12),
+            TextWrapping = TextWrapping.Wrap
         });
         var row1 = new StackPanel { Orientation = Orientation.Horizontal };
         row1.Children.Add(ViewHelper.ActionButton("Chọn file .xlsx", ChooseFile, primary: true));
@@ -107,7 +110,9 @@ public sealed class ImportDialog : Window
             _previewList.Children.Add(new TextBlock
             {
                 Text = $"Dòng {row.RowNumber}: {row.Code} — {row.Name} ({row.Unit}) · Nhóm {MaterialGroupNames.NameOf(row.Group)} · Tồn đầu {InventoryService.FormatQty(row.OpeningStock)}",
-                FontSize = 14, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap
             });
         if (p.ValidRows.Count > 10)
             _previewList.Children.Add(new TextBlock { Text = $"…và {p.ValidRows.Count - 10} dòng hợp lệ nữa.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
@@ -115,7 +120,10 @@ public sealed class ImportDialog : Window
             _previewList.Children.Add(new TextBlock
             {
                 Text = $"Dòng {e.RowNumber} (mã “{e.Code}”): {e.Reason}",
-                FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["Red"], Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap
             });
         _confirmButton.Content = $"Nhập {p.ValidRows.Count} dòng hợp lệ" +
             (p.Errors.Count > 0 ? $", bỏ qua {p.Errors.Count} dòng lỗi" : "");
@@ -137,13 +145,18 @@ public sealed class ImportDialog : Window
             _resultList.Children.Add(new TextBlock
             {
                 Text = $"Dòng {e.RowNumber} (mã “{e.Code}”): {e.Reason}",
-                FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["Red"], Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap
             });
         if (skipped > 0)
             _resultList.Children.Add(new TextBlock
             {
                 Text = $"{skipped} dòng bị bỏ qua vì mã đã có trong kho từ lúc xem trước tới lúc nhập.",
-                FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["Red"], TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                TextWrapping = TextWrapping.Wrap
             });
         _step2.Visibility = Visibility.Collapsed;
         _step3.Visibility = Visibility.Visible;

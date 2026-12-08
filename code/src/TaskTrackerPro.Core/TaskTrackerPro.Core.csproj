@@ -4,11 +4,18 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>12</LangVersion>
+    <!-- addyosmani (việc id 61): cảnh báo biên dịch = lỗi, như job quality-gate. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>TaskTrackerPro.Core</RootNamespace>
     <AssemblyName>TaskTrackerPro.Core</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <!-- Microsoft.Data.Sqlite 8.0.34 (nâng từ 8.0.11, việc id 61): bản 8.0.11 kéo
+         SQLitePCLRaw.lib.e_sqlite3 2.1.6, bị GHSA-2m69-gcr7-jv3q (CVE-2025-6965,
+         High) nên bước quét lỗ hổng trong job quality-gate đỏ.
+         8.0.34 kéo bundle_e_sqlite3 2.1.13 (ngoài phạm vi bị ảnh hưởng).
+         License vẫn MIT (đối chiếu nuspec 8.0.34). -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
     <!-- V1.3: import Excel danh mục vật tư — ClosedXML 0.105.0, LICENSE MIT đã kiểm chứng
          (nuspec: https://licenses.nuget.org/MIT; phụ thuộc chính DocumentFormat.OpenXml 3.1.1
          cũng MIT). Được phép dùng thương mại. Không dùng EPPlus (giấy phép Polyform). -->

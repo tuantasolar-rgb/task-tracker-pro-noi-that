@@ -66,8 +66,10 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
     {
         Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
         BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(16), Margin = new Thickness(0, 0, 8, 0),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16),
+        Margin = new Thickness(0, 0, 8, 0),
         Child = new StackPanel
         {
             Children =

@@ -56,8 +56,10 @@ public sealed class MaterialDialog : Window
             stack.Children.Add(new TextBlock
             {
                 Text = "Mã và tồn đầu không sửa được sau khi tạo (mã là khóa liên kết, tồn đầu đã chốt lúc tạo).",
-                FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
-                Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                Margin = new Thickness(0, 12, 0, 0),
+                TextWrapping = TextWrapping.Wrap
             });
         }
 

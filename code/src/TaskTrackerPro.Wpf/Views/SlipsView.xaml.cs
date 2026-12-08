@@ -62,7 +62,8 @@ public partial class SlipsView : UserControl, IRefreshable
             Type = (TypeFilter.SelectedItem as ComboBoxItem)?.Tag as SlipType?,
             MaterialId = (MaterialFilter.SelectedItem as ComboBoxItem)?.Tag as long?,
             TaskId = (TaskFilter.SelectedItem as ComboBoxItem)?.Tag as long?,
-            From = from, To = to,
+            From = from,
+            To = to,
             Search = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text,
         };
         var rows = Inv.ListSlips(filter);
@@ -114,9 +115,12 @@ public partial class SlipsView : UserControl, IRefreshable
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 0, 0, 8),
-            Child = grid, Cursor = System.Windows.Input.Cursors.Hand,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 10, 16, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = grid,
+            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Bấm để xem chi tiết"
         };
         var slipId = s.Id;
@@ -144,10 +148,13 @@ public partial class SlipsView : UserControl, IRefreshable
     {
         var tb = new TextBlock
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            Text = text,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         };
         Grid.SetColumn(tb, col);
         return tb;

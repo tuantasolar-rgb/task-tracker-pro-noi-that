@@ -262,8 +262,11 @@ public partial class QuoteEditView : UserControl, IRefreshable
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16), Margin = new Thickness(0, 8, 0, 16), Child = content
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 8, 0, 16),
+            Child = content
         }
     };
 
@@ -278,8 +281,10 @@ public partial class QuoteEditView : UserControl, IRefreshable
             {
                 Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                 BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 12)
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12),
+                Margin = new Thickness(0, 0, 0, 12)
             };
             var inner = new StackPanel();
             // Đầu nhóm: tên + giai đoạn + xóa nhóm.
@@ -344,7 +349,9 @@ public partial class QuoteEditView : UserControl, IRefreshable
                 inner.Children.Add(new TextBlock
                 {
                     Text = $"Tổng nhóm: Vật liệu {MoneyFormat.Vnd(gt.MaterialTotal)} + Nhân công {MoneyFormat.Vnd(gt.LaborTotal)} = {MoneyFormat.Vnd(gt.Total)}",
-                    FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 0)
+                    FontSize = 14,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 8, 0, 0)
                 });
             card.Child = inner;
             _itemsPanel.Children.Add(card);
@@ -575,14 +582,19 @@ public sealed class ProjectCreatedDialog : Window
         stack.Children.Add(new TextBlock
         {
             Text = $"Đã tạo dự án {result.Project.Code} — {result.Project.Name} từ báo giá {q.Code}.",
-            FontSize = 16, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8)
         });
         stack.Children.Add(new TextBlock
         {
             Text = $"• {result.TaskCount} việc (1 việc/nhóm hạng mục)\n" +
                    $"• {result.SlipCount} phiếu xuất kho đã tự sinh\n" +
                    $"• {result.NeedCount} vật tư thiếu → đã đưa vào Cần mua",
-            FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16)
+            FontSize = 15,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 16)
         });
         var viewProject = new Button { Content = "Xem dự án", Style = (Style)Application.Current.Resources["PrimaryButton"], Margin = new Thickness(0, 0, 0, 12) };
         viewProject.Click += (_, _) => { Choice = ProjectCreatedChoice.Project; DialogResult = true; };

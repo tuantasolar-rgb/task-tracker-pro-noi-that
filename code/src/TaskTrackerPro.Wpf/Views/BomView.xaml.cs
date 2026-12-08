@@ -64,7 +64,9 @@ public partial class BomView : UserControl, IRefreshable
                 itemHead.Children.Add(new TextBlock
                 {
                     Text = $"{it.Description} — {InventoryService.FormatQty(it.Quantity)} {it.Unit} · {MoneyFormat.Vnd(it.Amount)}",
-                    FontSize = 15, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center
+                    FontSize = 15,
+                    FontWeight = FontWeights.Bold,
+                    VerticalAlignment = VerticalAlignment.Center
                 });
                 groupCard.Children.Add(itemHead);
                 if (itemLines.Count == 0)
@@ -113,7 +115,9 @@ public partial class BomView : UserControl, IRefreshable
             addCard.Children.Add(new TextBlock
             {
                 Text = "% hao hụt mặc định theo nhóm vật tư (Gỗ 10% · Phụ kiện 0% · Sơn 4% · Keo 5% TẠM · Điện nước 5% TẠM · Khác 0%) — sửa được từng dòng.",
-                FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], TextWrapping = TextWrapping.Wrap
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                TextWrapping = TextWrapping.Wrap
             });
             Body.Children.Add(Card(addCard));
         }
@@ -133,7 +137,8 @@ public partial class BomView : UserControl, IRefreshable
             {
                 Text = $"{mat.Name} — cần {InventoryService.FormatQty(required)} {mat.Unit} · kho còn {InventoryService.FormatQty(stock)} {mat.Unit} · " +
                        (shortfall > 0 ? $"THIẾU {InventoryService.FormatQty(shortfall)} {mat.Unit}" : "Đủ"),
-                FontSize = 15, VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center,
                 Foreground = shortfall > 0
                     ? (SolidColorBrush)Application.Current.Resources["Red"]
                     : (SolidColorBrush)Application.Current.Resources["TextSub"]
@@ -196,8 +201,11 @@ public partial class BomView : UserControl, IRefreshable
     {
         Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
         BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = inner
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16),
+        Margin = new Thickness(0, 0, 0, 16),
+        Child = inner
     };
 
     private void Back_Click(object sender, RoutedEventArgs e)

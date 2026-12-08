@@ -109,7 +109,8 @@ public partial class InventoryView : UserControl, IRefreshable
             line.Children.Add(new TextBlock
             {
                 Text = $"{n.Name} — thiếu {InventoryService.FormatQty(n.TotalQuantity)} {n.Unit} · {tasks}",
-                FontSize = 14, TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap
             });
             NeedsList.Children.Add(line);
         }
@@ -142,9 +143,12 @@ public partial class InventoryView : UserControl, IRefreshable
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(0, 0, 0, 8),
-            Child = grid, Cursor = System.Windows.Input.Cursors.Hand,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 10, 16, 10),
+            Margin = new Thickness(0, 0, 0, 8),
+            Child = grid,
+            Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = "Bấm để xem chi tiết"
         };
         var materialId = m.Id;
@@ -166,10 +170,13 @@ public partial class InventoryView : UserControl, IRefreshable
     {
         var tb = new TextBlock
         {
-            Text = text, FontSize = 14, TextWrapping = TextWrapping.Wrap,
+            Text = text,
+            FontSize = 14,
+            TextWrapping = TextWrapping.Wrap,
             FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0)
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0)
         };
         Grid.SetColumn(tb, col);
         return tb;
@@ -188,11 +195,15 @@ public partial class InventoryView : UserControl, IRefreshable
         var chip = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x33, (byte)((color >> 16) & 0xFF), (byte)((color >> 8) & 0xFF), (byte)(color & 0xFF))),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 4, 10, 4),
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = StockStatusNames.NameOf(status), FontSize = 13, FontWeight = FontWeights.Bold,
+                Text = StockStatusNames.NameOf(status),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Color.FromRgb((byte)((color >> 16) & 0xFF), (byte)((color >> 8) & 0xFF), (byte)(color & 0xFF)))
             }
         };

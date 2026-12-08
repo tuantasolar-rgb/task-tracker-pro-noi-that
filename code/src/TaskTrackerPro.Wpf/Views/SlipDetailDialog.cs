@@ -42,8 +42,10 @@ public sealed class SlipDetailDialog : Window
         stack.Children.Add(new TextBlock
         {
             Text = "Phiếu đã lưu không sửa, không xóa — nhập sai thì tạo phiếu ngược điều chỉnh kèm ghi chú rõ lý do.",
-            FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
-            Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap
+            FontSize = 13,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Margin = new Thickness(0, 16, 0, 0),
+            TextWrapping = TextWrapping.Wrap
         });
         var closeBtn = new Button { Content = "Đóng", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 24, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         closeBtn.Click += (_, _) => DialogResult = false;
@@ -56,7 +58,10 @@ public sealed class SlipDetailDialog : Window
         if (string.IsNullOrWhiteSpace(value)) return;
         stack.Children.Add(new TextBlock
         {
-            Text = $"{label}: {value}", FontSize = 15, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap
+            Text = $"{label}: {value}",
+            FontSize = 15,
+            Margin = new Thickness(0, 8, 0, 0),
+            TextWrapping = TextWrapping.Wrap
         });
     }
 }

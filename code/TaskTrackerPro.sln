@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -8,6 +8,10 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaskTrackerPro", "src\TaskTrackerPro.Wpf\TaskTrackerPro.Wpf.csproj", "{A1B2C3D4-2222-4000-8000-000000000002}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmokeTest", "tests\SmokeTest\SmokeTest.csproj", "{A1B2C3D4-3333-4000-8000-000000000003}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{899F5401-E71D-4641-AFE9-709C732A510C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaskTrackerPro.Tests", "tests\TaskTrackerPro.Tests\TaskTrackerPro.Tests.csproj", "{C07BB3AA-0468-4D4E-9858-3FE103F585EB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -29,5 +33,16 @@ Global
 		{A1B2C3D4-3333-4000-8000-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1B2C3D4-3333-4000-8000-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1B2C3D4-3333-4000-8000-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Debug|x64.Build.0 = Debug|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Release|x64.ActiveCfg = Release|Any CPU
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB}.Release|x64.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C07BB3AA-0468-4D4E-9858-3FE103F585EB} = {899F5401-E71D-4641-AFE9-709C732A510C}
 	EndGlobalSection
 EndGlobal

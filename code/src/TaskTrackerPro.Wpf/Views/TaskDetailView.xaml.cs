@@ -184,7 +184,9 @@ public partial class TaskDetailView : UserControl, IRefreshable
                 ap.Children.Add(new TextBlock
                 {
                     Text = $"Đã xác nhận: {acc.CustomerName} lúc {acc.ConfirmedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} — quản lý {svc.UserName(acc.ConfirmedByManagerId)} ghi nhận cùng khách tại hiện trường.",
-                    FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+                    FontSize = 15,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 8)
                 });
                 ap.Children.Add(ViewHelper.ActionButton("Xuất biên bản nghiệm thu (PDF)", () => ExportAcceptancePdf(t, acc)));
             }
@@ -227,8 +229,11 @@ public partial class TaskDetailView : UserControl, IRefreshable
     {
         Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
         BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = inner
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16),
+        Margin = new Thickness(0, 0, 0, 16),
+        Child = inner
     };
 
     /// <summary>V2-7: xuất biên bản nghiệm thu PDF (viết tay theo pattern DashboardPdfWriter).
@@ -268,12 +273,12 @@ public partial class TaskDetailView : UserControl, IRefreshable
             {
                 case WorkTaskStatus.Moi: svc.StartTask(t.Id); break;
                 case WorkTaskStatus.DangLam:
-                {
-                    var reason = svc.SubmitApprovalBlockReason(t.Id);
-                    if (reason is not null) { MessageBox.Show(reason, "Chưa gửi được nghiệm thu", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                    svc.SubmitForApproval(t.Id);
-                    break;
-                }
+                    {
+                        var reason = svc.SubmitApprovalBlockReason(t.Id);
+                        if (reason is not null) { MessageBox.Show(reason, "Chưa gửi được nghiệm thu", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                        svc.SubmitForApproval(t.Id);
+                        break;
+                    }
                 case WorkTaskStatus.ChoNghiemThu: svc.DecideApproval(t.Id, approved: true, reason: ""); break;
                 case WorkTaskStatus.HoanThanh: svc.ReopenTask(t.Id); break;
             }

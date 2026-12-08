@@ -38,14 +38,20 @@ public sealed class MaterialDetailDialog : Window
         stack.Children.Add(new TextBlock
         {
             Text = $"Tồn hiện tại: {InventoryService.FormatQty(stock)} {m.Unit} = Tồn đầu {InventoryService.FormatQty(m.OpeningStock)} + Đã nhập {InventoryService.FormatQty(totalIn)} − Đã xuất {InventoryService.FormatQty(totalOut)}",
-            FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap
+            FontSize = 15,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 16, 0, 0),
+            TextWrapping = TextWrapping.Wrap
         });
         stack.Children.Add(new TextBlock
         {
             Text = "Trạng thái: " + StockStatusNames.NameOf(status) +
                    (m.WarnLevel > 0 || m.CriticalLevel > 0
                        ? $" (cảnh báo ≤ {InventoryService.FormatQty(m.WarnLevel)} · nguy cấp ≤ {InventoryService.FormatQty(m.CriticalLevel)})" : ""),
-            FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap
+            FontSize = 14,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Margin = new Thickness(0, 4, 0, 0),
+            TextWrapping = TextWrapping.Wrap
         });
 
         // V1.3-6: 1 dòng kết quả kiểm tra tồn theo đề xuất báo thiếu vừa bấm "Kiểm tra kho".
@@ -56,11 +62,14 @@ public sealed class MaterialDetailDialog : Window
                 : "Kho đã hết — giữ nguyên báo thiếu, đã đưa vào danh sách Cần mua.";
             stack.Children.Add(new TextBlock
             {
-                Text = checkText, FontSize = 14, FontWeight = FontWeights.Bold,
+                Text = checkText,
+                FontSize = 14,
+                FontWeight = FontWeights.Bold,
                 Foreground = stock > 0
                     ? (SolidColorBrush)Application.Current.Resources["Cyan"]
                     : (SolidColorBrush)Application.Current.Resources["Red"],
-                Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap
+                Margin = new Thickness(0, 12, 0, 0),
+                TextWrapping = TextWrapping.Wrap
             });
         }
 
@@ -73,7 +82,9 @@ public sealed class MaterialDetailDialog : Window
             {
                 Text = $"{s.Code} · {SlipTypeNames.NameOf(s.Type)} {InventoryService.FormatQty(s.Quantity)} {m.Unit} · {s.SlipDate:dd/MM/yyyy}" +
                        (s.TaskId is null ? "" : $" · Việc: {AppState.Tasks.GetTask(s.TaskId.Value)?.Title ?? ""}"),
-                FontSize = 14, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap
+                FontSize = 14,
+                Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap
             });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 0) };
@@ -90,8 +101,10 @@ public sealed class MaterialDetailDialog : Window
                 stack.Children.Add(new TextBlock
                 {
                     Text = "Đã có phiếu/báo thiếu gắn vào — không xóa được.",
-                    FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
-                    Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap
+                    FontSize = 14,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                    Margin = new Thickness(0, 12, 0, 0),
+                    TextWrapping = TextWrapping.Wrap
                 });
             else
             {

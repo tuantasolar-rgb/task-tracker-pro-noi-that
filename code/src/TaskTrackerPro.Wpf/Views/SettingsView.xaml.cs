@@ -186,7 +186,9 @@ public partial class SettingsView : UserControl, IRefreshable
             }));
             var createBtn = new Button
             {
-                Content = "Tạo dữ liệu mẫu", Height = 48, Margin = new Thickness(0, 8, 0, 0),
+                Content = "Tạo dữ liệu mẫu",
+                Height = 48,
+                Margin = new Thickness(0, 8, 0, 0),
                 Style = (Style)Application.Current.Resources["PrimaryButton"]
             };
             createBtn.Click += (_, _) => CreateSample_Click();
@@ -198,7 +200,9 @@ public partial class SettingsView : UserControl, IRefreshable
             body.Children.Add(new TextBlock
             {
                 Text = $"Đợt {batch.Code} · tạo lúc {batch.CreatedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} · người tạo: {svc.UserName(batch.CreatedById)} · {batch.RootCount} bản ghi · Đang bật",
-                FontSize = 15, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap
+                FontSize = 15,
+                Margin = new Thickness(0, 0, 0, 4),
+                TextWrapping = TextWrapping.Wrap
             });
             body.Children.Add(CountsTable("Đã tạo", new[]
             {
@@ -208,11 +212,16 @@ public partial class SettingsView : UserControl, IRefreshable
             }));
             var deleteBtn = new Button
             {
-                Content = "Xóa toàn bộ dữ liệu mẫu", Height = 48, Margin = new Thickness(0, 8, 0, 0),
+                Content = "Xóa toàn bộ dữ liệu mẫu",
+                Height = 48,
+                Margin = new Thickness(0, 8, 0, 0),
                 Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
                 Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
                 BorderBrush = (SolidColorBrush)Application.Current.Resources["Red"],
-                BorderThickness = new Thickness(1), FontSize = 15, FontWeight = FontWeights.Bold, Cursor = System.Windows.Input.Cursors.Hand
+                BorderThickness = new Thickness(1),
+                FontSize = 15,
+                FontWeight = FontWeights.Bold,
+                Cursor = System.Windows.Input.Cursors.Hand
             };
             deleteBtn.Click += (_, _) => DeleteSample_Click(batch);
             body.Children.Add(deleteBtn);
@@ -318,8 +327,11 @@ public partial class SettingsView : UserControl, IRefreshable
     {
         Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
         BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-        BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-        Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = inner
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(8),
+        Padding = new Thickness(16),
+        Margin = new Thickness(0, 0, 0, 16),
+        Child = inner
     };
 
     private void Backup_Click(object sender, RoutedEventArgs e)

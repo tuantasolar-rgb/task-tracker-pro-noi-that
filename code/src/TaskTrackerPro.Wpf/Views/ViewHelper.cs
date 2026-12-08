@@ -40,7 +40,8 @@ public static class ViewHelper
         var chip = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x33, (byte)((StatusColor(s) >> 16) & 0xFF), (byte)((StatusColor(s) >> 8) & 0xFF), (byte)(StatusColor(s) & 0xFF))),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 4, 10, 4),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
             Child = new TextBlock { Text = TaskStatusNames.NameOf(s), FontSize = 13, FontWeight = FontWeights.Bold, Foreground = StatusBrush(s) }
         };
         return chip;
@@ -53,8 +54,10 @@ public static class ViewHelper
         return new Border
         {
             Background = new SolidColorBrush(Rgb(0xF59E0B)),
-            CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 2, 6, 2),
-            Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 2, 6, 2),
+            Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = "MẪU", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Rgb(0x0F1117)) }
         };
     }
@@ -71,7 +74,8 @@ public static class ViewHelper
         var sub = new TextBlock
         {
             Text = $"{t.Code} · {svc.GetProject(t.ProjectId)?.Name ?? ""} — {t.Location}",
-            FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
+            FontSize = 14,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
         };
         var meta = new TextBlock
         {
@@ -99,9 +103,13 @@ public static class ViewHelper
         {
             var bar = new ProgressBar
             {
-                Height = 6, Margin = new Thickness(0, 10, 0, 0), Value = t.ChecklistPercent, Maximum = 100,
+                Height = 6,
+                Margin = new Thickness(0, 10, 0, 0),
+                Value = t.ChecklistPercent,
+                Maximum = 100,
                 Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"],
-                Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0)
+                Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                BorderThickness = new Thickness(0)
             };
             body.Children.Add(bar);
         }
@@ -126,8 +134,11 @@ public static class ViewHelper
         {
             Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(0, 0, 0, 16), Child = body, Cursor = System.Windows.Input.Cursors.Hand
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(0, 0, 0, 16),
+            Child = body,
+            Cursor = System.Windows.Input.Cursors.Hand
         };
         if (onOpen is not null) card.MouseLeftButtonUp += (_, _) => onOpen(t);
         return card;
@@ -137,7 +148,8 @@ public static class ViewHelper
     {
         var b = new Button
         {
-            Content = text, Margin = new Thickness(0, 0, 12, 0),
+            Content = text,
+            Margin = new Thickness(0, 0, 12, 0),
             Style = (Style)Application.Current.Resources[primary ? "PrimaryButton" : "SecondaryButton"]
         };
         b.Click += (_, _) => onClick();

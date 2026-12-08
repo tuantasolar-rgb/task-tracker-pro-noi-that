@@ -75,9 +75,14 @@ public sealed class BomService
 
     private static BomLine ReadBom(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), QuoteId = r.GetInt64(1), QuoteItemId = r.GetInt64(2),
-        MaterialId = r.GetInt64(3), NetQty = r.GetDouble(4), WastePercent = r.GetDouble(5),
-        Unit = r.GetString(6), UnitPrice = r.GetInt64(7)
+        Id = r.GetInt64(0),
+        QuoteId = r.GetInt64(1),
+        QuoteItemId = r.GetInt64(2),
+        MaterialId = r.GetInt64(3),
+        NetQty = r.GetDouble(4),
+        WastePercent = r.GetDouble(5),
+        Unit = r.GetString(6),
+        UnitPrice = r.GetInt64(7)
     };
 
     private const string BomCols = "Id, QuoteId, QuoteItemId, MaterialId, NetQty, WastePercent, Unit, UnitPrice";
@@ -215,15 +220,26 @@ public sealed class BomService
         if (!r.Read()) return null;
         return new Quote
         {
-            Id = r.GetInt64(0), Code = r.GetString(1), DealId = r.GetInt64(2),
-            CustomerName = r.GetString(3), CustomerPhone = r.GetString(4), CustomerAddress = r.GetString(5),
-            ProjectName = r.GetString(6), QuoteDate = DateOnly.Parse(r.GetString(7)),
-            ValidDays = r.GetInt32(8), VatPercent = r.GetDouble(9), DepositPercent = r.GetDouble(10),
+            Id = r.GetInt64(0),
+            Code = r.GetString(1),
+            DealId = r.GetInt64(2),
+            CustomerName = r.GetString(3),
+            CustomerPhone = r.GetString(4),
+            CustomerAddress = r.GetString(5),
+            ProjectName = r.GetString(6),
+            QuoteDate = DateOnly.Parse(r.GetString(7)),
+            ValidDays = r.GetInt32(8),
+            VatPercent = r.GetDouble(9),
+            DepositPercent = r.GetDouble(10),
             DiscountPercent = r.IsDBNull(11) ? null : r.GetDouble(11),
             DiscountAmount = r.IsDBNull(12) ? null : r.GetInt64(12),
-            TermsText = r.GetString(13), Exclusions = r.GetString(14), ExtraUnitPriceNote = r.GetString(15),
-            Status = (QuoteStatus)r.GetInt32(16), CreatedById = r.GetInt64(17),
-            CreatedAtUtc = DateTime.Parse(r.GetString(18)), UpdatedAtUtc = DateTime.Parse(r.GetString(19)),
+            TermsText = r.GetString(13),
+            Exclusions = r.GetString(14),
+            ExtraUnitPriceNote = r.GetString(15),
+            Status = (QuoteStatus)r.GetInt32(16),
+            CreatedById = r.GetInt64(17),
+            CreatedAtUtc = DateTime.Parse(r.GetString(18)),
+            UpdatedAtUtc = DateTime.Parse(r.GetString(19)),
             ProjectId = r.IsDBNull(20) ? null : r.GetInt64(20)
         };
     }

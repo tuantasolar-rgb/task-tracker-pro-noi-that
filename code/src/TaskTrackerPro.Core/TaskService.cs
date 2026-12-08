@@ -173,11 +173,15 @@ public sealed class TaskService
         var list = new List<Project>();
         while (r.Read()) list.Add(new Project
         {
-            Id = r.GetInt64(0), Code = r.GetString(1), Name = r.GetString(2),
-            Customer = r.GetString(3), Address = r.GetString(4),
+            Id = r.GetInt64(0),
+            Code = r.GetString(1),
+            Name = r.GetString(2),
+            Customer = r.GetString(3),
+            Address = r.GetString(4),
             StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
             EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
-            Manager = r.GetString(7), Status = r.GetString(8),
+            Manager = r.GetString(7),
+            Status = r.GetString(8),
             SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         });
         return list;
@@ -192,11 +196,15 @@ public sealed class TaskService
         if (!r.Read()) return null;
         return new Project
         {
-            Id = r.GetInt64(0), Code = r.GetString(1), Name = r.GetString(2),
-            Customer = r.GetString(3), Address = r.GetString(4),
+            Id = r.GetInt64(0),
+            Code = r.GetString(1),
+            Name = r.GetString(2),
+            Customer = r.GetString(3),
+            Address = r.GetString(4),
             StartDate = r.IsDBNull(5) ? null : DateOnly.Parse(r.GetString(5)),
             EndDate = r.IsDBNull(6) ? null : DateOnly.Parse(r.GetString(6)),
-            Manager = r.GetString(7), Status = r.GetString(8),
+            Manager = r.GetString(7),
+            Status = r.GetString(8),
             SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         };
     }
@@ -366,17 +374,27 @@ public sealed class TaskService
 
     private static WorkTask ReadTask(SqliteDataReader r) => new()
     {
-        Id = r.GetInt64(0), Code = r.GetString(1), Title = r.GetString(2), Description = r.GetString(3),
-        ProjectId = r.GetInt64(4), Location = r.GetString(5), Stage = (Stage)r.GetInt32(6),
-        AssignerId = r.GetInt64(7), AssigneeId = r.GetInt64(8),
+        Id = r.GetInt64(0),
+        Code = r.GetString(1),
+        Title = r.GetString(2),
+        Description = r.GetString(3),
+        ProjectId = r.GetInt64(4),
+        Location = r.GetString(5),
+        Stage = (Stage)r.GetInt32(6),
+        AssignerId = r.GetInt64(7),
+        AssigneeId = r.GetInt64(8),
         SupporterId = r.IsDBNull(9) ? null : r.GetInt64(9),
-        Priority = (Priority)r.GetInt32(10), Status = (WorkTaskStatus)r.GetInt32(11),
+        Priority = (Priority)r.GetInt32(10),
+        Status = (WorkTaskStatus)r.GetInt32(11),
         StartDate = r.IsDBNull(12) ? null : DateOnly.Parse(r.GetString(12)),
         DueDate = DateOnly.Parse(r.GetString(13)),
-        CreatedAtUtc = DateTime.Parse(r.GetString(14)), UpdatedAtUtc = DateTime.Parse(r.GetString(15)),
+        CreatedAtUtc = DateTime.Parse(r.GetString(14)),
+        UpdatedAtUtc = DateTime.Parse(r.GetString(15)),
         CompletedAtUtc = r.IsDBNull(16) ? null : DateTime.Parse(r.GetString(16)),
-        ChecklistTotal = r.GetInt32(17), ChecklistDone = r.GetInt32(18),
-        PhotoCount = r.GetInt32(19), HasMaterialShortage = r.GetInt32(20) == 1,
+        ChecklistTotal = r.GetInt32(17),
+        ChecklistDone = r.GetInt32(18),
+        PhotoCount = r.GetInt32(19),
+        HasMaterialShortage = r.GetInt32(20) == 1,
         SampleBatchId = r.IsDBNull(21) ? null : r.GetInt64(21)
     };
 
@@ -576,7 +594,10 @@ public sealed class TaskService
         var list = new List<ChecklistItem>();
         while (r.Read()) list.Add(new ChecklistItem
         {
-            Id = r.GetInt64(0), TaskId = r.GetInt64(1), Title = r.GetString(2), Order = r.GetInt32(3),
+            Id = r.GetInt64(0),
+            TaskId = r.GetInt64(1),
+            Title = r.GetString(2),
+            Order = r.GetInt32(3),
             IsDone = r.GetInt32(4) == 1,
             DoneAtUtc = r.IsDBNull(5) ? null : DateTime.Parse(r.GetString(5)),
             DoneById = r.IsDBNull(6) ? null : r.GetInt64(6),
@@ -634,9 +655,15 @@ public sealed class TaskService
         var list = new List<Photo>();
         while (r.Read()) list.Add(new Photo
         {
-            Id = r.GetInt64(0), TaskId = r.GetInt64(1), RelativePath = r.GetString(2), ThumbnailPath = r.GetString(3),
-            Kind = (PhotoKind)r.GetInt32(4), TakenAtUtc = DateTime.Parse(r.GetString(5)),
-            TakenById = r.GetInt64(6), Note = r.GetString(7), FileSizeBytes = r.GetInt64(8),
+            Id = r.GetInt64(0),
+            TaskId = r.GetInt64(1),
+            RelativePath = r.GetString(2),
+            ThumbnailPath = r.GetString(3),
+            Kind = (PhotoKind)r.GetInt32(4),
+            TakenAtUtc = DateTime.Parse(r.GetString(5)),
+            TakenById = r.GetInt64(6),
+            Note = r.GetString(7),
+            FileSizeBytes = r.GetInt64(8),
             SampleBatchId = r.IsDBNull(9) ? null : r.GetInt64(9)
         });
         return list;
@@ -703,9 +730,14 @@ public sealed class TaskService
         var list = new List<MaterialRequest>();
         while (r.Read()) list.Add(new MaterialRequest
         {
-            Id = r.GetInt64(0), TaskId = r.GetInt64(1), Name = r.GetString(2), Quantity = r.GetDouble(3),
-            Unit = r.GetString(4), Status = (MaterialStatus)r.GetInt32(5),
-            RequestedById = r.GetInt64(6), RequestedAtUtc = DateTime.Parse(r.GetString(7)),
+            Id = r.GetInt64(0),
+            TaskId = r.GetInt64(1),
+            Name = r.GetString(2),
+            Quantity = r.GetDouble(3),
+            Unit = r.GetString(4),
+            Status = (MaterialStatus)r.GetInt32(5),
+            RequestedById = r.GetInt64(6),
+            RequestedAtUtc = DateTime.Parse(r.GetString(7)),
             SampleBatchId = r.IsDBNull(8) ? null : r.GetInt64(8)
         });
         return list;
@@ -759,8 +791,12 @@ public sealed class TaskService
         var list = new List<Approval>();
         while (r.Read()) list.Add(new Approval
         {
-            Id = r.GetInt64(0), TaskId = r.GetInt64(1), ApproverId = r.GetInt64(2),
-            Approved = r.GetInt32(3) == 1, Reason = r.GetString(4), DecidedAtUtc = DateTime.Parse(r.GetString(5)),
+            Id = r.GetInt64(0),
+            TaskId = r.GetInt64(1),
+            ApproverId = r.GetInt64(2),
+            Approved = r.GetInt32(3) == 1,
+            Reason = r.GetString(4),
+            DecidedAtUtc = DateTime.Parse(r.GetString(5)),
             SampleBatchId = r.IsDBNull(6) ? null : r.GetInt64(6)
         });
         return list;
@@ -778,8 +814,12 @@ public sealed class TaskService
         var list = new List<AuditLog>();
         while (r.Read()) list.Add(new AuditLog
         {
-            Id = r.GetInt64(0), TaskId = r.IsDBNull(1) ? null : r.GetInt64(1), UserId = r.GetInt64(2),
-            Action = r.GetString(3), Detail = r.GetString(4), AtUtc = DateTime.Parse(r.GetString(5))
+            Id = r.GetInt64(0),
+            TaskId = r.IsDBNull(1) ? null : r.GetInt64(1),
+            UserId = r.GetInt64(2),
+            Action = r.GetString(3),
+            Detail = r.GetString(4),
+            AtUtc = DateTime.Parse(r.GetString(5))
         });
         return list;
     }
@@ -837,8 +877,11 @@ public sealed class TaskService
         if (!r.Read()) return null;
         return new Acceptance
         {
-            Id = r.GetInt64(0), TaskId = r.GetInt64(1), CustomerName = r.GetString(2),
-            CustomerPhone = r.GetString(3), ConfirmedByManagerId = r.GetInt64(4),
+            Id = r.GetInt64(0),
+            TaskId = r.GetInt64(1),
+            CustomerName = r.GetString(2),
+            CustomerPhone = r.GetString(3),
+            ConfirmedByManagerId = r.GetInt64(4),
             ConfirmedAtUtc = DateTime.Parse(r.GetString(5))
         };
     }
