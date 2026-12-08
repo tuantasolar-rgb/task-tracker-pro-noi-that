@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.0
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.1
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v2.0.0.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v2.0.1.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -98,6 +98,16 @@ phục bản cũ.
 - Báo giá/hợp đồng/BOM chỉ Quản lý thấy (thợ không thấy giá/BOM/hợp đồng);
   trên Web chỉ xem, mọi thao tác tạo/sửa làm trên app desktop.
 
+## Vòng polish giao diện (mới ở v2.0.1)
+
+- Màn Dashboard (S7): chữ đỏ "Quá hạn" tương phản rõ hơn trên nền thẻ; dùng
+  bàn phím Tab để tới từng thẻ biểu đồ/dòng rồi Enter/Space để mở chi tiết;
+  cửa sổ hẹp tự xếp 6 thẻ thành 1 cột; mỗi thẻ có thêm 1 dòng tóm tắt con số
+  chính dưới tiêu đề.
+- Web cho thợ (màn "Việc hôm nay"): 3 ô thống kê trên cùng không còn là nút
+  bấm (trước đây bấm vào không làm gì); tab "Chi tiết việc" mờ đi khi chưa
+  chọn việc nào; chữ đỏ quá hạn tương phản rõ hơn.
+
 ## Web cho thợ trên điện thoại
 
 - App tự mở Web thợ ở `http://localhost:8080/` trên máy tính.
@@ -113,7 +123,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v2.0.0)
+## Giới hạn đã biết (v2.0.1)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng

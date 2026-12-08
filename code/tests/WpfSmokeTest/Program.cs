@@ -14,7 +14,12 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
+using OxyPlot;
+using OxyPlot.Axes;
+using OxyPlot.Wpf;
 using TaskTrackerPro.Core;
 using TaskTrackerPro.Wpf;
 using TaskTrackerPro.Wpf.Views;
@@ -89,6 +94,56 @@ internal static class Program
         }
         Walk(root);
         return sb.ToString();
+    }
+
+    /// <summary>Tìm control theo x:Name trong cây logic (dùng cho check S7: Card1..Card6,
+    /// Plot1, ChartGrid — field sinh từ x:Name là internal, test khác assembly không thấy).</summary>
+    private static T? FindByName<T>(DependencyObject root, string name) where T : FrameworkElement
+    {
+        T? found = null;
+        void Walk(DependencyObject d)
+        {
+            if (found is not null) return;
+            if (d is T t && t.Name == name) { found = t; return; }
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        return found;
+    }
+
+    private static T? FindFirst<T>(DependencyObject root) where T : DependencyObject
+    {
+        T? found = null;
+        void Walk(DependencyObject d)
+        {
+            if (found is not null) return;
+            if (d is T t) { found = t; return; }
+            foreach (var child in LogicalTreeHelper.GetChildren(d))
+                if (child is DependencyObject dep) Walk(dep);
+        }
+        Walk(root);
+        return found;
+    }
+
+    /// <summary>Giả lập phím bấm trên 1 control (headless: không cần cửa sổ hiện;
+    /// KeyEventArgs nhận PresentationSource null vì chưa có cửa sổ nào được Show).</summary>
+    private static void PressKey(UIElement el, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, null, 0, key)
+        {
+            RoutedEvent = Keyboard.KeyDownEvent
+        };
+        el.RaiseEvent(args);
+    }
+
+    private static void PressMouse(UIElement el, RoutedEvent routedEvent)
+    {
+        var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+        {
+            RoutedEvent = routedEvent
+        };
+        el.RaiseEvent(args);
     }
 
     private static void Run()
@@ -303,6 +358,151 @@ internal static class Program
                 var v = new GanttView();
                 v.Refresh();
                 if (v.Content is null) throw new InvalidOperationException("GanttView rong sau Refresh.");
+            });
+            // Polish S7 (viec 72): tom tat + M-1 + focus/TabIndex + truc 13px + responsive.
+            // Du lieu: hoan thanh 1 viec (BĐ3 co 1 tuan) + cho viec cho nghiem thu lui 5 ngay
+            // (DaysWaiting > 3 nen TooLong — BĐ4 co dong "quá 3 ngày"). Chay sau check
+            // TodayFor o tren (da xong) nen doi trang thai o day khong anh huong check cu.
+            Check("DashboardView S7 polish: tom tat + M-1 + H-1 + focus/TabIndex + truc 13px + responsive", () =>
+            {
+                svc.ForceStatus(todayTask.Id, WorkTaskStatus.HoanThanh);
+                using (var cmd = db.Conn.CreateCommand())
+                {
+                    cmd.CommandText = "UPDATE Tasks SET UpdatedAtUtc = datetime('now', '-5 days') WHERE Id = $id";
+                    cmd.Parameters.AddWithValue("$id", waiting.Id);
+                    cmd.ExecuteNonQuery();
+                }
+                var v = new DashboardView();
+                v.Refresh();
+                if (v.Content is null) throw new InvalidOperationException("DashboardView rong sau Refresh.");
+                var text = AllText(v);
+                // M-4: 6 dong tom tat mang so chinh (cau hoi van giu lam mo ta).
+                if (!text.Contains("Mở 3 việc — nhiều nhất Mới (2)")) throw new InvalidOperationException("Thieu tom tat BĐ1.");
+                if (!text.Contains("Quá hạn 1 việc — nhiều nhất Quản lý (1)")) throw new InvalidOperationException("Thieu tom tat BĐ2.");
+                if (!text.Contains("Xong 1 việc trong") || !text.Contains("tuần cao nhất 1")) throw new InvalidOperationException("Thieu tom tat BĐ3.");
+                if (!text.Contains("Chờ lâu nhất")) throw new InvalidOperationException("Thieu tom tat BĐ4.");
+                if (!text.Contains("Tiến độ trung bình") || !text.Contains("dự án có việc quá hạn")) throw new InvalidOperationException("Thieu tom tat BĐ5.");
+                if (!text.Contains("Đề xuất 0")) throw new InvalidOperationException("Thieu tom tat BĐ6.");
+                // M-1: dong cho qua 3 ngay co them chu, khong chi khac mau.
+                if (!text.Contains("quá 3 ngày")) throw new InvalidOperationException("Thieu dau hieu 'quá 3 ngày' (M-1).");
+                // H-1: chu do "Quá hạn" dung RedText #F87171, khong con Run nao dung Red #EF4444.
+                var redText = (SolidColorBrush)Application.Current.Resources["RedText"];
+                var red = (SolidColorBrush)Application.Current.Resources["Red"];
+                var foundRedText = false;
+                void WalkRuns(DependencyObject d)
+                {
+                    if (d is TextBlock tb)
+                        foreach (var run in tb.Inlines.OfType<Run>())
+                        {
+                            if (run.Foreground is not SolidColorBrush b) continue;
+                            if (b.Color == red.Color) throw new InvalidOperationException("Van con chu dung Red #EF4444 (H-1).");
+                            if (b.Color == redText.Color) foundRedText = true;
+                        }
+                    foreach (var child in LogicalTreeHelper.GetChildren(d))
+                        if (child is DependencyObject dep) WalkRuns(dep);
+                }
+                WalkRuns(v);
+                if (!foundRedText) throw new InvalidOperationException("Khong thay chu do RedText #F87171 (H-1).");
+                // H-2 + ChartCard: 6 the dung style, focusable, vong focus tim, TabIndex dung thu tu doc.
+                var chartCard = (Style)v.Resources["ChartCard"];
+                var purpleFocus = Application.Current.Resources["PurpleFocusVisual"];
+                var cardNames = new[] { "Card1", "Card2", "Card3", "Card4", "Card5", "Card6" };
+                var cardTabs = new[] { 10, 11, 12, 13, 19, 25 };
+                for (var i = 0; i < cardNames.Length; i++)
+                {
+                    var card = FindByName<Border>(v, cardNames[i])
+                        ?? throw new InvalidOperationException($"Khong tim thay {cardNames[i]}.");
+                    if (card.Style != chartCard) throw new InvalidOperationException($"{cardNames[i]} khong dung style ChartCard.");
+                    if (!card.Focusable) throw new InvalidOperationException($"{cardNames[i]} khong Focusable (H-2).");
+                    if (card.FocusVisualStyle != purpleFocus) throw new InvalidOperationException($"{cardNames[i]} thieu vong focus tim.");
+                    if (KeyboardNavigation.GetTabIndex(card) != cardTabs[i])
+                        throw new InvalidOperationException($"{cardNames[i]} TabIndex sai (can {cardTabs[i]}).");
+                }
+                // PlotView trong the khong phai diem dung Tab (the moi la diem dung).
+                void WalkPlots(DependencyObject d)
+                {
+                    if (d is PlotView pv && pv.Focusable)
+                        throw new InvalidOperationException($"PlotView {pv.Name} van Focusable — Tab se dung 2 lan.");
+                    foreach (var child in LogicalTreeHelper.GetChildren(d))
+                        if (child is DependencyObject dep) WalkPlots(dep);
+                }
+                WalkPlots(v);
+                // Dong BĐ4/BĐ5 nhan focus, TabIndex 14 / 20.
+                var waitingPanel = FindByName<StackPanel>(v, "WaitingPanel")
+                    ?? throw new InvalidOperationException("Khong tim thay WaitingPanel.");
+                var waitingRows = waitingPanel.Children.OfType<Border>().Where(b => b.Focusable).ToList();
+                if (waitingRows.Count != 1) throw new InvalidOperationException($"BĐ4 can 1 dong focusable, thay {waitingRows.Count}.");
+                if (KeyboardNavigation.GetTabIndex(waitingRows[0]) != 14) throw new InvalidOperationException("Dong BĐ4 TabIndex phai la 14.");
+                var projectPanel = FindByName<StackPanel>(v, "ProjectPanel")
+                    ?? throw new InvalidOperationException("Khong tim thay ProjectPanel.");
+                var projectRows = projectPanel.Children.OfType<Border>().Where(b => b.Focusable).ToList();
+                if (projectRows.Count != 1) throw new InvalidOperationException($"BĐ5 can 1 dong focusable, thay {projectRows.Count}.");
+                if (KeyboardNavigation.GetTabIndex(projectRows[0]) != 20) throw new InvalidOperationException("Dong BĐ5 TabIndex phai la 20.");
+                // M-2: nhan truc 13px, nhan danh muc chi con ten (khong con " — so").
+                var plot1 = FindByName<PlotView>(v, "Plot1")
+                    ?? throw new InvalidOperationException("Khong tim thay Plot1.");
+                var model1 = plot1.Model ?? throw new InvalidOperationException("Plot1 chua co Model.");
+                var cat = model1.Axes.OfType<CategoryAxis>().First();
+                if (cat.FontSize != 13) throw new InvalidOperationException($"Nhan truc danh muc {cat.FontSize}px, can 13px (M-2).");
+                if (cat.Labels.Any(l => l.Contains('—'))) throw new InvalidOperationException("Nhan danh muc van chua so (M-2).");
+                var lin = model1.Axes.OfType<LinearAxis>().First();
+                if (lin.FontSize != 13) throw new InvalidOperationException($"Nhan truc so {lin.FontSize}px, can 13px (M-2).");
+                // M-3: duoi ~900px luoi 1 cot x 6 hang; tren thi 2 cot x 3 hang, dung thu tu BĐ1–BĐ6.
+                v.ApplyResponsiveLayout(800);
+                var grid = FindByName<Grid>(v, "ChartGrid")
+                    ?? throw new InvalidOperationException("Khong tim thay ChartGrid.");
+                if (grid.ColumnDefinitions.Count != 1 || grid.RowDefinitions.Count != 6)
+                    throw new InvalidOperationException("800px: luoi phai 1 cot x 6 hang (M-3).");
+                var card6 = FindByName<Border>(v, "Card6")!;
+                if (Grid.GetRow(card6) != 5 || Grid.GetColumn(card6) != 0)
+                    throw new InvalidOperationException("800px: BĐ6 phai o hang 6, cot 1 (M-3).");
+                v.ApplyResponsiveLayout(1200);
+                if (grid.ColumnDefinitions.Count != 2 || grid.RowDefinitions.Count != 3)
+                    throw new InvalidOperationException("1200px: luoi phai 2 cot x 3 hang (M-3).");
+                var card2 = FindByName<Border>(v, "Card2")!;
+                if (Grid.GetRow(card2) != 0 || Grid.GetColumn(card2) != 1)
+                    throw new InvalidOperationException("1200px: BĐ2 phai o hang 1, cot 2 (M-3).");
+                if (Grid.GetRow(card6) != 2 || Grid.GetColumn(card6) != 1)
+                    throw new InvalidOperationException("1200px: BĐ6 phai o hang 3, cot 2 (M-3).");
+            });
+            // H-2 + M-6: Enter/Space drill-down dung man da loc; nhan chuot doi mau nen/vien.
+            Check("DashboardView S7: Tab/Enter/Space drill-down + trang thai nhan (H-2, M-6)", () =>
+            {
+                var w = new MainWindow();
+                w.Show("Dashboard");
+                var view = FindFirst<DashboardView>(w)
+                    ?? throw new InvalidOperationException("Khong tim thay DashboardView trong MainWindow.");
+                var host = FindByName<ContentControl>(w, "MainContent")
+                    ?? throw new InvalidOperationException("Khong tim thay MainContent.");
+                var card1 = FindByName<Border>(view, "Card1")!;
+                PressKey(card1, Key.Return);
+                if (host.Content is not TaskListView)
+                    throw new InvalidOperationException("Enter tren BĐ1 phai sang Danh sach viec (H-2).");
+                var card6 = FindByName<Border>(view, "Card6")!;
+                PressKey(card6, Key.Space);
+                if (host.Content is not InventoryView)
+                    throw new InvalidOperationException("Space tren BĐ6 phai sang Kho (H-2).");
+                var waitingPanel = FindByName<StackPanel>(view, "WaitingPanel")!;
+                var waitingRow = waitingPanel.Children.OfType<Border>().First(b => b.Focusable);
+                PressKey(waitingRow, Key.Return);
+                if (host.Content is not TaskDetailView)
+                    throw new InvalidOperationException("Enter tren dong BĐ4 phai sang Chi tiet viec (H-2).");
+                var projectPanel = FindByName<StackPanel>(view, "ProjectPanel")!;
+                var projectRow = projectPanel.Children.OfType<Border>().First(b => b.Focusable);
+                PressKey(projectRow, Key.Return);
+                if (host.Content is not ProjectOverviewView)
+                    throw new InvalidOperationException("Enter tren dong BĐ5 phai sang Du an (H-2).");
+                // M-6: nhan chuot xuong — nen #0F1117 + vien #3A415A; tha ra — tro ve nen the.
+                var appBg = (SolidColorBrush)Application.Current.Resources["AppBg"];
+                var cardBg = (SolidColorBrush)Application.Current.Resources["CardBg"];
+                PressMouse(card1, UIElement.MouseLeftButtonDownEvent);
+                if (((SolidColorBrush)card1.Background).Color != appBg.Color)
+                    throw new InvalidOperationException("Nhan the phai doi nen sang #0F1117 (M-6).");
+                if (((SolidColorBrush)card1.BorderBrush).Color != Color.FromRgb(0x3A, 0x41, 0x5A))
+                    throw new InvalidOperationException("Nhan the phai doi vien sang #3A415A (M-6).");
+                PressMouse(card1, UIElement.MouseLeftButtonUpEvent);
+                if (((SolidColorBrush)card1.Background).Color != cardBg.Color)
+                    throw new InvalidOperationException("Tha chuot phai tra nen ve #1E222D (M-6).");
             });
             _ = upcoming; // đã dùng để kiểm TodayFor ở trên (upc.Count == 2).
         }

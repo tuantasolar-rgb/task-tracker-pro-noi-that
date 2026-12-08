@@ -7,6 +7,10 @@
 // VisibleToUserId = CurrentUser.Id (xem ApplyScope).
 // Nút "Thử lại" trong 1 thẻ tải lại CẢ MÀN (Refresh) — dữ liệu 6 thẻ tính chung 1 lần
 // nên tải lại 1 thẻ riêng không rẻ hơn; ghi rõ để đội test khỏi tưởng lỗi.
+// Polish S7 (việc 72): thẻ + dòng BĐ4/BĐ5 nhận focus bàn phím, Enter/Space drill-down;
+// trạng thái nhấn làm bằng MouseDown/Up (Border KHÔNG có IsPressed; CaptureMouse sẽ
+// đổi đích của MouseUp và làm hỏng Plot_Click nên KHÔNG dùng capture — chỉ đổi màu
+// nền/viền lúc nhấn rồi trả lại bằng ClearValue).
 
 using System.Windows;
 using System.Windows.Controls;
@@ -44,9 +48,14 @@ public partial class DashboardView : UserControl, IRefreshable
     private static readonly OxyColor AxisText = OxyColor.FromRgb(0xC6, 0xCB, 0xD8);
     private static readonly OxyColor GridLine = OxyColor.FromRgb(0x2A, 0x2F, 0x3F);
 
+    // M-6: viền lúc nhấn = màu viền khi hover (#3A415A). Nền lúc nhấn lấy từ resource AppBg.
+    private static readonly SolidColorBrush PressedBorderBrush =
+        new(Color.FromRgb(0x3A, 0x41, 0x5A));
+
     public DashboardView()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
         ProjectFilter.Items.Add(new ComboBoxItem { Content = "Tất cả dự án", Tag = null });
         UserFilter.Items.Add(new ComboBoxItem { Content = "Tất cả người làm", Tag = null });
         RangeFilter.Items.Add(new ComboBoxItem { Content = "Tuần này", Tag = DashboardDateRange.ThisWeek });
@@ -142,9 +151,14 @@ public partial class DashboardView : UserControl, IRefreshable
         _statusRows = d?.ByStatus.OrderByDescending(s => s.Count).ToList() ?? new();
         var msg = CardMessage(_statusRows.Count > 0);
         SetCardState(StatePanel1, State1, Retry1, Plot1, msg, _loadFailed);
+        // M-4: dòng tóm tắt dưới tiêu đề — số chính ngay dưới câu hỏi; trống/lỗi thì xóa.
+        Summary1.Text = msg is null && _statusRows.Count > 0
+            ? $"Mở {_statusRows.Sum(s => s.Count)} việc — nhiều nhất {TaskStatusNames.NameOf(_statusRows[0].Status)} ({_statusRows[0].Count})"
+            : "";
         if (msg is not null) { Plot1.Model = null; _model1 = null; return; }
+        // M-2: nhãn danh mục chỉ còn tên — số + % đã hiện ngoài cột bằng LabelFormatString.
         _model1 = BuildBarModel(_statusRows.Select(s => s.Count).ToList(),
-            _statusRows.Select(s => $"{TaskStatusNames.NameOf(s.Status)} — {s.Count} ({s.Percent}%)").ToList(),
+            _statusRows.Select(s => TaskStatusNames.NameOf(s.Status)).ToList(),
             Cyan, forPrint: false);
         Plot1.Model = _model1;
     }
@@ -155,9 +169,12 @@ public partial class DashboardView : UserControl, IRefreshable
         _overdueRows = d?.OverdueByPerson.OrderByDescending(p => p.Count).ToList() ?? new();
         var msg = CardMessage(_overdueRows.Count > 0);
         SetCardState(StatePanel2, State2, Retry2, Plot2, msg, _loadFailed);
+        Summary2.Text = msg is null && _overdueRows.Count > 0
+            ? $"Quá hạn {_overdueRows.Sum(p => p.Count)} việc — nhiều nhất {_overdueRows[0].UserName} ({_overdueRows[0].Count})"
+            : "";
         if (msg is not null) { Plot2.Model = null; _model2 = null; return; }
         _model2 = BuildBarModel(_overdueRows.Select(p => p.Count).ToList(),
-            _overdueRows.Select(p => $"{p.UserName} — {p.Count}").ToList(),
+            _overdueRows.Select(p => p.UserName).ToList(),
             Red, forPrint: false);
         Plot2.Model = _model2;
     }
@@ -170,6 +187,9 @@ public partial class DashboardView : UserControl, IRefreshable
         // tuần mới là "không có dữ liệu".
         var msg = CardMessage(_weekRows.Count > 0);
         SetCardState(StatePanel3, State3, Retry3, Plot3, msg, _loadFailed);
+        Summary3.Text = msg is null && _weekRows.Count > 0
+            ? $"Xong {_weekRows.Sum(w => w.Count)} việc trong {_weekRows.Count} tuần — tuần cao nhất {_weekRows.Max(w => w.Count)} ({_weekRows.OrderByDescending(w => w.Count).First().WeekStart:dd/MM})"
+            : "";
         if (msg is not null) { Plot3.Model = null; _model3 = null; return; }
         _model3 = BuildColumnModel(_weekRows.Select(w => w.Count).ToList(),
             _weekRows.Select(w => w.WeekStart.ToString("dd/MM")).ToList(), forPrint: false);
@@ -183,7 +203,7 @@ public partial class DashboardView : UserControl, IRefreshable
         var msg = CardMessage(d is not null && d.WaitingTotal > 0);
         WaitingPanel.Visibility = msg is null ? Visibility.Visible : Visibility.Collapsed;
         SetCardState(StatePanel4, State4, Retry4, null, msg, _loadFailed);
-        if (msg is not null) { WaitingPanel.Children.Clear(); return; }
+        if (msg is not null) { WaitingPanel.Children.Clear(); Summary4.Text = ""; return; }
         WaitingPanel.Children.Clear();
         WaitingPanel.Children.Add(new TextBlock
         {
@@ -200,11 +220,19 @@ public partial class DashboardView : UserControl, IRefreshable
             Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
             Margin = new Thickness(0, 0, 0, 8)
         });
+        // M-4: tóm tắt — chờ lâu nhất bao nhiêu ngày (số việc đã có ở số lớn phía trên).
+        Summary4.Text = rows.Count > 0
+            ? $"Chờ lâu nhất {rows.Max(w => w.DaysWaiting)} ngày"
+            : "";
+        var rowIndex = 0;
         foreach (var w in rows.Take(5))
         {
             var waitText = new TextBlock
             {
-                Text = $"chờ {w.DaysWaiting} ngày",
+                // M-1: mốc "quá 3 ngày" thêm chữ, không chỉ khác màu (giữ màu vàng).
+                Text = w.TooLong
+                    ? $"chờ {w.DaysWaiting} ngày — quá 3 ngày"
+                    : $"chờ {w.DaysWaiting} ngày",
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = w.TooLong
@@ -223,11 +251,21 @@ public partial class DashboardView : UserControl, IRefreshable
                 Child = line,
                 Cursor = Cursors.Hand,
                 ToolTip = "Bấm để xem chi tiết",
-                Background = Brushes.Transparent
+                Background = Brushes.Transparent,
+                // H-2: dòng nhận focus bàn phím — TabIndex 14–18, theo thứ tự đọc sau thẻ BĐ4.
+                // (Border không có thuộc tính TabIndex riêng — dùng attached property.)
+                Focusable = true,
+                FocusVisualStyle = (Style)Application.Current.Resources["PurpleFocusVisual"]
             };
+            KeyboardNavigation.SetTabIndex(row, 14 + rowIndex);
             var taskId = w.TaskId;
-            row.MouseLeftButtonUp += (_, _) => AppState.Main.Show("Detail", taskId);
+            row.MouseLeftButtonUp += (_, _) => DrillDownWaiting(taskId);
+            row.KeyDown += (_, e) =>
+            {
+                if (IsActivationKey(e)) { DrillDownWaiting(taskId); e.Handled = true; }
+            };
             WaitingPanel.Children.Add(row);
+            rowIndex++;
         }
     }
 
@@ -238,8 +276,13 @@ public partial class DashboardView : UserControl, IRefreshable
         var msg = CardMessage(rows.Count > 0);
         ProjectPanel.Visibility = msg is null ? Visibility.Visible : Visibility.Collapsed;
         SetCardState(StatePanel5, State5, Retry5, null, msg, _loadFailed);
-        if (msg is not null) { ProjectPanel.Children.Clear(); return; }
+        if (msg is not null) { ProjectPanel.Children.Clear(); Summary5.Text = ""; return; }
         ProjectPanel.Children.Clear();
+        // M-4: tóm tắt — tiến độ trung bình + số dự án có việc quá hạn.
+        Summary5.Text = rows.Count > 0
+            ? $"Tiến độ trung bình {(int)Math.Round(rows.Average(p => p.Percent))}% — {rows.Count(p => p.OverdueCount > 0)} dự án có việc quá hạn"
+            : "";
+        var rowIndex = 0;
         foreach (var p in rows)
         {
             var head = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
@@ -247,7 +290,9 @@ public partial class DashboardView : UserControl, IRefreshable
             pct.Inlines.Add(new Run($"{p.Percent}%"));
             if (p.OverdueCount > 0)
                 pct.Inlines.Add(new Run($" · Quá hạn {p.OverdueCount}")
-                { Foreground = (SolidColorBrush)Application.Current.Resources["Red"] });
+                // H-1: chữ đỏ dùng RedText #F87171 (5,74:1 trên nền thẻ); Red #EF4444
+                // chỉ còn dùng cho tô cột BĐ2 (4,22:1 làm chữ thì dưới chuẩn 4,5:1).
+                { Foreground = (SolidColorBrush)Application.Current.Resources["RedText"] });
             DockPanel.SetDock(pct, Dock.Right);
             head.Children.Add(pct);
             head.Children.Add(new TextBlock { Text = p.ProjectName, FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
@@ -268,11 +313,20 @@ public partial class DashboardView : UserControl, IRefreshable
                 Child = line,
                 Cursor = Cursors.Hand,
                 ToolTip = "Bấm để xem chi tiết",
-                Background = Brushes.Transparent
+                Background = Brushes.Transparent,
+                // H-2: dòng nhận focus bàn phím — TabIndex 20–24, theo thứ tự đọc sau thẻ BĐ5.
+                Focusable = true,
+                FocusVisualStyle = (Style)Application.Current.Resources["PurpleFocusVisual"]
             };
+            KeyboardNavigation.SetTabIndex(row, 20 + rowIndex);
             var projectId = p.ProjectId;
-            row.MouseLeftButtonUp += (_, _) => AppState.Main.Show("Projects", null, projectId);
+            row.MouseLeftButtonUp += (_, _) => DrillDownProject(projectId);
+            row.KeyDown += (_, e) =>
+            {
+                if (IsActivationKey(e)) { DrillDownProject(projectId); e.Handled = true; }
+            };
             ProjectPanel.Children.Add(row);
+            rowIndex++;
         }
     }
 
@@ -285,7 +339,7 @@ public partial class DashboardView : UserControl, IRefreshable
         Summary6.Text = d is null ? "" : $"Đề xuất {d.MaterialProposed} · Đã duyệt {d.MaterialApproved} · Thiếu {d.MaterialShortage}";
         if (msg is not null) { Plot6.Model = null; _model6 = null; return; }
         _model6 = BuildBarModel(_shortageRows.Select(s => s.Count).ToList(),
-            _shortageRows.Select(s => $"{s.Name} — {s.Count}").ToList(),
+            _shortageRows.Select(s => s.Name).ToList(),
             Cyan, forPrint: false);
         Plot6.Model = _model6;
     }
@@ -294,13 +348,15 @@ public partial class DashboardView : UserControl, IRefreshable
     // OxyPlot 2.2 không có ColumnSeries riêng — BarSeries vẽ cột đứng khi trục danh mục
     // nằm ngang (Bottom), cột ngang khi trục danh mục nằm dọc (Left).
     // CategoryAxis.Labels chỉ đọc (get-only) nên nạp nhãn bằng Add, không gán danh sách.
+    // M-2: nhãn trục 13px (12px dưới mức tối thiểu desktop) — áp cho cả trục danh mục
+    // lẫn trục số, cả cột ngang lẫn cột đứng, cả màn hình lẫn bản in.
     private static CategoryAxis MakeCategoryAxis(AxisPosition position, List<string> labels, OxyColor text, OxyColor grid)
     {
         var axis = new CategoryAxis
         {
             Position = position,
             TextColor = text,
-            FontSize = 12,
+            FontSize = 13,
             TicklineColor = grid,
             AxislineColor = grid,
             GapWidth = 0.5
@@ -327,7 +383,7 @@ public partial class DashboardView : UserControl, IRefreshable
             AbsoluteMinimum = 0,
             MinimumPadding = 0,
             TextColor = text,
-            FontSize = 12,
+            FontSize = 13,
             TicklineColor = grid,
             AxislineColor = grid,
             MajorGridlineStyle = LineStyle.Solid,
@@ -361,7 +417,7 @@ public partial class DashboardView : UserControl, IRefreshable
             AbsoluteMinimum = 0,
             MinimumPadding = 0,
             TextColor = text,
-            FontSize = 12,
+            FontSize = 13,
             TicklineColor = grid,
             AxislineColor = grid,
             MajorGridlineStyle = LineStyle.Solid,
@@ -390,51 +446,163 @@ public partial class DashboardView : UserControl, IRefreshable
                 {
                     var hit = _model1?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
                     if (hit is null) return;
-                    var index = (int)Math.Round(hit.Index);
-                    if (index < 0 || index >= _statusRows.Count) return;
-                    AppState.Main.ShowList(ApplyScope(new TaskFilter { Status = _statusRows[index].Status }));
+                    DrillDownStatus((int)Math.Round(hit.Index));
                     break;
                 }
             case "Plot2":
                 {
                     var hit = _model2?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
                     if (hit is null) return;
-                    var index = (int)Math.Round(hit.Index);
-                    if (index < 0 || index >= _overdueRows.Count) return;
-                    AppState.Main.ShowList(ApplyScope(new TaskFilter
-                    {
-                        Overdue = true,
-                        AssigneeId = _overdueRows[index].UserId
-                    }));
+                    DrillDownOverdue((int)Math.Round(hit.Index));
                     break;
                 }
             case "Plot3":
                 {
                     var hit = _model3?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
                     if (hit is null) return;
-                    var index = (int)Math.Round(hit.Index);
-                    if (index < 0 || index >= _weekRows.Count) return;
-                    var week = _weekRows[index];
-                    var preset = new TaskFilter
-                    {
-                        Status = WorkTaskStatus.HoanThanh,
-                        CompletedFrom = week.WeekStart,
-                        CompletedTo = week.WeekStart.AddDays(6)
-                    };
-                    AppState.Main.ShowList(ApplyScope(preset));
+                    DrillDownWeek((int)Math.Round(hit.Index));
                     break;
                 }
             case "Plot6":
                 {
                     var hit = _model6?.Series.OfType<BarSeries>().FirstOrDefault()?.HitTest(args);
                     if (hit is null) return;
-                    var index = (int)Math.Round(hit.Index);
-                    if (index < 0 || index >= _shortageRows.Count) return;
-                    // V1.3-6: BĐ6 đổi đích drill-down — bấm 1 hàng vật tư → S8 Kho đã lọc vật tư đó
-                    // (trước đây → S3). Đường sang S3 vẫn còn ở dòng tóm tắt trên Web.
-                    AppState.Main.ShowInventory(_shortageRows[index].Name);
+                    DrillDownShortage((int)Math.Round(hit.Index));
                     break;
                 }
+        }
+    }
+
+    // Mỗi hàm drill-down dùng chung cho chuột (Plot_Click / dòng) và bàn phím (Card_KeyDown).
+    private void DrillDownStatus(int index)
+    {
+        if (index < 0 || index >= _statusRows.Count) return;
+        AppState.Main.ShowList(ApplyScope(new TaskFilter { Status = _statusRows[index].Status }));
+    }
+
+    private void DrillDownOverdue(int index)
+    {
+        if (index < 0 || index >= _overdueRows.Count) return;
+        AppState.Main.ShowList(ApplyScope(new TaskFilter
+        {
+            Overdue = true,
+            AssigneeId = _overdueRows[index].UserId
+        }));
+    }
+
+    private void DrillDownWeek(int index)
+    {
+        if (index < 0 || index >= _weekRows.Count) return;
+        var week = _weekRows[index];
+        AppState.Main.ShowList(ApplyScope(new TaskFilter
+        {
+            Status = WorkTaskStatus.HoanThanh,
+            CompletedFrom = week.WeekStart,
+            CompletedTo = week.WeekStart.AddDays(6)
+        }));
+    }
+
+    private void DrillDownShortage(int index)
+    {
+        if (index < 0 || index >= _shortageRows.Count) return;
+        // V1.3-6: BĐ6 đổi đích drill-down — bấm 1 hàng vật tư → S8 Kho đã lọc vật tư đó
+        // (trước đây → S3). Đường sang S3 vẫn còn ở dòng tóm tắt trên Web.
+        AppState.Main.ShowInventory(_shortageRows[index].Name);
+    }
+
+    private void DrillDownWaiting(long taskId) => AppState.Main.Show("Detail", taskId);
+
+    private void DrillDownProject(long projectId) => AppState.Main.Show("Projects", null, projectId);
+
+    // ---------- H-2: drill-down bằng bàn phím — Enter/Space trên thẻ/dòng ----------
+    private static bool IsActivationKey(KeyEventArgs e) => e.Key == Key.Return || e.Key == Key.Space;
+
+    private void Card_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsActivationKey(e)) return;
+        if (sender is not Border card) return;
+        DrillDownCard(card.Name);
+        e.Handled = true;
+    }
+
+    /// <summary>Drill-down cấp thẻ (không có vị trí bấm nên không HitTest hàng):
+    /// vào đích chung của cả thẻ, đã lọc đúng phạm vi của biểu đồ đó.
+    /// BĐ1 không có bộ lọc "việc mở" riêng nên vào nhóm lớn nhất (hàng đầu tiên,
+    /// đã sắp giảm dần) — giống như bấm vào cột đầu tiên của biểu đồ.</summary>
+    public void DrillDownCard(string cardName)
+    {
+        if (_data is null || _loadFailed) return;
+        switch (cardName)
+        {
+            case "Card1": DrillDownStatus(0); break;
+            case "Card2":
+                AppState.Main.ShowList(ApplyScope(new TaskFilter { Overdue = true }));
+                break;
+            case "Card3":
+                if (_weekRows.Count == 0) return;
+                AppState.Main.ShowList(ApplyScope(new TaskFilter
+                {
+                    Status = WorkTaskStatus.HoanThanh,
+                    CompletedFrom = _weekRows[0].WeekStart,
+                    CompletedTo = _weekRows[^1].WeekStart.AddDays(6)
+                }));
+                break;
+            case "Card4":
+                AppState.Main.ShowList(ApplyScope(new TaskFilter { WaitingApproval = true }));
+                break;
+            case "Card5": AppState.Main.Show("Projects"); break;
+            case "Card6": AppState.Main.ShowInventory(); break;
+        }
+    }
+
+    // ---------- M-6: trạng thái nhấn của thẻ (Border không có IsPressed; CaptureMouse
+    // sẽ đổi đích của MouseUp và làm hỏng Plot_Click nên không dùng capture) ----------
+    private void Card_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Border card) return;
+        card.Background = (Brush)Application.Current.Resources["AppBg"];
+        card.BorderBrush = PressedBorderBrush;
+    }
+
+    private void Card_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Border card) return;
+        card.ClearValue(Border.BackgroundProperty);
+        card.ClearValue(Border.BorderBrushProperty);
+    }
+
+    private void Card_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is not Border card) return;
+        card.ClearValue(Border.BackgroundProperty);
+        card.ClearValue(Border.BorderBrushProperty);
+    }
+
+    // ---------- M-3: breakpoint responsive — dưới ~900px lưới 2 cột → 1 cột, 6 thẻ xếp dọc,
+    // giữ thứ tự BĐ1–BĐ6 và đủ chức năng. Gọi từ SizeChanged + gọi trực tiếp khi test. ----------
+    public void ApplyResponsiveLayout(double width)
+    {
+        var narrow = width > 0 && width < 900;
+        ChartGrid.ColumnDefinitions.Clear();
+        ChartGrid.RowDefinitions.Clear();
+        if (narrow)
+        {
+            ChartGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 6; i++)
+                ChartGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(260) });
+        }
+        else
+        {
+            for (var i = 0; i < 2; i++)
+                ChartGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 3; i++)
+                ChartGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(260) });
+        }
+        var cards = new[] { Card1, Card2, Card3, Card4, Card5, Card6 };
+        for (var i = 0; i < cards.Length; i++)
+        {
+            Grid.SetRow(cards[i], narrow ? i : i / 2);
+            Grid.SetColumn(cards[i], narrow ? 0 : i % 2);
         }
     }
 
@@ -588,15 +756,15 @@ public partial class DashboardView : UserControl, IRefreshable
     {
         if (title.StartsWith("1.", StringComparison.Ordinal))
             return BuildBarModel(_statusRows.Select(s => s.Count).ToList(),
-                _statusRows.Select(s => $"{TaskStatusNames.NameOf(s.Status)} — {s.Count} ({s.Percent}%)").ToList(), Cyan, forPrint: true);
+                _statusRows.Select(s => TaskStatusNames.NameOf(s.Status)).ToList(), Cyan, forPrint: true);
         if (title.StartsWith("2.", StringComparison.Ordinal))
             return BuildBarModel(_overdueRows.Select(p => p.Count).ToList(),
-                _overdueRows.Select(p => $"{p.UserName} — {p.Count}").ToList(), Red, forPrint: true);
+                _overdueRows.Select(p => p.UserName).ToList(), Red, forPrint: true);
         if (title.StartsWith("3.", StringComparison.Ordinal))
             return BuildColumnModel(_weekRows.Select(w => w.Count).ToList(),
                 _weekRows.Select(w => w.WeekStart.ToString("dd/MM")).ToList(), forPrint: true);
         return BuildBarModel(_shortageRows.Select(s => s.Count).ToList(),
-            _shortageRows.Select(s => $"{s.Name} — {s.Count}").ToList(), Cyan, forPrint: true);
+            _shortageRows.Select(s => s.Name).ToList(), Cyan, forPrint: true);
     }
 
     private static void AddTable(FlowDocument doc, string[] headers, string[][] rows)

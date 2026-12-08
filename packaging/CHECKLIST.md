@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.0.exe — v2.0.0 (bản Inno Setup, 08/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.1.exe — v2.0.1 (bản Inno Setup, 08/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v2.0.0 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v2.0.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v2.0.1 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v2.0.1/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v2.0.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v2.0.1 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -42,7 +42,7 @@
       chính thức không có trong Inno Setup 6 (đã kiểm thư mục Languages trên
       GitHub jrsoftware/issrc ngày 03/12/2026), dùng bản dịch không chính
       thức thì rủi ro hơn lợi.
-- [ ] Core build 0 lỗi, 0 warning; SmokeTest 87/87 PASS (chạy lại sau vòng đóng gói).
+- [ ] Core build 0 lỗi, 0 warning; SmokeTest 263/263 PASS (chạy lại sau vòng đóng gói).
 - [ ] app.ico thật (5211 byte) — lưu trong repo dạng base64
       (`packaging/app.ico.b64`, workflow giải mã + kiểm tra magic bytes
       `00 00 01 00` trước khi publish) vì MCP không đẩy được file nhị phân.
@@ -73,6 +73,13 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 2.0.1 (08/12/2026 — vòng polish Dashboard S7 + Web S0, không tính năng mới)
+
+- **Vòng polish Dashboard S7 (việc id 72):** style ChartCard cho 6 thẻ (hover đổi viền #2A2F3F → #3A415A; nhấn đổi nền về #0F1117 + viền #3A415A); chữ đỏ "· Quá hạn N" trong BĐ5 dùng màu chữ riêng #F87171 (tương phản 5,74:1 trên nền thẻ, ≥ 4,5:1; tô cột BĐ2 giữ #EF4444); 6 thẻ + dòng BĐ4/BĐ5 nhận focus (TabIndex theo thứ tự đọc) + Enter/Space mở đúng drill-down; mốc "chờ quá 3 ngày" ghi thêm chữ "quá 3 ngày" (không chỉ màu); nhãn trục 12px → 13px, chỉ còn tên danh mục; responsive dưới ~900px xếp 1 cột; mỗi thẻ thêm 1 dòng tóm tắt con số chính dưới tiêu đề; tooltip nút "Thử lại" đổi thành "Tải lại toàn bộ Dashboard"; sửa tài liệu V1.2-3 cho khớp code (không có trạng thái "Đang tải…" riêng).
+- **Vòng polish Web S0 (việc id 75):** áp bản Hallmark đã sửa F-H1 (styles.css nhúng sẵn tokens/base, tự chứa đủ token) + 2 sửa P1 của Unslop: 3 ô thống kê `<button>` → `<div>` (hết nút chết); tab "Chi tiết việc" mờ (opacity 0,45) khi chưa chọn việc; chữ đỏ quá hạn dùng token bad của Hallmark (--color-bad, tương phản 6,15:1 trên nền thẻ — KHÔNG dùng #F87171 trên Web). Sloplint --kept clean 0 FAIL / 0 REFLEX / 0 WARN; render jsdom qua WebApi thật 14/14 PASS (S0 đủ 8 việc, bấm "Bắt đầu" đổi trạng thái thật, 0 lỗi JS).
+- **Test:** SmokeTest 263/263, DashboardWebProbe 27/27, WpfSmokeTest build 0/0 (16 check — lần đầu 2 check mới S7 chạy thật trên CI bản này). Kiểm thử độc lập kết luận ĐẠT cho cả 2 vòng (việc id 76 cho S7, việc id 77 cho S0).
+- **HUONG-DAN:** thêm mục "Vòng polish giao diện (mới ở v2.0.1)"; số màn hình vẫn 16 (S0–S15).
 
 ## ĐÃ SỬA ở 2.0.0 (08/12/2026 — V2 báo giá / hợp đồng pha 1)
 

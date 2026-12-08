@@ -328,7 +328,7 @@ Vật tư không phải màn riêng — là 1 khối trong S3 + 1 bộ lọc tro
 | Ô nhập / chọn | Cao 48px, nền `#1E222D`, viền `#2A2F3F`, chữ 16px. Mục đang focus: viền tím 2px, nhìn thấy rõ khi tab bàn phím. |
 | Hộp thoại xác nhận | Chỉ dùng cho thao tác nguy hiểm / không hoàn tác được: Hủy việc, Khôi phục sao lưu, Xóa ảnh. Nội dung 1 câu + 2 nút: nút chính (tím) + "Đóng". Không dùng dialog để hỏi "Bạn có muốn lưu?" khi chuyển màn — dữ liệu tự lưu nháp. |
 | Empty state | Mọi danh sách trống đều có 1 câu + 1 nút chính (xem S0). Không để bảng trống trơn, không hiện số 0 lạnh lẽo như thể đó là dữ liệu. |
-| Trạng thái tải / lỗi | Đang tải: 1 dòng "Đang tải…" + thanh tiến độ. Tải lỗi: giữ tiêu đề, hiện câu "Không tải được dữ liệu — Thử lại" + nút "Thử lại". Không bao giờ hiện lỗi lặng lẽ thành "không có dữ liệu". |
+| Trạng thái tải / lỗi | Đang tải: 1 dòng "Đang tải…" + thanh tiến độ. Tải lỗi: giữ tiêu đề, hiện câu "Không tải được dữ liệu — Thử lại" + nút "Thử lại". Không bao giờ hiện lỗi lặng lẽ thành "không có dữ liệu". Ngoại lệ: Dashboard (S7) tính đồng bộ trên SQLite local nên không có trạng thái "Đang tải…" riêng — chỉ có trạng thái lỗi (xem ghi chú đầu DashboardView.xaml.cs). |
 
 ---
 
@@ -783,8 +783,9 @@ kéo-thả sắp xếp lại (kéo-thả là V2).
   Tất cả + từng người; (3) Khoảng ngày: Tuần này / 4 tuần qua /
   8 tuần qua / Tùy chọn (từ ngày–đến ngày). Mặc định khi mở màn:
   Tất cả dự án · Tất cả người · **4 tuần qua**.
-- Đổi 1 ô lọc là tải lại cả 6 biểu đồ cùng lúc (hiện "Đang tải…" 1 dòng
-  trên mỗi thẻ đang tải). Không có nút "Áp dụng" riêng — đổi lọc là áp
+- Đổi 1 ô lọc là tải lại cả 6 biểu đồ cùng lúc (tính đồng bộ trên SQLite
+  local, không có trạng thái "Đang tải…" riêng — xem ghi chú đầu
+  DashboardView.xaml.cs). Không có nút "Áp dụng" riêng — đổi lọc là áp
   dụng ngay.
 - Nút phụ **"Xóa bộ lọc"**: về lại mặc định (Tất cả · Tất cả ·
   4 tuần qua).

@@ -1,0 +1,25 @@
+# Ép LF khi checkout trên mọi máy (kể cả runner Windows), khớp .editorconfig end_of_line = lf.
+# Nếu không có file này, git trên Windows (autocrlf=true) đổi LF thành CRLF khi checkout,
+# làm `dotnet format --verify-no-changes` trên CI báo ENDOFLINE cho hàng nghìn file
+# (run #23, commit b850eda9, việc id 61 — blob trên GitHub là LF, checkout trên runner thành CRLF).
+# Quy tắc đã kiểm chứng bằng mô phỏng git local ngày 08/12/2026.
+*.cs text eol=lf
+*.csproj text eol=lf
+*.sln text eol=lf
+*.xaml text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.b64 text eol=lf
+*.editorconfig text eol=lf
+*.gitattributes text eol=lf
+*.gitignore text eol=lf
+# Batch file Windows BẮT BUỘC CRLF (file LF khiến cmd.exe đọc lệnh loạn — xem AGENTS.md).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# .iss / .ps1 / .py / .log không ép — giữ hành vi autocrlf như trước (đã chạy tốt trên runner).

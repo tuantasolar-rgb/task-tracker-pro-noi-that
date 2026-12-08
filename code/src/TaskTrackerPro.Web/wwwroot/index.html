@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Task Tracker Pro — Việc hôm nay</title>
+<meta name="description" content="Danh sách việc hôm nay cho thợ: xem việc, bắt đầu, cập nhật tiến độ và chụp ảnh.">
+<title>Task Tracker Pro: Việc hôm nay</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
   <div>
     <div class="app-name">Task Tracker Pro</div>
-    <div class="save-state">Đã lưu trên máy · offline-first</div>
+    <div class="save-state">Đã lưu trên máy, offline-first</div>
   </div>
   <select id="userPicker" aria-label="Người dùng"></select>
 </header>
@@ -27,23 +28,23 @@
 
 <main id="todayView">
   <div class="stats">
-    <button class="stat red" id="statOverdue"><span class="num">0</span><span class="lbl">Quá hạn</span></button>
-    <button class="stat" id="statToday"><span class="num">0</span><span class="lbl">Hôm nay</span></button>
-    <button class="stat yellow" id="statWaiting"><span class="num">0</span><span class="lbl">Chờ nghiệm thu</span></button>
+    <div class="stat red" id="statOverdue"><span class="num">0</span><span class="lbl">Quá hạn</span></div>
+    <div class="stat" id="statToday"><span class="num">0</span><span class="lbl">Hôm nay</span></div>
+    <div class="stat yellow" id="statWaiting"><span class="num">0</span><span class="lbl">Chờ nghiệm thu</span></div>
   </div>
   <div id="taskList"><p class="muted">Đang tải…</p></div>
 </main>
 
-<!-- V1.2-6: Dashboard trên Web — cùng 6 biểu đồ, cùng thứ tự BĐ1..BĐ6, cùng bộ lọc
+<!-- V1.2-6: Dashboard trên Web: cùng 6 biểu đồ, cùng thứ tự BĐ1..BĐ6, cùng bộ lọc
      như desktop, chỉ đổi bố cục thành 1 cột duy nhất, 6 thẻ xếp dọc, thẻ nào cũng rộng
      toàn màn hình. Biểu đồ vẽ bằng CSS thuần (div thanh ngang/dọc theo tỉ lệ), không
      thêm thư viện JS. -->
 <main id="dashboardView" hidden>
   <h2 class="screen-title">Dashboard</h2>
-  <p class="screen-desc">Tổng quan tiến độ toàn bộ dự án — xem rồi bấm biểu đồ để xuống chi tiết.</p>
+  <p class="screen-desc">Tổng quan tiến độ toàn bộ dự án: xem rồi bấm biểu đồ để xuống chi tiết.</p>
   <div class="filter-row">
     <button id="filterBtn" class="secondary">Lọc</button>
-    <span id="filterSummary" class="muted">Tất cả · Tất cả · 4 tuần qua</span>
+    <span id="filterSummary" class="muted">Tất cả, Tất cả, 4 tuần qua</span>
   </div>
   <p id="dashStatus" class="muted small"></p>
   <p id="dashSample"></p>
@@ -57,7 +58,7 @@
 
 <!-- Màn danh sách việc cho drill-down từ Dashboard (BĐ1/BĐ2/BĐ3/BĐ5/BĐ6).
      Web V1 không có màn danh sách riêng nên màn này chỉ là danh sách lọc sẵn dùng lại
-     taskCard có sẵn — không phải màn S mới, không tạo/sửa việc trên web. -->
+     taskCard có sẵn: không phải màn S mới, không tạo/sửa việc trên web. -->
 <main id="tasksView" hidden>
   <button id="tasksBackBtn" class="secondary">← Về Dashboard</button>
   <h2 id="tasksTitle" class="screen-title">Danh sách việc</h2>
@@ -70,11 +71,11 @@
   <div id="detailBody"><p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p></div>
 </main>
 
-<!-- V1.3-8: Kho trên Web — CHỈ XEM (không tạo phiếu, không sửa danh mục, không import).
+<!-- V1.3-8: Kho trên Web: CHỈ XEM (không tạo phiếu, không sửa danh mục, không import).
      Bảng tồn + danh sách Cần mua + danh sách phiếu, 1 cột dọc. -->
 <main id="inventoryView" hidden>
   <h2 class="screen-title">Kho</h2>
-  <p class="screen-desc">Vật tư nào còn, vật tư nào sắp hết, vật tư nào đã hết. Chỉ xem — tạo phiếu nhập/xuất làm trên app desktop.</p>
+  <p class="screen-desc">Vật tư nào còn, vật tư nào sắp hết, vật tư nào đã hết. Chỉ xem: tạo phiếu nhập/xuất làm trên app desktop.</p>
   <p id="invSummary" class="muted small"></p>
   <div class="filter-row">
     <input type="text" id="invSearch" placeholder="Tìm theo mã/tên" style="margin:0">
@@ -108,12 +109,12 @@
   </section>
 </main>
 
-<!-- V2: Báo giá trên Web — CHỈ XEM (danh sách thu gọn + chi tiết + BOM).
+<!-- V2: Báo giá trên Web: CHỈ XEM (danh sách thu gọn + chi tiết + BOM).
      Pipeline hiện bằng ô chọn giai đoạn (không vẽ 5 cột). Chỉ Quản lý thấy tab này
-     (thợ không thấy giá/BOM/hợp đồng — ẩn hẳn, API chặn 403 làm backstop). -->
+     (thợ không thấy giá/BOM/hợp đồng: ẩn hẳn, API chặn 403 làm backstop). -->
 <main id="quotesView" hidden>
   <h2 class="screen-title">Báo giá</h2>
-  <p class="screen-desc">Báo giá đã gửi, khách duyệt, hết hạn. Chỉ xem — soạn/gửi báo giá làm trên app desktop.</p>
+  <p class="screen-desc">Báo giá đã gửi, khách duyệt, hết hạn. Chỉ xem: soạn/gửi báo giá làm trên app desktop.</p>
   <p id="quotesSummary" class="muted small"></p>
   <div class="filter-row">
     <select id="qStage" style="margin:0; width:auto">
@@ -138,20 +139,20 @@
   <div id="quoteDetail"></div>
 </main>
 
-<!-- V2: Hợp đồng trên Web — CHỈ XEM (danh sách + chi tiết + lịch thanh toán + đính kèm).
+<!-- V2: Hợp đồng trên Web: CHỈ XEM (danh sách + chi tiết + lịch thanh toán + đính kèm).
      Chỉ Quản lý thấy tab này. -->
 <main id="contractsView" hidden>
   <h2 class="screen-title">Hợp đồng</h2>
-  <p class="screen-desc">Hợp đồng đã ký, lịch thanh toán theo đợt, ảnh/scan hợp đồng đã ký. Chỉ xem — ký/ghi thu làm trên app desktop.</p>
+  <p class="screen-desc">Hợp đồng đã ký, lịch thanh toán theo đợt, ảnh/scan hợp đồng đã ký. Chỉ xem: ký/ghi thu làm trên app desktop.</p>
   <div id="contractsList"><p class="muted">Đang tải…</p></div>
   <div id="contractDetail"></div>
 </main>
 
-<!-- V2: Gantt trên Web — CHỈ XEM (chọn dự án + danh sách việc, mỗi việc 2 thanh + cờ Trễ).
+<!-- V2: Gantt trên Web: CHỈ XEM (chọn dự án + danh sách việc, mỗi việc 2 thanh + cờ Trễ).
      Không vẽ lưới tuần ngang. Thợ chỉ thấy việc của mình. -->
 <main id="ganttView" hidden>
   <h2 class="screen-title">Gantt</h2>
-  <p class="screen-desc">Tiến độ thực tế so với kế hoạch đã chốt. Chỉ xem — chốt/cập nhật baseline làm trên app desktop.</p>
+  <p class="screen-desc">Tiến độ thực tế so với kế hoạch đã chốt. Chỉ xem: chốt/cập nhật baseline làm trên app desktop.</p>
   <div class="filter-row">
     <select id="gProject" style="margin:0"></select>
   </div>
@@ -159,8 +160,8 @@
   <div id="ganttList"><p class="muted">Chọn dự án để xem Gantt.</p></div>
 </main>
 
-<!-- V1.2-6: drawer lọc Dashboard — chọn xong drawer tự đóng, áp dụng ngay.
-     Nút "Xóa bộ lọc" trong drawer về lại mặc định (Tất cả · Tất cả · 4 tuần qua). -->
+<!-- V1.2-6: drawer lọc Dashboard: chọn xong drawer tự đóng, áp dụng ngay.
+     Nút "Xóa bộ lọc" trong drawer về lại mặc định (Tất cả, Tất cả, 4 tuần qua). -->
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
 <aside id="filterDrawer" class="drawer" hidden aria-label="Lọc Dashboard">
   <h3>Lọc Dashboard</h3>

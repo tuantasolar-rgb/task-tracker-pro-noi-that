@@ -12,6 +12,9 @@
     <SolidColorBrush x:Key="Primary" Color="#7C3AED"/>
     <SolidColorBrush x:Key="Cyan" Color="#06B6D4"/>
     <SolidColorBrush x:Key="Red" Color="#EF4444"/>
+    <!-- RedText: CHỈ dùng cho chữ đỏ (polish S7 H-1): #F87171 trên nền thẻ #1E222D đạt
+         5,74:1 (≥ 4,5:1); #EF4444 làm chữ chỉ đạt 4,22:1. Red giữ nguyên cho tô cột. -->
+    <SolidColorBrush x:Key="RedText" Color="#F87171"/>
     <SolidColorBrush x:Key="Yellow" Color="#F59E0B"/>
     <SolidColorBrush x:Key="Green" Color="#22C55E"/>
 
