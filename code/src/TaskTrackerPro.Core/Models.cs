@@ -286,6 +286,12 @@ public sealed class AppSettings
     public string PhotoFolder { get; set; } = "";
     public string BackupFolder { get; set; } = "";
     public DateTime? LastBackupAtUtc { get; set; }
+    /// <summary>V2: thông tin công ty in đầu báo giá/hợp đồng (S12/S14). Nhập ở Cài đặt (S6);
+    /// trống thì PDF hiện "Chưa nhập thông tin công ty — vào Cài đặt", không tự bịa.</summary>
+    public string CompanyName { get; set; } = "";
+    public string CompanyAddress { get; set; } = "";
+    public string CompanyContact { get; set; } = "";
+    public bool HasCompanyInfo => !string.IsNullOrWhiteSpace(CompanyName);
 }
 
 // ---------- V1.3: Kho pha 1 — danh mục vật tư + phiếu nhập/xuất + tồn tự động ----------
@@ -380,4 +386,309 @@ public sealed class StockSlip
     public DateTime CreatedAtUtc { get; set; }
     public string? PoCode { get; set; }         // Pha 2 — luôn null ở pha 1
     public string? QuoteCode { get; set; }      // Pha 2 — luôn null ở pha 1
+}
+
+// ---------- V2: Báo giá / hợp đồng pha 1 ----------
+
+/// <summary>V2-4: trạng thái báo giá. Nháp → Đã gửi → Duyệt/Từ chối/Hết hạn.
+/// Đã gửi quá ngày hiệu lực → app tự chuyển Hết hạn khi mở màn. Duyệt/Từ chối/Hết hạn
+/// là trạng thái cuối (chỉ nhân bản sang nháp mới). "Đã tạo dự án" KHÔNG phải trạng thái
+/// riêng — chỉ là ghi chú trên báo giá (Quote.ProjectId != null), trạng thái vẫn Duyệt.</summary>
+public enum QuoteStatus { Nhap = 0, DaGui = 1, Duyet = 2, TuChoi = 3, HetHan = 4 }
+
+public static class QuoteStatusNames
+{
+    public static string NameOf(QuoteStatus s) => s switch
+    {
+        QuoteStatus.Nhap => "Nháp",
+        QuoteStatus.DaGui => "Đã gửi",
+        QuoteStatus.Duyet => "Đã duyệt",
+        QuoteStatus.TuChoi => "Từ chối",
+        QuoteStatus.HetHan => "Hết hạn",
+        _ => s.ToString()
+    };
+}
+
+/// <summary>V2-2: 5 giai đoạn pipeline bán hàng (theo Đợt 6 #3).</summary>
+public enum DealStage { TuVan = 0, KhaoSat = 1, BaoGia = 2, KyHopDong = 3, BanGiao = 4 }
+
+public static class DealStageNames
+{
+    public static readonly (DealStage Stage, string Name)[] All =
+    {
+        (DealStage.TuVan, "Tư vấn"),
+        (DealStage.KhaoSat, "Khảo sát"),
+        (DealStage.BaoGia, "Báo giá"),
+        (DealStage.KyHopDong, "Ký hợp đồng"),
+        (DealStage.BanGiao, "Bàn giao"),
+    };
+
+    public static string NameOf(DealStage s) => All.First(a => a.Stage == s).Name;
+}
+
+/// <summary>V2-7: 5 bước mẫu (Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu).
+/// Dùng cho mẫu dự án/mẫu việc ở S5 và cho giai đoạn từng nhóm hạng mục ở S12.</summary>
+public enum TemplateStep { DoDac = 0, SanXuat = 1, VanChuyen = 2, LapDat = 3, NghiemThu = 4 }
+
+public static class TemplateStepNames
+{
+    public static string NameOf(TemplateStep s) => s switch
+    {
+        TemplateStep.DoDac => "Đo đạc",
+        TemplateStep.SanXuat => "Sản xuất",
+        TemplateStep.VanChuyen => "Vận chuyển",
+        TemplateStep.LapDat => "Lắp đặt",
+        TemplateStep.NghiemThu => "Nghiệm thu",
+        _ => s.ToString()
+    };
+}
+
+/// <summary>V2-7: mẫu 5 bước — 5 việc + checklist mặc định từng bước (sửa được).
+/// Mẫu chỉ tạo cấu trúc (việc + checklist), KHÔNG gán ngày — quản lý đặt ngày trong S4/Gantt.
+/// Khi tạo tự động từ báo giá thì việc vẫn cần hạn xong (DueDate bắt buộc) nên dùng hạn giữ chỗ
+/// hôm nay + 30 ngày (quyết Giám đốc bổ sung 08/12) — xem QuoteService.CreateProjectFromQuote.</summary>
+public static class TemplateSteps
+{
+    public static readonly (TemplateStep Step, string[] Checklist)[] All =
+    {
+        (TemplateStep.DoDac, new[] { "Đo kích thước hiện trạng", "Chụp ảnh hiện trạng", "Xác nhận mặt bằng với khách" }),
+        (TemplateStep.SanXuat, new[] { "Cắt ván theo BOM", "Dán cạnh", "Lắp phụ kiện" }),
+        (TemplateStep.VanChuyen, new[] { "Đóng gói", "Giao đến công trình" }),
+        (TemplateStep.LapDat, new[] { "Lắp theo bản vẽ", "Căn chỉnh", "Vệ sinh" }),
+        (TemplateStep.NghiemThu, new[] { "Chụp ảnh Sau", "Khách xác nhận" }),
+    };
+
+    /// <summary>Map bước mẫu → giai đoạn thi công của việc (quyết Giám đốc bổ sung 08/12 —
+    /// 2 điểm còn mở khi nhận việc V2): DoDac→KhaoSat, SanXuat→DatHang, VanChuyen→DatHang,
+    /// LapDat→LapDatGo, NghiemThu→NghiemThu. Sản xuất và Vận chuyển cùng về giai đoạn Đặt hàng
+    /// (đặt hàng + sản xuất / xuất kho) vì 8 giai đoạn V1 không tách 2 bước này.</summary>
+    public static Stage ToStage(TemplateStep s) => s switch
+    {
+        TemplateStep.DoDac => Stage.KhaoSat,
+        TemplateStep.SanXuat => Stage.DatHang,
+        TemplateStep.VanChuyen => Stage.DatHang,
+        TemplateStep.LapDat => Stage.LapDatGo,
+        TemplateStep.NghiemThu => Stage.NghiemThu,
+        _ => Stage.KhaoSat
+    };
+}
+
+/// <summary>V2-3: loại hạng mục báo giá — tách riêng Vật liệu / Nhân công trong cùng 1 bảng.</summary>
+public enum QuoteItemType { VatLieu = 0, NhanCong = 1 }
+
+public static class QuoteItemTypeNames
+{
+    public static string NameOf(QuoteItemType t) => t switch
+    {
+        QuoteItemType.VatLieu => "Vật liệu",
+        QuoteItemType.NhanCong => "Nhân công",
+        _ => t.ToString()
+    };
+}
+
+/// <summary>V2-6: trạng thái hợp đồng. Chưa ký → Đã ký → Hoàn tất thanh toán (tự chuyển khi
+/// mọi đợt đã thu đủ). Hủy chỉ khi Chưa ký.</summary>
+public enum ContractStatus { ChuaKy = 0, DaKy = 1, HoanTatThanhToan = 2, Huy = 3 }
+
+public static class ContractStatusNames
+{
+    public static string NameOf(ContractStatus s) => s switch
+    {
+        ContractStatus.ChuaKy => "Chưa ký",
+        ContractStatus.DaKy => "Đã ký",
+        ContractStatus.HoanTatThanhToan => "Hoàn tất thanh toán",
+        ContractStatus.Huy => "Hủy",
+        _ => s.ToString()
+    };
+}
+
+public enum InstallmentStatus { ChuaThu = 0, DaThu = 1 }
+
+public static class InstallmentStatusNames
+{
+    public static string NameOf(InstallmentStatus s) => s switch
+    {
+        InstallmentStatus.ChuaThu => "Chưa thu",
+        InstallmentStatus.DaThu => "Đã thu",
+        _ => s.ToString()
+    };
+}
+
+/// <summary>Tiền VNĐ: số nguyên, không thập phân, dấu phân cách hàng nghìn (VD "125.000.000 đ").</summary>
+public static class MoneyFormat
+{
+    public static string Vnd(long v) =>
+        v.ToString("N0", new System.Globalization.CultureInfo("vi-VN")) + " đ";
+    public static string Vnd(double v) => Vnd((long)Math.Round(v));
+}
+
+/// <summary>V2-3: 1 báo giá. Mã tự sinh BG-000001, tăng dần, không sửa tay.
+/// Tổng tiền KHÔNG lưu — tính từ hạng mục lúc đọc (tạm tính → chiết khấu → VAT → tổng cộng).
+/// DepositPercent: % đặt cọc nhập trong báo giá (mặc định 50% — quyết Giám đốc V2-12 điểm 2),
+/// dùng để sinh lịch thanh toán ở S14; TermsText là điều khoản chữ, không tự parse % từ đó.</summary>
+public sealed class Quote
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";      // BG-000001
+    public long DealId { get; set; }            // Thương vụ chứa báo giá này (tạo cùng lúc)
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    public string CustomerAddress { get; set; } = "";
+    public string ProjectName { get; set; } = "";
+    public DateOnly QuoteDate { get; set; }
+    public int ValidDays { get; set; } = 30;    // Hiệu lực mặc định 30 ngày
+    public double VatPercent { get; set; } = 10; // % VAT mặc định 10% (quyết Giám đốc V2-12 điểm 1)
+    public double DepositPercent { get; set; } = 50; // % đặt cọc mặc định 50% (quyết Giám đốc V2-12 điểm 2)
+    public double? DiscountPercent { get; set; } // Chiết khấu % — nhập 1 bên, bên kia tự tính
+    public long? DiscountAmount { get; set; }    // Chiết khấu số tiền
+    public string TermsText { get; set; } = "";
+    public string Exclusions { get; set; } = "";
+    public string ExtraUnitPriceNote { get; set; } = "";
+    public QuoteStatus Status { get; set; } = QuoteStatus.Nhap;
+    public long CreatedById { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+    /// <summary>Dự án đã tạo từ báo giá này (null = chưa tạo). Tạo 1 lần duy nhất.</summary>
+    public long? ProjectId { get; set; }
+
+    public DateOnly ValidUntil => QuoteDate.AddDays(ValidDays);
+    public bool IsExpired => DateOnly.FromDateTime(DateTime.UtcNow) > ValidUntil;
+}
+
+/// <summary>V2-3: 1 nhóm hạng mục trong báo giá (VD "Tủ bếp"). 1 nhóm = 1 việc khi tạo dự án.</summary>
+public sealed class QuoteGroup
+{
+    public long Id { get; set; }
+    public long QuoteId { get; set; }
+    public string Name { get; set; } = "";
+    public TemplateStep Step { get; set; } = TemplateStep.LapDat; // Giai đoạn mặc định: Lắp đặt
+    public int Order { get; set; }
+}
+
+/// <summary>V2-3: 1 dòng hạng mục báo giá. Thành tiền = số lượng × đơn giá, tự tính lúc đọc.</summary>
+public sealed class QuoteItem
+{
+    public long Id { get; set; }
+    public long QuoteId { get; set; }
+    public long GroupId { get; set; }
+    public string Description { get; set; } = "";
+    public double Quantity { get; set; }
+    public string Unit { get; set; } = "";
+    public long UnitPrice { get; set; }         // VNĐ, số nguyên
+    public QuoteItemType Type { get; set; } = QuoteItemType.VatLieu;
+    public int Order { get; set; }
+
+    public long Amount => (long)Math.Round(Quantity * UnitPrice);
+}
+
+public sealed class QuoteStatusHistory
+{
+    public long Id { get; set; }
+    public long QuoteId { get; set; }
+    public QuoteStatus FromStatus { get; set; }
+    public QuoteStatus ToStatus { get; set; }
+    public long ChangedById { get; set; }
+    public DateTime ChangedAtUtc { get; set; }
+    public string Reason { get; set; } = "";
+}
+
+/// <summary>V2-2: 1 thương vụ = 1 khách hàng + 1 công trình. Tạo báo giá mới là tạo 1 thương vụ
+/// ở giai đoạn Tư vấn. Báo giá của thương vụ tra qua Quotes.DealId (1 thương vụ có thể có nhiều
+/// báo giá khi nhân bản lại — lấy báo giá mới nhất để hiện trên thẻ pipeline).</summary>
+public sealed class Deal
+{
+    public long Id { get; set; }
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    public string CustomerAddress { get; set; } = "";
+    public string ProjectName { get; set; } = "";
+    public DealStage Stage { get; set; } = DealStage.TuVan;
+    public DateTime StageChangedAtUtc { get; set; } // Để hiện "số ngày ở giai đoạn này"
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>V2-5: 1 dòng BOM = 1 vật tư của 1 hạng mục báo giá.
+/// Định mức = lượng tinh × (1 + % hao hụt), tự tính lúc đọc; thành tiền = định mức × đơn giá.</summary>
+public sealed class BomLine
+{
+    public long Id { get; set; }
+    public long QuoteId { get; set; }
+    public long QuoteItemId { get; set; }
+    public long MaterialId { get; set; }
+    public double NetQty { get; set; }          // Lượng tinh (số lượng vật tư dùng thật)
+    public double WastePercent { get; set; }    // % hao hụt riêng từng dòng, sửa được
+    public string Unit { get; set; } = "";
+    public long UnitPrice { get; set; }         // VNĐ, lấy từ phiếu nhập gần nhất hoặc nhập tay
+
+    public double NormQty => NetQty * (1 + WastePercent / 100.0);
+    public long Amount => (long)Math.Round(NormQty * UnitPrice);
+}
+
+/// <summary>V2-6: 1 hợp đồng. Tạo từ báo giá Đã duyệt, tối đa 1 hợp đồng/báo giá.
+/// Giá trị = tổng cộng của báo giá (tự điền, không gõ tay).</summary>
+public sealed class Contract
+{
+    public long Id { get; set; }
+    public string Code { get; set; } = "";      // HD-000001
+    public long QuoteId { get; set; }
+    public string CustomerName { get; set; } = "";
+    public string ProjectName { get; set; } = "";
+    public long TotalValue { get; set; }        // VNĐ, = tổng cộng báo giá
+    public DateOnly? SignDate { get; set; }
+    public ContractStatus Status { get; set; } = ContractStatus.ChuaKy;
+    public string? CancelReason { get; set; }   // null = chưa hủy
+    public long CreatedById { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>V2-6: 1 đợt thanh toán của hợp đồng. Đợt 1 = đặt cọc (hạn = ngày ký),
+/// đợt còn lại = khi nghiệm thu bàn giao. Sửa được tiền + hạn trước khi ký.</summary>
+public sealed class PaymentInstallment
+{
+    public long Id { get; set; }
+    public long ContractId { get; set; }
+    public int Order { get; set; }
+    public long Amount { get; set; }            // VNĐ, số nguyên
+    public DateOnly DueDate { get; set; }
+    public InstallmentStatus Status { get; set; } = InstallmentStatus.ChuaThu;
+    public DateTime? PaidAtUtc { get; set; }
+    public string? PaymentMethod { get; set; }   // null = chưa thu (tiền mặt/chuyển khoản khi đã thu)
+}
+
+/// <summary>V2-6: 1 file ảnh/scan hợp đồng đã ký đính kèm — lưu file ngoài DB như ảnh tiến độ V1,
+/// tối đa 1MB/ảnh, xem được, xóa được.</summary>
+public sealed class ContractAttachment
+{
+    public long Id { get; set; }
+    public long ContractId { get; set; }
+    public string RelativePath { get; set; } = ""; // Tương đối so với thư mục ảnh (HD-000001/...)
+    public string FileName { get; set; } = "";
+    public long FileSizeBytes { get; set; }
+    public long UploadedById { get; set; }
+    public DateTime UploadedAtUtc { get; set; }
+}
+
+/// <summary>V2-7: 1 lần khách xác nhận nghiệm thu tại hiện trường (quản lý bấm cùng khách).
+/// 1 việc chỉ có 1 biên bản xác nhận — ghi lại thì cập nhật bản ghi cũ (giờ + người xác nhận mới).</summary>
+public sealed class Acceptance
+{
+    public long Id { get; set; }
+    public long TaskId { get; set; }
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    public long ConfirmedByManagerId { get; set; }
+    public DateTime ConfirmedAtUtc { get; set; }
+}
+
+/// <summary>V2-8: 1 dòng baseline Gantt — ngày bắt đầu/kết thúc dự kiến đã chốt của 1 việc.
+/// Chốt lại thì thay toàn bộ baseline cũ của dự án.</summary>
+public sealed class ProjectBaseline
+{
+    public long Id { get; set; }
+    public long ProjectId { get; set; }
+    public long TaskId { get; set; }
+    public DateOnly? PlannedStart { get; set; }
+    public DateOnly PlannedEnd { get; set; }
+    public DateTime SetAtUtc { get; set; }
+    public long SetById { get; set; }
 }

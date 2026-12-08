@@ -120,8 +120,20 @@ public sealed class TaskService
     public Project AddProject(string name, string customer, string address, DateOnly? start, DateOnly? end, string manager)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên dự án không được để trống.");
+        using var tx = _db.Conn.BeginTransaction();
+        var p = AddProjectTx(name, customer, address, start, end, manager, tx);
+        tx.Commit();
+        return p;
+    }
+
+    /// <summary>Tạo dự án trong 1 transaction có sẵn (dùng khi tạo dự án từ báo giá V2:
+    /// dự án + việc + phiếu xuất kho phải commit hoặc rollback cùng nhau).
+    /// Ghi AuditLog trong cùng transaction. Không commit — caller commit.</summary>
+    internal Project AddProjectTx(string name, string customer, string address, DateOnly? start, DateOnly? end, string manager, SqliteTransaction tx)
+    {
         var code = NextProjectCode();
         using var cmd = _db.Conn.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO Projects (Code, Name, Customer, Address, StartDate, EndDate, Manager)
             VALUES ($c, $n, $cu, $a, $s, $e, $m); SELECT last_insert_rowid();
@@ -134,8 +146,23 @@ public sealed class TaskService
         cmd.Parameters.AddWithValue("$e", (object?)end?.ToString("yyyy-MM-dd") ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$m", manager.Trim());
         var id = (long)cmd.ExecuteScalar()!;
-        Audit(null, "tạo dự án", $"{code} — {name.Trim()}");
+        AuditTx(tx, null, "tạo dự án", $"{code} — {name.Trim()}");
         return new Project { Id = id, Code = code, Name = name.Trim(), Customer = customer.Trim(), Address = address.Trim(), StartDate = start, EndDate = end, Manager = manager.Trim() };
+    }
+
+    /// <summary>Ghi AuditLog trong 1 transaction có sẵn (bản trong-transaction của Audit).
+    /// Dùng khi tạo dự án từ báo giá V2 — lịch sử phải rollback cùng dữ liệu.</summary>
+    internal void AuditTx(SqliteTransaction tx, long? taskId, string action, string detail)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "INSERT INTO AuditLog (TaskId, UserId, Action, Detail, AtUtc) VALUES ($t, $u, $a, $d, $now);";
+        cmd.Parameters.AddWithValue("$t", (object?)taskId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$u", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$a", action);
+        cmd.Parameters.AddWithValue("$d", detail);
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.ExecuteNonQuery();
     }
 
     public List<Project> ListProjects()
@@ -228,8 +255,25 @@ public sealed class TaskService
             chk.Parameters.AddWithValue("$c", code);
             if ((long)chk.ExecuteScalar()! > 0) throw new RuleException($"Mã việc {code} đã tồn tại.");
         }
-        var now = DateTime.UtcNow.ToString("o");
         using var tx = _db.Conn.BeginTransaction();
+        var id = AddTaskTx(title, projectId, location, assigneeId, dueDate, startDate,
+            priority, stage, description, supporterId, checklistSteps, tx, code);
+        tx.Commit();
+        return GetTask(id)!;
+    }
+
+    /// <summary>Tạo việc trong 1 transaction có sẵn (dùng khi tạo dự án từ báo giá V2
+    /// hoặc từ mẫu 5 bước: nhiều việc phải commit hoặc rollback cùng nhau).
+    /// Mã việc đã được chốt trước (NextTaskCode nhìn thấy cả dòng chưa commit trên cùng
+    /// kết nối nên mã tăng tuần tự đúng). Ghi AuditLog trong cùng transaction.
+    /// Không commit — caller commit. Không kiểm tra lại tiêu đề/dự án/người làm
+    /// (caller đã kiểm tra) — chỉ chèn + checklist.</summary>
+    internal long AddTaskTx(string title, long projectId, string location, long assigneeId,
+        DateOnly dueDate, DateOnly? startDate, Priority priority, Stage stage,
+        string description, long? supporterId, IEnumerable<string>? checklistSteps,
+        SqliteTransaction tx, string code)
+    {
+        var now = DateTime.UtcNow.ToString("o");
         using var cmd = _db.Conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -265,9 +309,8 @@ public sealed class TaskService
             ci.Parameters.AddWithValue("$o", order++);
             ci.ExecuteNonQuery();
         }
-        tx.Commit();
-        Audit(id, "tạo việc", $"{code} — {title.Trim()}");
-        return GetTask(id)!;
+        AuditTx(tx, id, "tạo việc", $"{code} — {title.Trim()}");
+        return id;
     }
 
     public void UpdateTask(long taskId, string title, string location, long assigneeId,
@@ -675,8 +718,20 @@ public sealed class TaskService
         if (quantity <= 0) throw new RuleException("Số lượng vật tư phải lớn hơn 0.");
         var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
         RequireCanContribute(task);
+        using var tx = _db.Conn.BeginTransaction();
+        var r = ReportMaterialTx(taskId, name, quantity, unit, shortage, tx);
+        tx.Commit();
+        return r;
+    }
+
+    /// <summary>Đề xuất/báo thiếu trong 1 transaction có sẵn (dùng khi tạo dự án từ báo giá V2:
+    /// vật tư thiếu phải vào Cần mua cùng transaction với dự án + việc + phiếu).
+    /// Ghi AuditLog trong cùng transaction. Không commit — caller commit.</summary>
+    internal MaterialRequest ReportMaterialTx(long taskId, string name, double quantity, string unit, bool shortage, SqliteTransaction tx)
+    {
         var status = shortage ? MaterialStatus.Thieu : MaterialStatus.DeXuat;
         using var cmd = _db.Conn.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO MaterialRequests (TaskId, Name, Quantity, Unit, Status, RequestedById, RequestedAtUtc)
             VALUES ($t, $n, $q, $u, $s, $by, $at); SELECT last_insert_rowid();
@@ -689,7 +744,7 @@ public sealed class TaskService
         cmd.Parameters.AddWithValue("$by", CurrentUser.Id);
         cmd.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
         var id = (long)cmd.ExecuteScalar()!;
-        Audit(taskId, shortage ? "báo thiếu vật tư" : "đề xuất vật tư", $"{name.Trim()} x{quantity} {unit.Trim()}");
+        AuditTx(tx, taskId, shortage ? "báo thiếu vật tư" : "đề xuất vật tư", $"{name.Trim()} x{quantity} {unit.Trim()}");
         return new MaterialRequest { Id = id, TaskId = taskId, Name = name.Trim(), Quantity = quantity, Unit = unit.Trim(), Status = status, RequestedById = CurrentUser.Id, RequestedAtUtc = DateTime.UtcNow };
     }
 
@@ -727,6 +782,91 @@ public sealed class TaskService
             Action = r.GetString(3), Detail = r.GetString(4), AtUtc = DateTime.Parse(r.GetString(5))
         });
         return list;
+    }
+
+    // ---------- Nghiệm thu trong app (V2-7) ----------
+
+    /// <summary>V2-7: khách xác nhận nghiệm thu tại hiện trường — quản lý bấm CÙNG khách
+    /// (khách không có tài khoản app, không tự bấm trên Web). Chỉ việc Chờ nghiệm thu;
+    /// chỉ Giám sát/Quản lý. 1 việc chỉ có 1 biên bản — ghi lại thì cập nhật bản cũ
+    /// (giờ + người xác nhận mới). Tên + SĐT khách lấy từ dự án/báo giá, sửa được tay.</summary>
+    public Acceptance RecordAcceptance(long taskId, string customerName, string customerPhone)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Status != WorkTaskStatus.ChoNghiemThu)
+            throw new RuleException("Chỉ việc Chờ nghiệm thu mới ghi nhận khách xác nhận được.");
+        if (CurrentUser.Role == Role.Tho)
+            throw new RuleException("Chỉ Giám sát / Quản lý mới ghi nhận khách xác nhận.");
+        if (string.IsNullOrWhiteSpace(customerName)) throw new RuleException("Tên khách hàng không được để trống.");
+        var existing = GetAcceptance(taskId);
+        var now = DateTime.UtcNow.ToString("o");
+        if (existing is not null)
+        {
+            using var upd = _db.Conn.CreateCommand();
+            upd.CommandText = "UPDATE Acceptances SET CustomerName=$n, CustomerPhone=$p, ConfirmedByManagerId=$m, ConfirmedAtUtc=$at WHERE Id=$id;";
+            upd.Parameters.AddWithValue("$n", customerName.Trim());
+            upd.Parameters.AddWithValue("$p", customerPhone.Trim());
+            upd.Parameters.AddWithValue("$m", CurrentUser.Id);
+            upd.Parameters.AddWithValue("$at", now);
+            upd.Parameters.AddWithValue("$id", existing.Id);
+            upd.ExecuteNonQuery();
+            Audit(taskId, "khách xác nhận nghiệm thu", $"{customerName.Trim()} — {CurrentUser.Name} ghi nhận lúc {DateTime.UtcNow.ToLocalTime():dd/MM/yyyy HH:mm}");
+            return GetAcceptance(taskId)!;
+        }
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO Acceptances (TaskId, CustomerName, CustomerPhone, ConfirmedByManagerId, ConfirmedAtUtc)
+            VALUES ($t, $n, $p, $m, $at); SELECT last_insert_rowid();
+            """;
+        cmd.Parameters.AddWithValue("$t", taskId);
+        cmd.Parameters.AddWithValue("$n", customerName.Trim());
+        cmd.Parameters.AddWithValue("$p", customerPhone.Trim());
+        cmd.Parameters.AddWithValue("$m", CurrentUser.Id);
+        cmd.Parameters.AddWithValue("$at", now);
+        var id = (long)cmd.ExecuteScalar()!;
+        Audit(taskId, "khách xác nhận nghiệm thu", $"{customerName.Trim()} — {CurrentUser.Name} ghi nhận lúc {DateTime.UtcNow.ToLocalTime():dd/MM/yyyy HH:mm}");
+        return new Acceptance { Id = id, TaskId = taskId, CustomerName = customerName.Trim(), CustomerPhone = customerPhone.Trim(), ConfirmedByManagerId = CurrentUser.Id, ConfirmedAtUtc = DateTime.UtcNow };
+    }
+
+    public Acceptance? GetAcceptance(long taskId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, TaskId, CustomerName, CustomerPhone, ConfirmedByManagerId, ConfirmedAtUtc FROM Acceptances WHERE TaskId=$t ORDER BY Id DESC LIMIT 1;";
+        cmd.Parameters.AddWithValue("$t", taskId);
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        return new Acceptance
+        {
+            Id = r.GetInt64(0), TaskId = r.GetInt64(1), CustomerName = r.GetString(2),
+            CustomerPhone = r.GetString(3), ConfirmedByManagerId = r.GetInt64(4),
+            ConfirmedAtUtc = DateTime.Parse(r.GetString(5))
+        };
+    }
+
+    // ---------- Mẫu dự án 5 bước (V2-7) ----------
+
+    /// <summary>V2-7: tạo dự án từ mẫu "Nội thất 5 bước" — dự án + 5 việc (1 việc mỗi bước:
+    /// Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu) + checklist mặc định từng bước,
+    /// trong 1 transaction. Mẫu chỉ tạo cấu trúc, KHÔNG gán ngày: việc vẫn cần DueDate
+    /// (bắt buộc) nên dùng hạn giữ chỗ hôm nay + 30 ngày — quản lý đặt ngày thật trong S4/Gantt
+    /// (cùng hạn giữ chỗ với tạo dự án từ báo giá, quyết Giám đốc bổ sung 08/12).
+    /// Người làm mặc định = quản lý đang tạo, sửa lại trong S4/Gantt.</summary>
+    public Project CreateProjectFromTemplate(string name, string customer, string address,
+        DateOnly? start, DateOnly? end, string manager)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new RuleException("Tên dự án không được để trống.");
+        var due = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+        using var tx = _db.Conn.BeginTransaction();
+        var project = AddProjectTx(name, customer, address, start, end, manager, tx);
+        foreach (var (step, checklist) in TemplateSteps.All)
+        {
+            var code = NextTaskCode();
+            AddTaskTx(TemplateStepNames.NameOf(step), project.Id, name.Trim(), CurrentUser.Id,
+                due, null, Priority.Thuong, TemplateSteps.ToStage(step), "", null, checklist, tx, code);
+        }
+        tx.Commit();
+        Audit(null, "tạo dự án từ mẫu 5 bước", $"{project.Code} — {name.Trim()} (5 việc)");
+        return project;
     }
 
     // ---------- Nhắc việc trong app (7.1.5) ----------

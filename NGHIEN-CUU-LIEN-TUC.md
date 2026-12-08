@@ -1106,6 +1106,134 @@ rẻ nhưng người dùng nhắc nhiều nhất.
   https://help.fieldwire.com/hc/en-us/articles/202634054-Fieldwire-Pricing-and-Overages ,
   https://www.workyard.com/compare/fieldwire-review
 
+## Đợt 6 — 07/12/2026 (đánh giá nguồn Chủ tịch gửi: hội thoại Gemini "Xây Dựng Task Tracker Pro" → Nội Thất Pro OS v2.0)
+
+> **Nguồn:** link chia sẻ Gemini do Chủ tịch gửi tối 07/12:
+> https://share.gemini.google/MrcyPBSOMyGh (kèm
+> https://share.gemini.google/bIOJOeSa9dvU). Hội thoại 4 lượt, tạo
+> 26/11/2026, xuất bản 07/12/2026. Trợ lý đã tóm tắt toàn bộ vào
+> `NGHIEN-CUU-Gemini-NoiThatProOS.md` — đợt này đánh giá từ file tóm
+> tắt đó, không mở lại link.
+>
+> **Phạm vi đánh giá:** từng ý tưởng của Gemini theo tiêu chí công ty
+> (desktop offline-first, máy yếu, tiếng Việt, miễn phí mặc định, giấy
+> phép sạch), đối chiếu V1.3 kho / V2 báo giá / V2.1 hiện có (Đợt 4).
+> Kiến trúc web 1 file + Tailwind CDN + localStorage **không đạt**
+> offline-first → chỉ lấy ý tưởng, **KHÔNG copy mã nguồn Gemini vào
+> app** (giấy phép không rõ, mã demo web, chưa qua kiểm thử).
+
+### 6.1 Zalo — kiểm chứng trước (kết quả ngược với lo ngại ban đầu)
+
+**Tự động tạo nhóm theo công trình: LÀM ĐƯỢC bằng API chính thức —
+nhưng TRẢ PHÍ, không miễn phí.** Zalo OA OpenAPI có sẵn tính năng
+Quản lý nhóm (GMF): endpoint `v3.0/oa/group/create`,
+`v3.0/oa/group/invite`, `v3.0/oa/group/message`, `v3.0/oa/group/quota`
+— OA tạo + quản lý nhóm, OA làm admin mặc định (nguồn chính thức:
+docs.zaloplatforms.com, oa.zalo.me). Điều kiện: OA phải dùng **Gói
+Dịch vụ OA trả phí**; mua thêm nhóm cần liên kết tài khoản ZBS; người
+thao tác phải là admin OA + admin/biên tập viên ZBS; nhóm bị giới hạn
+hạn mức (quota); thành viên được **mời** (phải chấp nhận, không ép
+thêm lặng lẽ). Lưu ý phân biệt: Zalo **Bot API** (sản phẩm khác) thì
+KHÔNG hỗ trợ nhóm ("coming soon") — đường đúng là OA GMF, không phải
+bot.
+
+**ZNS (nay là ZBS Template Message, từ 01/01/2026): gửi được cho
+khách chưa quan tâm OA — nhưng TRẢ PHÍ + duyệt mẫu + chỉ gửi người đã
+giao dịch.** Tin theo mẫu Zalo duyệt trước, gửi dưới tên OA tới số
+điện thoại đã giao dịch với doanh nghiệp (trừ mã OTP cho tài khoản
+mới). Giá: mẫu tùy chỉnh 300đ/tin, xác thực/voucher 400đ/tin (bảng
+giá ZBS 11/2026); cần OA đã xác thực + **gói Tăng trưởng trở lên
+(1.400.000đ/6 tháng hoặc 2.500.000đ/năm, đã gồm VAT)** + tài khoản
+ZBS giữ số dư. Nội dung cấm link/số điện thoại trong thân tin (dùng
+nút CTA), phải đúng chính tả tiếng Việt có dấu. Nhắc việc cho **thợ**
+qua ZNS là dùng sai mục đích (ZNS là tin giao dịch/chăm sóc khách,
+không phải nhắc nội bộ) — nhắc nội bộ đi qua nhóm GMF hoặc nhắc
+trong app.
+
+**Webhook: cần máy chủ.** OA OpenAPI đẩy sự kiện về webhook URL của
+doanh nghiệp — app desktop offline-first không có máy chủ để nhận.
+Cầu nối phải chạy trên server (n8n tự cài hoặc Make cloud). Trung
+gian đã kiểm chứng: **Make gói miễn phí 1.000 credits/tháng, 2
+scenario, chạy tối thiểu mỗi 15 phút; n8n Community tự cài miễn phí
+bản quyền (fair-code), cần máy chủ riêng; Zapier miễn phí 100
+task/tháng, Zap 2 bước.** Cả 3 đều **không có sẵn connector Zalo** —
+phải gọi API Zalo qua HTTP Request tự viết. **Pancake / Nhanh.vn:
+chưa kiểm chứng** giá/gói miễn phí — không kết luận.
+
+**Kết luận Zalo:** ý tưởng đúng hướng nhưng **vi phạm "miễn phí mặc
+định"** nếu làm đủ (OA trả phí + tin trả phí + máy chủ webhook).
+Chia 2 tầng (xem 6.4): tầng miễn phí trong app + tầng trả phí tùy
+chọn ở V2.1+.
+
+### 6.2 BOM / hao hụt 8%–12% — kiểm chứng: ĐÚNG cho tủ chuẩn, SAI nếu dùng 1 số cho mọi thứ
+
+- **8%–12% đúng cho tủ áo/tủ sách/tủ giày** (thân tủ chuẩn, ít cắt
+  cong) — nguồn: bảng hao hụt xưởng CNC hiện đại 2026
+  (mhomevietnam.vn). Nhưng **tủ bếp 12%–18%** (nhiều ngăn, cắt lỗ
+  bồn rửa), **cửa ép màng PVC/PET 15%–22%**, **CNC 3D 25%–40%**,
+  **sơn PU/UV tấm lớn chỉ 3%–5%**. Xưởng cắt tay hao hụt 18%–22%;
+  nesting tối ưu bằng phần mềm (Bazis/Cabinet Vision) + CNC Homag
+  kéo xuống **dưới 7%** (AZ Decor).
+- Công thức đúng: **Định mức = lượng dùng tinh × (1 + % hao hụt)**,
+  % riêng từng vật tư, không dùng chung 1 số (Cloudify: 1m tủ bếp
+  dưới dùng 3,6 m² MDF, hao hụt 10% → định mức 3,96 m²).
+- Công thức Gemini "1m² ≈ 1,35 tấm MDF 17mm + 12m chỉ PVC + 4 cặp
+  bản lề": số tấm **khớp** ví dụ Cloudify (3,96 m² ≈ 1,33 tấm
+  1220×2440) **nếu đơn vị là 1 mét dài tủ bếp dưới — nhưng Gemini
+  ghi "1m²" không rõ đơn vị**, và 4 cặp bản lề (8 chiếc) có vẻ cao
+  (thường 2 cánh × 2 bản lề = 2 cặp). **Kết luận: hướng đúng, số
+  chưa kiểm chứng nguyên văn** — BOM phải xây từ định mức thật của
+  xưởng (lượng tinh + % hao hụt riêng từng dòng, sửa được), không
+  lấy công thức Gemini làm chuẩn mặc định. Tấm MDF chuẩn 1220×2440
+  (2,98 m²) và 1220×2745 (3,35 m²); tấm 4×9 giảm hao hụt 2–3% cho
+  tủ cao trần.
+
+### 6.3 Đối thủ Gemini nêu — kiểm chứng: KHÔNG trùng nghiên cứu hiện có, nhưng cũng KHÔNG phải đối thủ trực tiếp
+
+Grep toàn file: **FastWork, Base.vn, MISA AMIS, KiotViet, 1Office,
+Zalo, BOM, hao hụt — 0 lần xuất hiện.** 5 tên này mới hoàn toàn với
+nghiên cứu liên tục (không trùng lặp). Đã kiểm chứng phạm vi từng
+hãng:
+
+| Hãng | Thực chất (đã kiểm chứng) | Có làm Xưởng–Kho–Công trình không? |
+|---|---|---|
+| FastWork | SaaS VN quản trị công việc/quy trình/dự án (WORK+), CRM/HRM/Office; giao việc, nhắc việc, KPI; cloud, bán qua demo | Không — quản lý công việc văn phòng chung |
+| Base.vn | SaaS VN mô-đun (Wework Kanban, Request duyệt, HRM+, Finance, CRM, Message); Starter 450k/tháng (30 tài khoản), Growth 900k (60 tài khoản), cam kết dài hạn | Không — quy trình văn phòng chung |
+| MISA AMIS | Nền tảng quản trị hợp nhất (kế toán, CRM, nhân sự, Công việc có AI Agent, Gantt/Kanban, ký số); AMIS HRM 10,8–16,2tr/năm | Không — quản trị doanh nghiệp chung |
+| KiotViet | POS bán lẻ (200–370k/cửa hàng/tháng): bán hàng + kho + thu chi cho cửa hàng | Không — bán lẻ, không có quản lý thi công |
+| 1Office | Nền tảng quản trị tổng thể "Make in Vietnam" (1Work, 1HRM, 1CRM); HRM từ 5tr/tháng (<50 nhân sự) | Không — quản trị văn phòng chung |
+
+**Nhận định "đứt gãy Xưởng–Kho–Công trình–Khách hàng" của Gemini:
+đánh giá đúng hướng nhưng chưa kiểm chứng được là Gemini đã "xem"
+thật** (mẫu quen thuộc: Gemini không duyệt web). Kiểm chứng độc lập
+cho thấy cả 5 đều là SaaS quản trị chung, **không hãng nào làm chuỗi
+nội thất Xưởng→Kho→Công trình→Khách hàng, không hãng nào có BOM/hao
+hụt hay nghiệm thu công trình** — nên khoảng trống định vị là thật,
+nhưng 5 hãng này là **đối thủ gián tiếp** (xưởng có thể dùng để quản
+lý văn phòng), không phải đối thủ trực tiếp của Task Tracker Pro.
+Đối thủ trực tiếp vẫn là nhóm thi công quốc tế (Procore /
+Buildertrend / Fieldwire / CompanyCam). Ghi 5 hãng VN vào đây làm
+nhóm "SaaS chung VN" để khỏi nghiên cứu lại.
+
+### 6.4 Đánh giá từng ý tưởng → đưa vào đợt nào (hoặc loại)
+
+| # | Ý tưởng Gemini | Đánh giá + đợt |
+|---|---|---|
+| 1 | Dashboard 5 KPI + biểu đồ + Ma trận Eisenhower 80/20 + Lịch thông minh (kỳ lặp tự tạo) | **V1.2** — trùng phạm vi dashboard V1.2 (Đợt 4: 4 KPI + 6 biểu đồ); thêm **ma trận Eisenhower làm 1 chế độ xem phụ** (rẻ, 1 màn). Lịch lặp tự tạo → **V2** (cần engine lặp). |
+| 2 | Kanban 5 cột kéo thả | **V1 đã có Kanban**; kéo thả mượt → **V1.2** polish. Không tính là tính năng mới. |
+| 3 | Pipeline bán hàng (Tư vấn → Khảo sát → Báo giá → Ký hợp đồng → Bàn giao) | **V2 pha 1** — thêm chế độ xem pipeline cho module báo giá (ánh xạ đúng trạng thái Nháp → Đã gửi → Duyệt/Từ chối/Hết hạn + hợp đồng ở Đợt 4). |
+| 4 | Kho ván & phụ kiện (MDF An Cường, Acrylic, Veneer Óc Chó, bản lề, ray, đá Vicostone) | **V1.3 pha 1** — không phải tính năng mới, mà là **dữ liệu mẫu danh mục kho** cho xưởng nội thất (kèm mức cảnh báo). |
+| 5 | Thi công 5 bước (Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu) | **V2** — làm **mẫu dự án/mẫu việc** cho nội thất (mẫu việc đã chốt V2); 5 bước này là nội dung mẫu cụ thể, không cần code riêng. |
+| 6 | Điều phối đội thợ + cảnh báo trùng lịch (Tổ mộc/đá/điện nước) | **V1.2** — lịch làm việc chung đã có ở V1.2 (Đợt 1); thêm kiểm tra trùng lịch khi giao việc (rẻ, chặn lỗi ngay lúc giao). |
+| 7 | Nhóm Zalo theo công trình + nhắc tự động + báo cáo tiến độ 1 chạm | **Chia 2 tầng.** Tầng miễn phí **V1.2**: app soạn sẵn tin (tiến độ % + ảnh nghiệm thu) → người dùng bấm 1 chạm **copy/chia sẻ vào nhóm Zalo tự tạo tay** (không API, không phí, không rủi ro điều khoản). Tầng trả phí **V2.1+ (tùy chọn)**: GMF tự tạo nhóm + ZNS nhắc khách — chỉ khi xưởng trả gói OA Tăng trưởng (~2,5tr/năm) + tin 300đ + máy chủ webhook; cần duyệt mẫu ZNS trước. **Loại** nhắc thợ qua ZNS (sai mục đích). |
+| 8 | BOM: tự tính vật tư từ báo giá đã chốt + hao hụt riêng từng dòng | **V2 pha 1** — bảng định mức theo hạng mục báo giá (mã vật tư, lượng tinh, % hao hụt riêng, đơn giá) → nối kho (nhu cầu mua) + gợi ý PO ở V2.1. **Không lấy công thức Gemini làm mặc định** (xem 6.2); % hao hụt mặc định lấy từ bảng đã kiểm chứng (tủ chuẩn 8–12%, bếp 12–18%...) và cho sửa. |
+| 9 | Nghiệm thu & bảo hành điện tử QR/link (bảo hành 12–24 tháng, nhắc bảo trì qua Zalo) | **V2**: nghiệm thu trong app (ảnh + checklist + xác nhận khách, lưu biên bản điện tử) — có giá trị làm bằng chứng theo Luật Giao dịch điện tử 2023 (Điều 8, 11). **V2.1**: theo dõi bảo hành + nhắc bảo trì (nhắc trong app miễn phí; qua Zalo theo tầng trả phí ở #7). **Chữ ký số** (giá trị ngang chữ ký tay, Điều 23.2) để **V2.1+ sau nghiên cứu pháp lý riêng** — đã có trong danh sách theo dõi; chữ ký gõ tên/ảnh dán không đủ giá trị pháp lý, không làm. |
+| 10 | Pipeline 1 chạm: báo giá duyệt → thi công + phiếu xuất kho | **V2 pha 1** — đã có ở Đợt 4 ("Tạo dự án từ báo giá đã duyệt"); bổ sung **tự sinh phiếu xuất kho** từ hạng mục báo giá khi tạo dự án. |
+| 11 | Gantt so sánh % thực tế/kế hoạch | **V2** — V1.2 đã có tiến độ % theo dự án (Đợt 4, biểu đồ 4); so sánh thực tế/kế hoạch cần baseline lịch → để V2 cùng lịch phụ thuộc. |
+| 12 | Kiến trúc web 1 file + Tailwind CDN + localStorage | **LOẠI** — không đạt offline-first (CDN cần mạng; localStorage thay SQLite; không phải WPF). Chỉ lấy ý tưởng, không copy mã. |
+
+**Tóm tắt Đợt 6:** 12 ý tưởng → 9 đưa vào (V1.2: 4 ý — Eisenhower, Kanban polish, trùng lịch, Zalo tầng miễn phí + báo cáo 1 chạm; V2: 5 ý — pipeline báo giá, mẫu 5 bước, BOM, nghiệm thu, báo giá→dự án+xuất kho; V2.1+: Zalo tầng trả phí, bảo hành, chữ ký số sau nghiên cứu pháp lý); 1 ý là dữ liệu mẫu kho V1.3; 1 ý loại kiến trúc. Không phát hiện nào đổi phạm vi V1.2/V1.3/V2 đã chốt ở Đợt 4 — chỉ làm đầy chi tiết từng đợt.
+
 ## Đang theo dõi tiếp (chưa có phát hiện mới — chỉ để không quên)
 
 - Giá ClickUp gói Max mới + giá Brain² sau khi rời gói miễn phí.
@@ -1132,6 +1260,11 @@ rẻ nhưng người dùng nhắc nhiều nhất.
 - Buildertrend: giá đã chuyển sang báo giá theo doanh thu (2026) — theo
   dõi có công bố lại giá không; AI Bill Capture / AI Plans có xuống
   gói thấp không.
+- Zalo GMF: số nhóm gồm trong từng gói OA + giá mua thêm nhóm (chưa
+  tra bảng giá chi tiết oa.zalo.me); Pancake / Nhanh.vn: gói miễn phí
+  và kết nối Zalo chưa kiểm chứng.
+- BOM: định mức mặc định cần đối chiếu với định mức thật của 1 xưởng
+  nội thất (khi có) trước khi đưa vào V2.
 - ClickUp Artifacts (4.11, 04/12): thuộc gói nào, có xuống gói miễn
   phí không — để biết xu hướng "AI tạo dashboard" có rẻ dần không.
 - Procore: các mục ghi "Available December 15" có chạy thật ngày
@@ -1141,4 +1274,4 @@ rẻ nhưng người dùng nhắc nhiều nhất.
 
 ---
 
-*Cập nhật cuối: 07/12/2026 (Đợt 5 — deep-dive Buildertrend theo mẫu recon chuẩn + phát hiện phụ Fieldwire AI/giá. Đợt sau ghi tiếp xuống dưới, không xóa đợt cũ.*
+*Cập nhật cuối: 07/12/2026 (Đợt 6 — đánh giá nguồn Chủ tịch gửi: Gemini "Nội Thất Pro OS v2.0": Zalo GMF/ZNS làm được nhưng trả phí, BOM 8%–12% đúng cho tủ chuẩn, 5 hãng SaaS VN là đối thủ gián tiếp. Đợt sau ghi tiếp xuống dưới, không xóa đợt cũ.*

@@ -1,0 +1,56 @@
+PASS  migration: bảng Deals được tạo khi mở DB 1.2.2
+PASS  migration: bảng Quotes được tạo khi mở DB 1.2.2
+PASS  migration: bảng QuoteGroups được tạo khi mở DB 1.2.2
+PASS  migration: bảng QuoteItems được tạo khi mở DB 1.2.2
+PASS  migration: bảng QuoteStatusHistory được tạo khi mở DB 1.2.2
+PASS  migration: bảng BomLines được tạo khi mở DB 1.2.2
+PASS  migration: bảng Contracts được tạo khi mở DB 1.2.2
+PASS  migration: bảng PaymentInstallments được tạo khi mở DB 1.2.2
+PASS  migration: bảng ContractAttachments được tạo khi mở DB 1.2.2
+PASS  migration: bảng Acceptances được tạo khi mở DB 1.2.2
+PASS  migration: bảng ProjectBaselines được tạo khi mở DB 1.2.2
+PASS  migration: dữ liệu cũ nguyên vẹn — 2 người dùng
+PASS  migration: dữ liệu cũ nguyên vẹn — 1 dự án
+PASS  migration: dữ liệu cũ nguyên vẹn — 4 việc
+PASS  migration: dữ liệu cũ nguyên vẹn — 5 đề xuất/báo thiếu
+PASS  migration: bảng Materials/StockSlips (V1.3) cũng được tạo
+PASS  kho: 3 vật tư tồn 4/5/6
+PASS  (d) mã báo giá BG-000001, trạng thái Nháp
+PASS  (d) VAT mặc định 10%, hiệu lực 30 ngày, đặt cọc 50%
+PASS  (d) tạo báo giá tạo luôn thương vụ ở Tư vấn
+PASS  (b) % hao hụt mặc định Sơn = 4% (quyết 08/12)
+PASS  (b) định mức sơn = 10,4 lít
+PASS  (b) định mức keo/dây = 5
+PASS  (b) % hao hụt mặc định theo nhóm: Gỗ 10 / Phụ kiện 0 / Sơn 4 / Keo 5 TẠM / Điện nước 5 TẠM / Khác 0
+PASS  (b) nhu cầu mua: sơn thiếu 6,4 (cần 10,4 − tồn 4)
+PASS  (b) nhu cầu mua: keo đủ (5/5), dây đủ (5/6) → shortfall 0
+PASS  (b) xem trước: 1 việc + 2 phiếu xuất + 1 vật tư cần mua — thực tế 1 việc + 2 phiếu + 1 cần mua
+PASS  (b) tạo dự án: 1 việc + 2 phiếu + 1 cần mua
+PASS  (d) 1 nhóm = 1 việc, tiêu đề = tên nhóm, hạn xong = hôm nay + 30 ngày
+PASS  (b) tồn sau tạo dự án: sơn 4 (không xuất), keo 0, dây 1
+PASS  (b) Cần mua CHỈ có sơn, số còn thiếu 6,4 (keo 5/5 + dây 5/6 bị loại) — thực tế 1 dòng: Sơn PU thiếu 6.4
+PASS  (b) đề xuất Thiếu tự sinh cho sơn ghi TỔNG nhu cầu 10,4 (không ghi 6,4 — tránh trừ tồn 2 lần) — thực tế ghi 10.4
+PASS  (b) không có đề xuất Thiếu cho keo/dây (đủ tồn nên đã xuất kho)
+PASS  (b) tạo dự án lần 2 từ cùng báo giá (đã chặn: Báo giá này đã tạo dự án rồi — bấm "Xem dự án đã tạo".)
+PASS  (d) mã hợp đồng HD-000001, giá trị = tổng cộng báo giá
+PASS  (c) DB lưu Order đợt = 1 và 2 (1-based) — thực tế Order = 1,2
+PASS  (c) đợt 1 = đặt cọc 50%, đợt 2 = 50% còn lại, hạn đợt 2 = hôm nay + 30
+PASS  (c) PDF hợp đồng ghi "Dot 3:" cho hợp đồng chỉ có 2 đợt (lệch +1) — PDF là bằng chứng hiển thị sai số đợt
+PASS  (e) 1 báo giá tối đa 1 hợp đồng (tạo lần 2) (đã chặn: Báo giá này đã có hợp đồng rồi — mỗi báo giá chỉ có 1 hợp đồng.)
+PASS  (e) báo giá Đã gửi quá 30 ngày hiệu lực → tự chuyển Hết hạn khi đọc
+PASS  (e) cờ Gantt 10pp: 50 < 70−10 → Trễ; 80 > 60+10 → Vượt; 55 vs 60 → Đúng tiến độ
+PASS  (e) % kế hoạch: trước ngày bắt đầu 0%, giữa kỳ 50%, sau ngày kết thúc 100%
+PASS  (f) mẫu 5 bước tạo đúng 5 việc theo thứ tự Đo đạc→Sản xuất→Vận chuyển→Lắp đặt→Nghiệm thu
+PASS  (f) checklist mặc định 3/3/2/3/2
+PASS  (f) mẫu 5 bước: hạn giữ chỗ hôm nay + 30 ngày (DueDate NOT NULL nên không thể để trống)
+PASS  (g) việc đã Chờ nghiệm thu sau khi gửi (có ảnh Sau)
+PASS  (g) ghi nhận khách xác nhận: đúng tên/SĐT, 1 việc 1 biên bản
+PASS  (g) ghi lại cập nhật cùng Id (SĐT mới)
+PASS  (g) thợ không được ghi nhận khách xác nhận (đã chặn: Chỉ Giám sát / Quản lý mới ghi nhận khách xác nhận.)
+PASS  (g) Giám sát được ghi nhận khách xác nhận (quyết của đội code — thiết kế chỉ nói 'quản lý bấm')
+PASS  (g) biên bản PDF liệt kê ảnh theo tên/loại/giờ (quyết Giám đốc 08/12: PDF không nhúng được ảnh) — PDF chứa 'Anh Sau' + tên khách đã bỏ dấu
+PASS  (h) nhân bản: mã mới BG-000003, Nháp, cùng thương vụ
+PASS  (h) nhân bản: sao y nhóm + hạng mục
+PASS  (h) nhân bản: KHÔNG sao y BOM (0 dòng — đội code chọn vậy, thiết kế chỉ nói 'sao y nội dung')
+
+V2 PROBE: TẤT CẢ PASS

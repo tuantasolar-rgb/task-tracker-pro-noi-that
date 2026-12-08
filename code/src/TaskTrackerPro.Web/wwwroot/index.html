@@ -20,6 +20,9 @@
   <button id="tabDashboard">Dashboard</button>
   <button id="tabDetail">Chi tiết việc</button>
   <button id="tabInventory">Kho</button>
+  <button id="tabQuotes">Báo giá</button>
+  <button id="tabContracts">Hợp đồng</button>
+  <button id="tabGantt">Gantt</button>
 </nav>
 
 <main id="todayView">
@@ -103,6 +106,57 @@
     <p class="desc">Phiếu nhập/xuất mới nhất.</p>
     <div id="invSlips"><p class="muted">Đang tải…</p></div>
   </section>
+</main>
+
+<!-- V2: Báo giá trên Web — CHỈ XEM (danh sách thu gọn + chi tiết + BOM).
+     Pipeline hiện bằng ô chọn giai đoạn (không vẽ 5 cột). Chỉ Quản lý thấy tab này
+     (thợ không thấy giá/BOM/hợp đồng — ẩn hẳn, API chặn 403 làm backstop). -->
+<main id="quotesView" hidden>
+  <h2 class="screen-title">Báo giá</h2>
+  <p class="screen-desc">Báo giá đã gửi, khách duyệt, hết hạn. Chỉ xem — soạn/gửi báo giá làm trên app desktop.</p>
+  <p id="quotesSummary" class="muted small"></p>
+  <div class="filter-row">
+    <select id="qStage" style="margin:0; width:auto">
+      <option value="">Tất cả giai đoạn</option>
+      <option value="0">Tư vấn</option>
+      <option value="1">Khảo sát</option>
+      <option value="2">Báo giá</option>
+      <option value="3">Ký hợp đồng</option>
+      <option value="4">Bàn giao</option>
+    </select>
+    <select id="qStatus" style="margin:0; width:auto">
+      <option value="">Tất cả trạng thái</option>
+      <option value="Nhap">Nháp</option>
+      <option value="DaGui">Đã gửi</option>
+      <option value="Duyet">Đã duyệt</option>
+      <option value="TuChoi">Từ chối</option>
+      <option value="HetHan">Hết hạn</option>
+    </select>
+    <input type="text" id="qSearch" placeholder="Tìm mã/khách/công trình" style="margin:0">
+  </div>
+  <div id="quotesList"><p class="muted">Đang tải…</p></div>
+  <div id="quoteDetail"></div>
+</main>
+
+<!-- V2: Hợp đồng trên Web — CHỈ XEM (danh sách + chi tiết + lịch thanh toán + đính kèm).
+     Chỉ Quản lý thấy tab này. -->
+<main id="contractsView" hidden>
+  <h2 class="screen-title">Hợp đồng</h2>
+  <p class="screen-desc">Hợp đồng đã ký, lịch thanh toán theo đợt, ảnh/scan hợp đồng đã ký. Chỉ xem — ký/ghi thu làm trên app desktop.</p>
+  <div id="contractsList"><p class="muted">Đang tải…</p></div>
+  <div id="contractDetail"></div>
+</main>
+
+<!-- V2: Gantt trên Web — CHỈ XEM (chọn dự án + danh sách việc, mỗi việc 2 thanh + cờ Trễ).
+     Không vẽ lưới tuần ngang. Thợ chỉ thấy việc của mình. -->
+<main id="ganttView" hidden>
+  <h2 class="screen-title">Gantt</h2>
+  <p class="screen-desc">Tiến độ thực tế so với kế hoạch đã chốt. Chỉ xem — chốt/cập nhật baseline làm trên app desktop.</p>
+  <div class="filter-row">
+    <select id="gProject" style="margin:0"></select>
+  </div>
+  <p id="ganttNote" class="muted small"></p>
+  <div id="ganttList"><p class="muted">Chọn dự án để xem Gantt.</p></div>
 </main>
 
 <!-- V1.2-6: drawer lọc Dashboard — chọn xong drawer tự đóng, áp dụng ngay.

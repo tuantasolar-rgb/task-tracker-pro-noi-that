@@ -1126,10 +1126,10 @@ kho mới (S8/S9/S10) và 1 nút "Kiểm tra kho" trong khối Vật tư ở S3.
     giữ nguyên báo thiếu, đã đưa vào danh sách Cần mua." Đề xuất báo
     thiếu giữ nguyên trạng thái Thiếu, không tự đổi.
 - **Danh sách "Cần mua" (khối thu gọn dưới bảng S8, mục V1.3-2):**
-  vật tư đang có đề xuất Thiếu mà tồn = 0 — mỗi dòng: tên vật tư +
-  tổng số lượng đang thiếu + việc đang chờ (tối đa 3 việc, còn lại ghi
+  vật tư đang có đề xuất Thiếu mà tổng cần > tồn — mỗi dòng: tên vật tư +
+  số còn thiếu (= tổng cần − tồn) + việc đang chờ (tối đa 3 việc, còn lại ghi
   "+N việc nữa"). Đây là danh sách để quản lý đi mua hàng, không phải
-  phiếu mua (PO là pha 2).
+  phiếu mua (PO là pha 2). Đổi ở V2 (quyết Giám đốc 08/12): theo V2-4, Cần mua hiện cả thiếu một phần với số còn thiếu = tổng cần − tồn; chỉ loại khi tồn ≥ tổng cần.
 - **Thay đổi ở Dashboard (V1.2):** BĐ6 "Vật tư báo thiếu" đổi đích
   drill-down: bấm 1 hàng vật tư → **S8 Kho đã lọc vật tư đó** (trước
   đây → S3). Đường sang S3 vẫn còn: bấm tên việc trong dòng tóm tắt
@@ -1253,3 +1253,486 @@ kho mới (S8/S9/S10) và 1 nút "Kiểm tra kho" trong khối Vật tư ở S3.
 > 4. Không thêm vật tư mẫu vào đợt mẫu V1.1 đã duyệt — để vòng sau (ghi N3 trong `V1.1-VIEC-NHO-VONG-SAU.md`).
 > 5. Mã phiếu `NK-000001` / `XK-000001` — duyệt.
 > Đã giao Đội Code code V1.3 theo thiết kế này (việc bản đồ id 45).
+
+---
+
+# PHẦN BỔ SUNG — THIẾT KẾ V2: BÁO GIÁ / HỢP ĐỒNG PHA 1
+
+> **Ngày:** 08/12/2026. **Đội:** Thiết kế UI (đội Gemini AI).
+> **Căn cứ:** `NGHIEN-CUU-LIEN-TUC.md` — Đợt 4 (06/12) §3 + Đợt 6
+> (07/12) §6.4: báo giá/hợp đồng làm trong Task Tracker Pro — V2 pha 1
+> (soạn báo giá, xuất PDF, trạng thái, tạo dự án từ báo giá duyệt, hợp
+> đồng; pipeline; BOM; nghiệm thu trong app; mẫu 5 bước; Gantt),
+> V2.1 pha 2 (ký điện tử, change order, hạng mục tùy chọn, bảo hành).
+> Phân kỳ đã chốt: V1.2 → V1.3 → V2.
+> **Lệnh giao:** giao sáng 08/12 để đội có việc làm, không chờ Trần test
+> 1.3.0 (quy tắc Chủ tịch 06/12: giao việc tiếp theo ngay khi một vòng
+> xong, đội không đứng yên chờ).
+> **Phạm vi V2 pha 1:** chỉ 8 nhóm trong lệnh giao — (1) soạn báo giá,
+> (2) trạng thái báo giá, (3) pipeline bán hàng, (4) tạo dự án từ báo
+> giá duyệt + tự sinh phiếu xuất kho, (5) BOM, (6) nghiệm thu trong
+> app, (7) mẫu dự án/mẫu việc 5 bước, (8) Gantt thực tế/kế hoạch.
+> KHÔNG làm ở V2 pha 1: ký điện tử/chữ ký số (cần nghiên cứu pháp lý
+> VN riêng — V2.1+), change order, hạng mục tùy chọn, báo giá tốt/hơn/
+> tốt nhất; chuyển kho/kiểm kê/nhà cung cấp+PO/mã vạch là V2.1 kho,
+> không phải V2.
+>
+> **Tổng hợp bằng Gemini:** 1 lệnh `gemini.py generate --team design
+> --model gemini-3-flash-preview` ngày 08/12/2026. Gemini chỉ tổng hợp
+> dàn ý — bản này đã kiểm tra lại từng điểm với đặc tả Đợt 4 §3 + Đợt 6
+> và thiết kế V1/V1.1/V1.2/V1.3, sửa các điểm Gemini nói sai (ghi rõ ở
+> mục V2-10).
+
+## V2-0. Tóm tắt — người dùng thấy gì khác
+
+Quản lý soạn báo giá ngay trong app thay vì Excel rời: hạng mục theo
+nhóm có tổng nhóm, chiết khấu + VAT + tổng cộng tự tính, xuất PDF
+đưa khách, theo dõi trạng thái Nháp → Đã gửi → Duyệt/Từ chối/Hết hạn
+trên pipeline bán hàng 5 bước. Khách duyệt thì bấm 1 nút: app tự sinh
+dự án + việc theo 5 giai đoạn thi công, tự sinh phiếu xuất kho cho
+phần vật tư còn tồn, phần thiếu đưa vào Cần mua. Hợp đồng tạo từ báo
+giá duyệt, theo dõi từng đợt thanh toán, đính kèm ảnh/scan hợp đồng
+ký tay. Nghiệm thu có biên bản điện tử khách xác nhận ngay trong app.
+Gantt cho thấy việc nào đang trễ so với kế hoạch đã chốt. Màn V1/V1.2/
+V1.3 giữ nguyên, không sửa — chỉ thêm 5 màn mới (S11–S15) và mở rộng
+S3 (nghiệm thu) + S5 (mẫu 5 bước).
+
+## V2-1. Màn hình mới + vị trí trong sidebar
+
+- **5 màn mới:**
+  - **S11 Báo giá** — danh sách báo giá + chế độ xem pipeline bán hàng.
+  - **S12 Soạn báo giá** — form soạn 1 báo giá (không có trong sidebar).
+  - **S13 Định mức vật tư (BOM)** — bảng định mức theo hạng mục báo
+    giá (không có trong sidebar).
+  - **S14 Hợp đồng** — danh sách + chi tiết hợp đồng, lịch thanh toán.
+  - **S15 Gantt** — tiến độ thực tế so với kế hoạch theo dự án.
+- **Vị trí sidebar:** thêm **Gantt** (S15) sau mục Bảng tiến độ; thêm
+  **Báo giá** (S11) và **Hợp đồng** (S14) sau mục Phiếu kho, trước mục
+  Cài đặt. Sidebar V2 có 11 mục:
+  Việc hôm nay → Dashboard → Bảng tiến độ → **Gantt** → Danh sách việc
+  → Dự án → Kho → Phiếu kho → **Báo giá → Hợp đồng** → Cài đặt.
+  Cài đặt vẫn là mục cuối cùng.
+- **S12 và S13 không có trong sidebar** (như S5/S10): vào từ nút
+  "+ Tạo báo giá" ở S11, nút "Soạn" trên 1 báo giá, hoặc nút
+  "Định mức vật tư (BOM)" trong S12.
+- **Màn mở mặc định vẫn là S0 Việc hôm nay** (không đổi). Báo giá/
+  hợp đồng/Gantt là màn quản lý, không phải màn thợ mở đầu ca.
+
+## V2-2. S11 Báo giá — danh sách + chế độ xem pipeline
+
+- **Bố cục màn (đúng 3 vùng: thanh trên + sidebar + vùng chính):**
+  1. Thanh trên: tên màn "Báo giá" + 1 nút chính.
+  2. Vùng chính, từ trên xuống:
+     - Dòng nhật ký (1 dòng, chữ phụ 14px): "Đã gửi X · Khách duyệt Y ·
+       Tỉ lệ thắng Z%" (Z = Y/X, 0% khi chưa gửi báo giá nào).
+     - Hàng chuyển chế độ xem: 2 nút chọn **[Danh sách | Pipeline]** +
+       hàng lọc (trạng thái / khách hàng / khoảng ngày) + nút phụ
+       "Xóa bộ lọc".
+     - Vùng danh sách (chế độ Danh sách) hoặc 5 cột pipeline
+       (chế độ Pipeline) — xem dưới.
+- **Nút chính duy nhất: "+ Tạo báo giá"** (tím `#7C3AED`, cao 48px,
+  góc phải thanh trên) → S12 (báo giá mới ở trạng thái Nháp).
+- **Chế độ Danh sách:** bảng báo giá, 1 dòng = 1 báo giá: **Mã báo giá
+  · Khách hàng · Tên công trình · Giá trị (VNĐ) · Trạng thái (chip) ·
+  Ngày gửi · Hiệu lực đến ngày**. Sắp xếp mặc định: mới nhất trước.
+  Bấm 1 dòng → S12 (soạn/xem báo giá đó).
+- **Chế độ Pipeline:** 5 cột **Tư vấn → Khảo sát → Báo giá → Ký hợp
+  đồng → Bàn giao** (theo Đợt 6 #3). Mỗi thẻ = 1 thương vụ (khách hàng
+  + tên công trình + giá trị báo giá (nếu có) + chip trạng thái báo
+  giá + số ngày ở giai đoạn này). Kéo-thả thẻ sang cột khác để đổi
+  giai đoạn (như kéo-thả thẻ Kanban V1). 1 thương vụ = 1 khách hàng +
+  1 công trình; tạo báo giá mới là tạo 1 thương vụ ở giai đoạn Tư vấn.
+- **Đổi giai đoạn tự động (2 trường hợp, không cần kéo tay):** báo giá
+  chuyển sang Đã gửi → thương vụ tự sang cột "Báo giá"; báo giá được
+  Duyệt → thương vụ tự sang cột "Ký hợp đồng". Các giai đoạn khác đổi
+  bằng kéo-thả (kể cả "Bàn giao" — kéo sang khi đã bàn giao công trình
+  xong, app không tự đoán).
+- **Trạng thái trống:** chưa có báo giá nào → 1 câu "Chưa có báo giá
+  nào." + nút "+ Tạo báo giá". Pipeline chưa có thương vụ ở cột nào →
+  cột đó hiện "Kéo thương vụ vào đây."
+- **Quyền:** S11 chỉ Quản lý/Admin thấy (báo giá là việc bán hàng của
+  quản lý). Thợ không thấy mục Báo giá trong sidebar.
+
+## V2-3. S12 Soạn báo giá — form soạn 1 báo giá
+
+- **Bố cục màn:** form 1 cột, nhãn trên — ô nhập dưới, chia 4 nhóm
+  thu gọn (như S6): (1) Thông tin chung · (2) Hạng mục báo giá ·
+  (3) Tổng tiền · (4) Điều khoản. Mở từng nhóm một.
+- **Nhóm (1) Thông tin chung:** Khách hàng (tên + số điện thoại +
+  địa chỉ — bắt buộc tên) · Tên công trình · Mã báo giá (tự sinh
+  `BG-000001`, tăng dần, không cho sửa — theo mẫu mã việc `TT-000001`)
+  · Ngày báo giá (mặc định hôm nay) · Hiệu lực (mặc định 30 ngày, sửa
+  được — theo mẫu đã kiểm chứng) · Thông tin công ty (tên + địa chỉ +
+  liên hệ — lấy từ Cài đặt S6; nếu trống thì hiện "Chưa nhập thông tin
+  công ty — vào Cài đặt" kèm link sang S6, không tự bịa).
+- **Nhóm (2) Hạng mục báo giá — 1 LUỒNG DUY NHẤT, không tách
+  Proposals/Estimates thành 2 module** (bài học Đợt 5: Buildertrend
+  tách 2 module gây nhập trùng): bảng hạng mục theo **nhóm có tổng
+  nhóm** (VD "Tủ bếp", "Tủ áo", "Đá bếp" — tên nhóm do người soạn đặt).
+  Mỗi dòng: mô tả · số lượng · đơn vị · đơn giá (VNĐ) · thành tiền
+  (= số lượng × đơn giá, tự tính) · loại (chip **Vật liệu / Nhân công**
+  — tách riêng 2 loại trong cùng 1 bảng). Cuối mỗi nhóm: dòng tổng
+  nhóm "Vật liệu X + Nhân công Y = Z". Mỗi nhóm có ô chọn **Giai đoạn**
+  (Đo đạc / Sản xuất / Vận chuyển / Lắp đặt / Nghiệm thu — dùng khi
+  tạo dự án, mục V2-4; mặc định: Lắp đặt). Nút "+ Thêm dòng" (trong
+  nhóm) và "+ Thêm nhóm". Kéo-thả để đổi thứ tự dòng trong nhóm.
+- **Nhóm (3) Tổng tiền (tự tính, không gõ tay):** Tạm tính (tổng các
+  dòng) → Chiết khấu (nhập % hoặc số tiền — nhập 1 bên, bên kia tự
+  tính) → VAT (ô nhập %, **không ghi số mặc định trong bản này** —
+  đội đặc tả chốt % VAT mặc định khi làm V2 theo quy định VN) →
+  **Tổng cộng** (số lớn, 16px đậm). Tiền hiện VNĐ, dấu phân cách hàng
+  nghìn, không thập phân (VD "125.000.000 đ").
+- **Nhóm (4) Điều khoản:** Điều khoản thanh toán + đặt cọc (text, mặc
+  định đề xuất: "Đợt 1: đặt cọc 50% khi ký hợp đồng. Đợt 2: 50% còn lại
+  khi nghiệm thu bàn giao." — sửa được; số % đặt cọc lấy từ đây để
+  sinh lịch thanh toán ở S14) · Mục "Không bao gồm" (text, VD "chưa
+  gồm chi phí phát sinh ngoài phạm vi") · Đơn giá phát sinh thêm
+  (text, không bắt buộc).
+- **Tự động lưu nháp:** mọi thay đổi trong S12 tự lưu ngay, không có
+  nút "Lưu" (bài học Đợt 5: auto-save là tính năng rẻ được người dùng
+  nhắc nhiều nhất). Dòng trạng thái nhỏ: "Đã lưu tự động lúc HH:MM".
+  Nháp chưa gửi thì sửa thoải mái; đã gửi thì khóa sửa (muốn sửa phải
+  "Thu hồi về nháp" — mục V2-4).
+- **Nút chính duy nhất — theo trạng thái báo giá (chỉ 1 nút tại 1 thời
+  điểm):** Nháp → **"Gửi báo giá"** (tím, cao 48px, cuối form);
+  Đã gửi → **"Xuất PDF"**; Đã duyệt → **"Tạo dự án"** (mục V2-4).
+  Nút phụ: "Xuất PDF" (mọi trạng thái), "Xuất Excel" (1 chạm, đủ dữ
+  liệu cho kế toán — bài học Đợt 5: xuất Excel thay ERP), "Thu hồi về
+  nháp" (chỉ khi Đã gửi), "Nhân bản báo giá" (tạo bản nháp mới sao y
+  nội dung, mã mới — **sao y cả BOM** theo quyết Giám đốc 08/12
+  (Q1 kiểm thử V2): các dòng BOM ánh xạ lại theo hạng mục mới của
+  bản nhân bản; bản nhân bản là Nháp nên BOM sao y sửa được).
+- **Xuất PDF theo mẫu (tái dùng quy tắc in V1 §7.1-9):** tiêu đề (thông
+  tin công ty + khách hàng + mã/ngày báo giá) · bảng hạng mục theo
+  nhóm có tổng nhóm · chiết khấu · VAT · tổng cộng · hiệu lực · điều
+  khoản thanh toán + đặt cọc · mục không bao gồm · dòng ký chấp nhận
+  ("Khách hàng ký chấp nhận" — khách ký tay trên giấy, không ký điện
+  tử ở pha 1). In chữ đen trên nền trắng, cỡ chữ ≥ 14px, bảng số đầy
+  đủ để đọc được cả khi in đen trắng.
+
+## V2-4. Trạng thái báo giá + Tạo dự án từ báo giá đã duyệt
+
+- **Luồng trạng thái (mục V2-3, nhóm Thông tin chung hiện chip trạng
+  thái + lịch sử đổi trạng thái: ngày giờ + người đổi):**
+  - **Nháp** → (bấm "Gửi báo giá") → **Đã gửi**. Gửi xong khóa sửa
+    hạng mục/tổng tiền (chỉ sửa được ghi chú).
+  - **Đã gửi** → (bấm "Thu hồi về nháp") → **Nháp** (ghi lý do thu hồi,
+    1 dòng). Đã gửi → **Khách duyệt** (quản lý bấm "Khách đã duyệt" khi
+    khách đồng ý) / **Từ chối** (bấm "Khách từ chối", ghi lý do 1 dòng).
+  - **Đã gửi mà quá ngày hiệu lực** → app tự chuyển thành **Hết hạn**
+    khi mở màn (không cần bấm; chip hiện "Hết hạn" + ngày hết hạn).
+    Hết hạn thì nhân bản sang nháp mới để báo giá lại, không sửa trực
+    tiếp báo giá đã hết hạn.
+  - **Duyệt / Từ chối / Hết hạn là trạng thái cuối** (không đổi tiếp,
+    trừ nhân bản sang nháp mới).
+- **Báo giá là giá cố định cho việc đã rõ phạm vi** (không phải dự
+  toán ước tính — theo Đợt 4: dự toán chỉ là ước tính, giá cuối có thể
+  đổi; V2 pha 1 chỉ làm báo giá cố định, không làm dự toán riêng).
+- **Nút "Tạo dự án" (chỉ khi báo giá Đã duyệt, nút chính trên S12):**
+  1. Hộp xác nhận liệt kê đúng những gì sẽ tạo (đếm từ dữ liệu thật,
+     không bịa số): dự án (tên công trình + khách hàng) + N việc (sinh
+     từ các nhóm hạng mục — 1 nhóm = 1 việc, tiêu đề việc = tên nhóm,
+     giai đoạn = giai đoạn đã chọn của nhóm, mục V2-3) + M phiếu xuất
+     kho tự sinh (mục dưới) + K vật tư thiếu → Cần mua.
+  2. Tạo trong 1 transaction: dự án + việc + phiếu xuất kho. Lỗi giữa
+     chừng → rollback toàn bộ, không có dự án nửa vời.
+  3. **Tự sinh phiếu xuất kho từ hạng mục báo giá:** với mỗi vật tư
+     trong BOM (mục V2-5), nếu tồn kho đủ số lượng định mức thì tự tạo
+     phiếu XK gắn việc vừa sinh (người nhận mặc định: quản lý); nếu
+     tồn không đủ thì **không tạo phiếu cho vật tư đó** (không chặn cả
+     đợt tạo dự án) và đưa vật tư vào danh sách "Cần mua" ở S8 với số
+     lượng còn thiếu. Mã phiếu `XK-000001` tăng dần như V1.3.
+  4. Xong: hiện tóm tắt ("Đã tạo dự án [tên] + N việc + M phiếu xuất ·
+     K vật tư cần mua") + nút "Xem dự án" (→ S4) / "Xem kho" (→ S8).
+     Báo giá chuyển sang trạng thái "Đã tạo dự án" (ghi chú trên báo
+     giá, không đổi trạng thái Duyệt). Tạo dự án 1 lần duy nhất — đã
+     tạo rồi thì nút "Tạo dự án" ẩn, thay bằng link "Xem dự án đã tạo".
+
+## V2-5. S13 Định mức vật tư (BOM) — bảng định mức theo hạng mục báo giá
+
+- **Vị trí:** nút phụ "Định mức vật tư (BOM)" trong nhóm Hạng mục ở
+  S12 → màn S13 (không có trong sidebar). S13 thuộc về 1 báo giá cụ
+  thể (tiêu đề màn ghi rõ mã báo giá + khách hàng).
+- **Bảng BOM, 1 dòng = 1 vật tư của 1 hạng mục:** Hạng mục báo giá ·
+  **Mã vật tư** (chọn từ danh mục kho S8; chưa có thì "Thêm vật tư
+  mới" ngay trong ô chọn) · **Lượng tinh** (số lượng vật tư dùng thật,
+  VD 3,6 m² MDF cho 1m tủ bếp dưới) · **% hao hụt** (riêng từng dòng,
+  sửa được) · **Định mức** (= lượng tinh × (1 + % hao hụt), tự tính,
+  VD 3,6 × 1,10 = 3,96 m²) · Đơn vị · Đơn giá (VNĐ, lấy từ phiếu nhập
+  gần nhất hoặc nhập tay) · Thành tiền (= định mức × đơn giá).
+- **% hao hụt mặc định — lấy từ bảng đã kiểm chứng (Đợt 6 §6.2), cho
+  sửa từng dòng. Mặc định = điểm giữa khoảng đã kiểm chứng:**
+  | Loại vật tư | Khoảng đã kiểm chứng | Mặc định |
+  |---|---|---|
+  | Tủ chuẩn (tủ áo/tủ sách/tủ giày) | 8–12% | 10% |
+  | Tủ bếp (nhiều ngăn, cắt lỗ bồn rửa) | 12–18% | 15% |
+  | Cửa ép màng PVC/PET | 15–22% | 18% |
+  | CNC 3D | 25–40% | 30% |
+  | Sơn PU/UV tấm lớn | 3–5% | 4% |
+  | Cắt tay (không CNC) | 18–22% | 20% |
+  App tự điền mặc định theo loại vật tư khi thêm dòng BOM (loại lấy
+  từ nhóm vật tư trong danh mục kho); người soạn sửa được từng dòng.
+  **KHÔNG lấy công thức Gemini làm mặc định** ("1m² ≈ 1,35 tấm MDF
+  17mm + 12m chỉ PVC + 4 cặp bản lề" — đơn vị ghi "1m²" không rõ là
+  mét dài hay mét vuông, số bản lề 4 cặp chưa kiểm chứng; Đợt 6 đã
+  kết luận hướng đúng, số chưa kiểm chứng nguyên văn).
+- **Gợi ý đổi tấm (chỉ hiện, không phải trường nhập):** định mức tính
+  bằng m² thì hiện kèm "≈ X tấm (1220×2440 = 2,98 m²)" để thợ biết cần
+  mua mấy tấm. Tấm 1220×2745 = 3,35 m² cũng hiện khi phù hợp.
+- **Nhu cầu mua (cuối màn S13, 1 khối tóm tắt):** gom theo mã vật tư:
+  tổng định mức cần − tồn kho hiện tại = **"Đủ"** (tồn ≥ cần) hoặc
+  **"Thiếu X [đơn vị] — cần mua"** (tồn < cần). Bấm dòng thiếu → S8
+  đã lọc vật tư đó. Nhu cầu mua này là nguồn cho tự sinh phiếu xuất
+  ở mục V2-4 (xuất phần đủ tồn, thiếu đưa vào Cần mua).
+- **Quyền:** S13 chỉ Quản lý/Admin (như S11/S12/S14). Thợ không thấy
+  BOM và không thấy giá tiền/chiết khấu (nhu cầu lấy vật tư của thợ
+  thể hiện qua phiếu xuất XK, không phải qua BOM).
+
+## V2-6. S14 Hợp đồng — danh sách + chi tiết, lịch thanh toán
+
+- **Bố cục màn:** thanh trên ("Hợp đồng" + nút chính) + vùng chính:
+  hàng lọc + bảng hợp đồng; bấm 1 dòng → chi tiết hợp đồng (nhóm thu
+  gọn trong cùng màn, như S3).
+- **Tạo hợp đồng:** chỉ từ báo giá **Đã duyệt** — nút phụ "Tạo hợp
+  đồng" trên S12 (khi báo giá Đã duyệt). 1 báo giá → tối đa 1 hợp đồng.
+  Số hợp đồng tự sinh `HD-000001`, tăng dần, không cho sửa. Giá trị
+  hợp đồng = tổng cộng của báo giá (tự điền, không gõ tay).
+- **Bảng hợp đồng, 1 dòng = 1 hợp đồng:** **Mã HĐ · Khách hàng ·
+  Tên công trình · Giá trị (VNĐ) · Ngày ký · Trạng thái (Chưa ký /
+  Đã ký / Hoàn tất thanh toán) · Đã thu / Còn lại · Đợt tới hạn**.
+  Sắp xếp mặc định: đợt tới hạn gần nhất trước.
+- **Chi tiết hợp đồng:** thông tin (mã HĐ, khách hàng, công trình,
+  giá trị, ngày ký) · link sang báo giá gốc + dự án (nếu đã tạo) ·
+  **lịch thanh toán theo đợt** (bảng: đợt · số tiền · hạn trả · trạng
+  thái Đã thu/Chưa thu · nút "Ghi nhận đã thu" từng đợt chưa thu —
+  bấm vào ghi ngày thu + phương thức, 1 hộp nhỏ) · **đính kèm ảnh/scan
+  hợp đồng đã ký** (khách ký tay trên giấy, chụp/scan đính kèm như ảnh
+  tiến độ V1: lưu file ngoài DB, tối đa 1MB/ảnh, xem được, xóa được).
+- **Lịch thanh toán sinh từ điều khoản báo giá (mục V2-3):** đợt 1 =
+  đặt cọc (hạn trả = ngày ký), đợt còn lại = khi nghiệm thu bàn giao
+  (hạn trả = ngày nghiệm thu dự kiến, sửa được). Từng đợt sửa được số
+  tiền + hạn trả trước khi ký. **Không ghi sẵn tỉ lệ cố định** (không
+  có 40/40/20 hay tỉ lệ nào khác làm cứng trong bản này — tỉ lệ lấy từ
+  % đặt cọc đã nhập trong báo giá; đội đặc tả chốt số mặc định khi
+  làm V2).
+- **Trạng thái hợp đồng:** **Chưa ký** (mới tạo, chưa có ngày ký) →
+  **Đã ký** (quản lý bấm "Đánh dấu đã ký" + nhập ngày ký + đính kèm
+  ảnh/scan — thiếu ảnh/scan thì báo "Chưa đính kèm hợp đồng đã ký."
+  nhưng vẫn cho lưu, không chặn) → **Hoàn tất thanh toán** (tự chuyển
+  khi mọi đợt đã thu đủ). Hủy hợp đồng: chỉ khi Chưa ký (nút "Hủy hợp
+  đồng", ghi lý do 1 dòng).
+- **Nút chính duy nhất — theo trạng thái hợp đồng đang xem:** Chưa ký
+  → **"Đánh dấu đã ký"**; Đã ký (còn đợt chưa thu) → **"Ghi nhận đã
+  thu"** (mở hộp ghi nhận cho đợt tới hạn gần nhất); Hoàn tất thanh
+  toán → không có nút chính (chỉ nút phụ "Xuất hợp đồng (PDF)").
+- **Quyền:** S14 chỉ Quản lý/Admin. Thợ không thấy mục Hợp đồng.
+
+## V2-7. Mở rộng V1 — nghiệm thu trong app (S3) + mẫu 5 bước (S5)
+
+- **Nghiệm thu trong app (mở rộng S3 Chi tiết việc, không thêm màn
+  mới):** khi 1 việc ở trạng thái Chờ nghiệm thu, khối Nghiệm thu ở S3
+  có thêm nhóm **"Khách hàng xác nhận"**: tên khách hàng + số điện
+  thoại (lấy từ dự án — nếu dự án tạo từ báo giá thì lấy từ báo giá)
+  · ảnh tiến độ + kết quả checklist của việc (đã có ở V1) · nút chính
+  của nhóm: **"Khách đã xác nhận"** — quản lý bấm **cùng khách tại
+  hiện trường** (không phải khách tự bấm trên Web — khách không có
+  tài khoản app). **Lưu ý khi code V2 (quyết Giám đốc 08/12, N7 kiểm
+  thử V2):** Giám sát cũng được bấm nút này cùng khách tại hiện
+  trường (giám sát là người ở hiện trường với khách; chỉ Thợ bị
+  chặn) — điểm nhấn của thiết kế là "không phải khách tự bấm trên
+  Web", không phải phân biệt quản lý/giám sát. Bấm xong ghi: tên khách + giờ xác nhận (tự lấy giờ
+  máy) + tên quản lý xác nhận. Sau đó nút **"Xuất biên bản nghiệm thu
+  (PDF)"** hiện ra.
+- **Biên bản nghiệm thu điện tử (file PDF, lưu như tài liệu của việc):**
+  tên công trình + tên việc + ngày giờ nghiệm thu · kết quả checklist
+  (từng mục tick/không tick) · ảnh tiến độ (ảnh Trước/Trong/Sau, dạng
+  nhỏ) · tên khách hàng + số điện thoại + giờ khách xác nhận · tên
+  quản lý. Biên bản có giá trị làm bằng chứng theo Luật Giao dịch điện
+  tử 2023 (Điều 8, 11 — theo Đợt 6 §6.4 #9). **Không làm chữ ký gõ
+  tên/ảnh dán** (không đủ giá trị pháp lý — Đợt 6 đã kết luận; chữ ký
+  số để V2.1+ sau nghiên cứu pháp lý riêng). **Lưu ý khi code V2
+  (quyết Giám đốc 08/12):** biên bản PDF liệt kê ảnh theo tên/loại/giờ
+  (PDF viết tay không nhúng được ảnh) — ảnh xem trong S3/app, không
+  mất ảnh.
+- **Mẫu dự án/mẫu việc 5 bước (mở rộng S4/S5, không thêm màn mới):**
+  khi tạo dự án mới, ô chọn **"Chọn mẫu dự án"** nằm trong **hộp tạo
+  dự án của S4 (ProjectCreateDialog)** — không phải S5 như bản thiết
+  kế đầu viết (trong app, tạo dự án nằm ở hộp thoại của S4; đã sửa
+  theo thực tế khi code V2, quyết Giám đốc 08/12): Trống /
+  **"Nội thất 5 bước"**. Chọn mẫu 5 bước thì app tạo sẵn 5 việc (1 việc
+  mỗi giai đoạn: **Đo đạc → Sản xuất → Vận chuyển → Lắp đặt →
+  Nghiệm thu**), mỗi việc có checklist mặc định (sửa được, VD Đo đạc:
+  "Đo kích thước hiện trạng", "Chụp ảnh hiện trạng", "Xác nhận mặt
+  bằng với khách"; Sản xuất: "Cắt ván theo BOM", "Dán cạnh", "Lắp phụ
+  kiện"; Vận chuyển: "Đóng gói", "Giao đến công trình"; Lắp đặt:
+  "Lắp theo bản vẽ", "Căn chỉnh", "Vệ sinh"; Nghiệm thu: "Chụp ảnh
+  Sau", "Khách xác nhận"). Mẫu chỉ tạo cấu trúc (việc + checklist),
+  **không gán ngày** — quản lý đặt ngày trong S4/Gantt (mục V2-8).
+  **Lưu ý khi code V2 (N8 kiểm thử V2):** `Tasks.DueDate` là NOT NULL
+  nên code gán hạn giữ chỗ hôm nay + 30 ngày (cùng hạn với tạo dự án
+  từ báo giá) cho tới khi quản lý đặt ngày thật; nếu quên đặt thì 30
+  ngày sau việc thành quá hạn — đây là thỏa hiệp bắt buộc do schema,
+  không phải lỗi sai thiết kế.
+  Khi tạo việc lẻ ở S5, ô chọn "Dùng mẫu việc" có 5 mẫu theo từng
+  giai đoạn (cùng checklist mặc định trên).
+- **Bảo hành:** theo dõi bảo hành + nhắc bảo trì để **V2.1** (theo Đợt
+  6 #9) — V2 pha 1 chỉ làm nghiệm thu + biên bản, không làm bảo hành.
+
+## V2-8. S15 Gantt — tiến độ thực tế so với kế hoạch
+
+- **Bố cục màn:** thanh trên ("Gantt" + nút chính) + vùng chính: ô
+  chọn dự án (bắt buộc — Gantt hiện 1 dự án tại 1 thời điểm) + lưới
+  thời gian (cột = tuần) + bảng việc.
+- **2 thanh cho mỗi việc:** thanh **kế hoạch (baseline)** — viền tím,
+  nền nhạt, thể hiện ngày bắt đầu/kết thúc dự kiến đã chốt; thanh
+  **thực tế** — nền cyan `#06B6D4`, dài theo % hoàn thành (tính từ
+  checklist như V1). Dưới mỗi việc 1 dòng số: "Thực tế X% · Kế hoạch
+  Y% (tính đến hôm nay) · Trễ/Vượt/Đúng tiến độ".
+- **% kế hoạch (Y) tính đến hôm nay:** Y = số ngày đã qua trong khoảng
+  kế hoạch / tổng số ngày kế hoạch × 100% (0% trước ngày bắt đầu,
+  100% sau ngày kết thúc). **Cờ "Trễ" (đỏ)** khi X < Y − 10 điểm
+  phần trăm; "Vượt" (cyan) khi X > Y + 10; còn lại "Đúng tiến độ".
+- **Baseline — nút chính "Chốt kế hoạch"** (tím, cao 48px, góc phải
+  thanh trên): bấm 1 lần thì app chụp nhanh ngày bắt đầu/kết thúc dự
+  kiến của từng việc làm baseline. Trước khi chốt: Gantt chỉ hiện thanh
+  thực tế + dòng "Chưa chốt baseline — bấm Chốt kế hoạch để so sánh."
+  Sau khi chốt: đổi ngày việc không dời baseline. Muốn chốt lại thì nút
+  phụ "Cập nhật baseline" (hộp xác nhận: "Chốt lại sẽ thay baseline cũ
+  — các so sánh trước đây mất hiệu lực." [Hủy] [Chốt lại]).
+- **Phụ thuộc giữa các việc (đơn giản, theo thứ tự 5 bước):** mặc định
+  1 giai đoạn bắt đầu sau khi giai đoạn trước kết thúc (Đo đạc →
+  Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu). Không có trình sửa
+  phụ thuộc tùy ý ở pha 1 (để vòng sau).
+- **Quyền:** Gantt xem được với mọi tài khoản trong phạm vi dự án mình
+  tham gia (thợ chỉ xem, không sửa ngày/baseline). Chỉ Quản lý/Admin
+  bấm "Chốt kế hoạch"/"Cập nhật baseline".
+
+## V2-9. Báo giá / hợp đồng / Gantt trên Web điện thoại
+
+- **S11 trên Web:** chỉ xem danh sách báo giá (bảng thu gọn: mã, khách,
+  giá trị, trạng thái). Chế độ Pipeline hiện bằng ô chọn giai đoạn
+  (không vẽ 5 cột trên màn hẹp). Không tạo/sửa báo giá trên Web.
+- **S12/S13/S14 chỉ xem trên Web:** xem được báo giá (dạng PDF) +
+  trạng thái + lịch thanh toán; không soạn, không sửa BOM, không ghi
+  nhận thu tiền trên Web. Mọi thao tác tạo/sửa chỉ làm trên **desktop
+  WPF** (như tạo phiếu kho V1.3, tạo mẫu V1.1).
+- **S15 Gantt trên Web:** danh sách việc theo dự án, mỗi việc 2 thanh
+  tiến độ (kế hoạch/thực tế) + cờ Trễ — không vẽ lưới tuần ngang
+  (tránh cuộn ngang trên màn hẹp).
+- **Nghiệm thu trên Web giữ nguyên luồng V1** (thợ cập nhật việc, chụp
+  ảnh) + quản lý xem biên bản nghiệm thu (PDF) trên Web. Khách hàng
+  không có tài khoản Web — không có vai trò khách trên app.
+- **Thợ không thấy BOM, giá tiền, chiết khấu, hợp đồng trên Web**
+  (như trên desktop — mục V2-5, V2-6).
+
+## V2-10. Những gì Gemini tổng hợp sai — đã sửa trong bản này
+
+1. **Gemini thêm "nhóm Kinh doanh" (icon Briefcase) trong sidebar.
+   SAI.** Sidebar V1 là danh sách phẳng, không có nhóm (mục V2-1).
+2. **Gemini chia S11 thành 3 vùng Trên/Giữa/Phải (nhật ký hoạt động
+   thường trực bên phải). SAI khung chung.** S11 đúng 3 vùng như mọi
+   màn; nhật ký (đã gửi/duyệt/tỉ lệ thắng) là 1 dòng tóm tắt trên đầu
+   vùng chính, không phải cột thường trực (mục V2-2).
+3. **Gemini gộp BOM thành tab phải trong màn soạn báo giá S12. SAI
+   "1 màn 1 nhiệm vụ".** BOM là màn riêng S13 (mục V2-5).
+4. **Gemini nói nút chính S12 là "Duyệt & Xuất PDF". SAI.** "Duyệt" là
+   việc của khách, không phải nút của quản lý; nút chính theo trạng
+   thái (Gửi báo giá / Xuất PDF / Tạo dự án — mục V2-3).
+5. **Gemini đặt nút "Tạo dự án & Xuất kho" lên màn Hợp đồng S13.
+   SAI vị trí.** "Tạo dự án" thuộc về báo giá đã duyệt trên S12
+   (mục V2-4); màn Hợp đồng không tạo dự án.
+6. **Gemini ghi lịch thanh toán "Cọc 40% / Giao hàng 40% / Nghiệm thu
+   20%". SỐ BỊA.** Không có tỉ lệ cố định trong bản này — lịch thanh
+   toán sinh từ % đặt cọc đã nhập trong báo giá (mục V2-6).
+7. **Gemini nói nút chính Gantt "Chốt kế hoạch (Màu Cyan)". SAI quy
+   tắc màu.** Nút chính duy nhất là tím `#7C3AED` (mục V2-8).
+8. **Gemini thêm cột "Mốc quan trọng (Milestones)" cho Gantt. THỪA.**
+   Mốc không có trong phạm vi V2 pha 1 (mục V2-8).
+9. **Gemini nói thợ mở Web → khách xem ảnh/checklist → khách bấm
+   "Xác nhận", biên bản gồm tọa độ GPS + ID thiết bị. SAI luồng và
+   BỊA dữ liệu.** Khách không có tài khoản app; quản lý bấm "Khách đã
+   xác nhận" cùng khách tại hiện trường; biên bản không có GPS/ID thiết
+   bị (mục V2-7).
+10. **Gemini nói thợ xem được Pipeline và BOM trên Web (chỉ ẩn giá).
+    SAI quyền.** Thợ không thấy BOM/hợp đồng (mục V2-5, V2-9); nhu cầu
+    lấy vật tư của thợ thể hiện qua phiếu xuất XK, không phải qua BOM.
+11. **Gemini nói mẫu 5 bước "tự điền khi tạo dự án từ báo giá". SAI.**
+    Tạo dự án từ báo giá dùng hạng mục + giai đoạn đã chọn của nhóm
+    (mục V2-4); mẫu 5 bước là lựa chọn trong S5 khi tạo dự án tay
+    (mục V2-7).
+12. **Gemini nói "chờ duyệt danh sách cột trong bảng BOM". KHÔNG CẦN.**
+    Bản này đã chốt cột BOM (mục V2-5); Giám đốc duyệt toàn bộ thiết kế.
+
+## V2-11. KHÔNG làm ở V2 pha 1 — chốt cứng
+
+- Không ký điện tử / chữ ký số (cần nghiên cứu pháp lý VN riêng —
+  V2.1+). Không chữ ký gõ tên/ảnh dán (không đủ giá trị pháp lý).
+- Không change order / phát sinh (khách đổi mẫu giữa chừng, duyệt
+  online + đồng bộ ngân sách — V2.1; đây chính là "ghi chú thay đổi"
+  đã chốt để V2 ngày 02/12, nay có chỗ trong báo giá pha 2).
+- Không hạng mục tùy chọn (upsell ngoài tổng tiền — V2.1).
+- Không báo giá tốt/hơn/tốt nhất (mẫu JobTread — V2.1).
+- Không dự toán (estimate) riêng — V2 pha 1 chỉ làm báo giá cố định
+  (mục V2-4).
+- Không chuyển kho / kiểm kê / nhà cung cấp + PO / mã vạch — đó là
+  V2.1 kho, không phải V2 (mục V1.3-10 giữ nguyên).
+- Không giá trị tồn kho theo đơn giá nhập (V2.1 kho).
+- Không đồng bộ kế toán (QuickBooks của đối thủ là tầng cloud trả phí
+  — không làm). Xuất Excel cho kế toán đã có ở mục V2-3.
+- Không AI soạn báo giá, không kết nối Zalo (Zalo tầng miễn phí ở
+  V1.2, tầng trả phí ở V2.1+ — không phải V2).
+- Không theo dõi bảo hành / nhắc bảo trì (V2.1).
+- Không lịch lặp tự tạo (cần engine lặp — vòng sau).
+- Không đổi hành vi V1 của S3 nghiệm thu (chỉ thêm nhóm "Khách hàng
+  xác nhận" + xuất biên bản), không đổi BĐ1–BĐ6 của Dashboard, không
+  đổi quyền tối thiểu V1 (chỉ thêm: báo giá/hợp đồng/BOM chỉ Quản
+  lý/Admin).
+- Không thêm thư viện mới chỉ vì V2 (xuất PDF/Excel dùng thư viện đã
+  có trong app hoặc thư viện đã kiểm chứng LICENSE — đội code kiểm tra
+  trước khi giao code).
+
+## V2-12. Câu hỏi cho Giám đốc (đội thiết kế không tự quyết)
+
+1. **% VAT mặc định trong S12** (mục V2-3): bản này không ghi số mặc
+   định (đội đặc tả chốt theo quy định VN khi làm V2). Giám đốc xác
+   nhận giữ như vậy, hay chốt luôn 1 số (VD 10%)?
+2. **Đặt cọc mặc định 50%** (mục V2-3, V2-6: 50% khi ký, 50% khi
+   nghiệm thu, sửa được từng đợt) có duyệt không? Đề xuất: duyệt.
+3. **Ngưỡng cờ "Trễ" trên Gantt: thực tế < kế hoạch − 10 điểm phần
+   trăm** (mục V2-8) có duyệt không? Đề xuất: giữ 10.
+4. **Dữ liệu mẫu V2** (báo giá mẫu + hợp đồng mẫu + BOM mẫu): có muốn
+   thêm vào đợt mẫu ở vòng sau không? Đề xuất: để vòng sau, không sửa
+   đợt mẫu V1.1 đã duyệt.
+5. **Mã báo giá `BG-000001` / mã hợp đồng `HD-000001`** có duyệt không?
+   Đề xuất: duyệt như bảng (theo mẫu mã việc `TT-000001`).
+
+> **Quyết của Giám đốc (08/12/2026, sáng — tự duyệt theo quy tắc
+> đứng, không chờ Chủ tịch):** Giám đốc đã đọc toàn bộ V2-0..V2-12 và
+> DUYỆT thiết kế. Quyết cả 5 điểm mở theo đề xuất của đội:
+> 1. % VAT mặc định trong S12: **10%** (mức chuẩn VN), sửa được từng
+>    báo giá.
+> 2. Đặt cọc mặc định **50%** (50% khi ký, 50% khi nghiệm thu, sửa
+>    được từng đợt) — duyệt.
+> 3. Ngưỡng cờ "Trễ" trên Gantt: thực tế < kế hoạch **− 10 điểm phần
+>    trăm** — giữ 10.
+> 4. Dữ liệu mẫu V2 (báo giá mẫu + hợp đồng mẫu + BOM mẫu): **để vòng
+>    sau, không sửa đợt mẫu V1.1 đã duyệt** (cùng quyết N3 ở V1.3).
+> 5. Mã báo giá `BG-000001` / mã hợp đồng `HD-000001` — duyệt.
+> Đội Code code V2 pha 1 theo thiết kế này (việc bản đồ id 53).
+>
+> **Bổ sung 08/12 (2 điểm Đội Code hỏi khi nhận việc):**
+> 1. Hạn xong mặc định khi tạo việc từ báo giá: **ngày tạo + 30 ngày**
+>    (khớp hiệu lực báo giá mặc định 30 ngày, mục V2-3); quản lý sửa
+>    được trong S4/Gantt. Mẫu 5 bước vẫn không gán ngày khi tạo dự án
+>    tay (mục V2-7) — chỉ khi tạo tự động từ báo giá mới cần hạn mặc
+>    định vì DueDate của việc là bắt buộc.
+> 2. Mapping nhóm vật tư kho (V1.3: Gỗ / Phụ kiện / Sơn / Keo / Điện
+>    nước / Khác) sang % hao hụt mặc định trong BOM (mục V2-5):
+>    Gỗ 10% (tủ chuẩn 8–12%, trường hợp phổ biến nhất; tủ bếp/cửa/CNC
+>    sửa tay từng dòng), Phụ kiện 0% (vật tư đếm cái — không cắt, không
+>    hao hụt), Sơn 4% (sơn PU/UV 3–5% đã kiểm chứng), Keo 5% (tạm —
+>    chưa có số kiểm chứng riêng, chỉ dán cạnh cắt thừa nhỏ), Điện
+>    nước 5% (tạm — chưa có số kiểm chứng riêng, dây/ống cắt thừa),
+>    Khác 0% (không có căn cứ). Tất cả sửa được từng dòng BOM; các giá
+>    trị theo ứng dụng (tủ bếp 15%, cửa 18%, CNC 30%) người soạn sửa
+>    tay, app không tự đoán từ tên nhóm hạng mục.

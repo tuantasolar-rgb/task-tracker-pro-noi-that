@@ -25,16 +25,27 @@ public sealed class WebApi : IDisposable
     // WebApi không giữ AppDb nên không tự tạo được. Khi chưa được truyền, endpoint kho
     // trả 503 tiếng Việt thay vì 500 thô.
     private readonly InventoryService? _inventory;
+    // V2: 4 service báo giá/hợp đồng/BOM/Gantt do app desktop truyền vào (như trên).
+    // Khi chưa được truyền, endpoint V2 tương ứng trả 503 tiếng Việt thay vì 500 thô.
+    private readonly QuoteService? _quotes;
+    private readonly BomService? _bom;
+    private readonly ContractService? _contracts;
+    private readonly GanttService? _gantt;
     private HttpListener? _listener;
     private CancellationTokenSource? _cts;
 
-    public WebApi(TaskService svc, PhotoService photos, string webRoot, DashboardService? dashboard = null, InventoryService? inventory = null)
+    public WebApi(TaskService svc, PhotoService photos, string webRoot, DashboardService? dashboard = null, InventoryService? inventory = null,
+        QuoteService? quotes = null, BomService? bom = null, ContractService? contracts = null, GanttService? gantt = null)
     {
         _svc = svc;
         _photos = photos;
         _webRoot = webRoot;
         _dashboard = dashboard;
         _inventory = inventory;
+        _quotes = quotes;
+        _bom = bom;
+        _contracts = contracts;
+        _gantt = gantt;
     }
 
     public void Start(string prefix = "http://localhost:8080/")
@@ -121,10 +132,10 @@ public sealed class WebApi : IDisposable
         return string.IsNullOrWhiteSpace(text) ? default : JsonDocument.Parse(text).RootElement;
     }
 
-    /// <summary>Mã việc từ URL — sai định dạng thì lỗi nghiệp vụ 400 tiếng Việt, không phải 500 thô (O6).</summary>
-    private static long ParseId(string s)
+    /// <summary>Mã từ URL — sai định dạng thì lỗi nghiệp vụ 400 tiếng Việt, không phải 500 thô (O6).</summary>
+    private static long ParseId(string s, string label = "Mã việc")
     {
-        if (!long.TryParse(s, out var id)) throw new RuleException("Mã việc không hợp lệ.");
+        if (!long.TryParse(s, out var id)) throw new RuleException($"{label} không hợp lệ.");
         return id;
     }
 
@@ -206,6 +217,105 @@ public sealed class WebApi : IDisposable
         materialSummary = new { proposed = d.MaterialProposed, approved = d.MaterialApproved, shortage = d.MaterialShortage },
     };
 
+    // ---------- V2: báo giá/hợp đồng/BOM/Gantt trên Web — CHỈ XEM ----------
+
+    /// <summary>V2: người xem trên Web (từ ?userId=, như /today và /dashboard) — sai định dạng thì 400 tiếng Việt.</summary>
+    private User ParseViewer(HttpListenerRequest req)
+    {
+        var q = req.QueryString["userId"];
+        if (q is null) return _svc.CurrentUser;
+        if (!long.TryParse(q, out var userId)) throw new RuleException("Mã người dùng không hợp lệ.");
+        return _svc.ListUsers().FirstOrDefault(u => u.Id == userId) ?? _svc.CurrentUser;
+    }
+
+    /// <summary>V2: báo giá/hợp đồng/BOM chỉ Quản lý (thợ không thấy giá/BOM/hợp đồng — ẩn hẳn trên Web UI,
+    /// API chặn 403 làm backstop). Trả false + đã gửi 403 khi không phải Quản lý.</summary>
+    private static bool RequireManagerViewer(HttpListenerResponse res, User viewer)
+    {
+        if (viewer.Role == Role.QuanLy) return true;
+        SendJson(res, 403, new { error = "Chỉ Quản lý mới xem được báo giá, hợp đồng và định mức vật tư." });
+        return false;
+    }
+
+    /// <summary>V2: service chưa được app desktop truyền vào thì 503 tiếng Việt (như dashboard/kho).</summary>
+    private bool NeedQuotes(HttpListenerResponse res)
+    {
+        if (_quotes is not null) return true;
+        SendJson(res, 503, new { error = "Báo giá chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ báo giá." });
+        return false;
+    }
+
+    private bool NeedBom(HttpListenerResponse res)
+    {
+        if (_bom is not null && _quotes is not null) return true;
+        SendJson(res, 503, new { error = "Định mức vật tư chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ báo giá." });
+        return false;
+    }
+
+    private bool NeedContracts(HttpListenerResponse res)
+    {
+        if (_contracts is not null) return true;
+        SendJson(res, 503, new { error = "Hợp đồng chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ hợp đồng." });
+        return false;
+    }
+
+    private bool NeedGantt(HttpListenerResponse res)
+    {
+        if (_gantt is not null) return true;
+        SendJson(res, 503, new { error = "Gantt chưa sẵn sàng — app desktop chưa khởi tạo dịch vụ Gantt." });
+        return false;
+    }
+
+    private object QuoteJson(Quote q) => new
+    {
+        q.Id, q.Code, q.CustomerName, q.CustomerPhone, q.CustomerAddress, q.ProjectName,
+        quoteDate = q.QuoteDate.ToString("dd/MM/yyyy"),
+        validUntil = q.ValidUntil.ToString("dd/MM/yyyy"),
+        q.ValidDays, vatPercent = q.VatPercent, depositPercent = q.DepositPercent,
+        q.DiscountPercent, q.DiscountAmount, q.TermsText, q.Exclusions, q.ExtraUnitPriceNote,
+        status = QuoteStatusNames.NameOf(q.Status), statusId = (int)q.Status,
+        isExpired = q.IsExpired, hasProject = q.ProjectId is not null, projectId = q.ProjectId,
+        grandTotal = _quotes!.ComputeTotals(q.Id).GrandTotal,
+        dealId = q.DealId,
+    };
+
+    private object QuoteDetailJson(QuoteDetail d)
+    {
+        var contract = _contracts?.GetContractByQuoteId(d.Quote.Id);
+        return new
+        {
+            quote = QuoteJson(d.Quote),
+            deal = new
+            {
+                d.Deal.Id, d.Deal.CustomerName, d.Deal.ProjectName,
+                stage = DealStageNames.NameOf(d.Deal.Stage), stageId = (int)d.Deal.Stage
+            },
+            groups = d.Groups.Select(g => new
+            {
+                g.Id, g.Name, step = TemplateStepNames.NameOf(g.Step), stepId = (int)g.Step, g.Order
+            }),
+            items = d.Items.Select(i => new
+            {
+                i.Id, i.GroupId, i.Description, i.Quantity, i.Unit, i.UnitPrice,
+                type = QuoteItemTypeNames.NameOf(i.Type), typeId = (int)i.Type, amount = i.Amount, i.Order
+            }),
+            totals = new
+            {
+                subtotal = d.Totals.Subtotal, discount = d.Totals.Discount, vat = d.Totals.Vat, grandTotal = d.Totals.GrandTotal,
+                groupTotals = d.Totals.GroupTotals.Select(gt => new
+                {
+                    gt.GroupId, gt.Name, materialTotal = gt.MaterialTotal, laborTotal = gt.LaborTotal, total = gt.Total
+                })
+            },
+            history = d.History.Select(h => new
+            {
+                from = QuoteStatusNames.NameOf(h.FromStatus), to = QuoteStatusNames.NameOf(h.ToStatus),
+                by = _svc.UserName(h.ChangedById), at = h.ChangedAtUtc.ToString("dd/MM/yyyy HH:mm"), h.Reason
+            }),
+            contract = contract is null ? null : new { contract.Id, contract.Code },
+        };
+    }
+
     private void HandleApi(HttpListenerContext ctx)
     {
         var req = ctx.Request;
@@ -242,7 +352,9 @@ public sealed class WebApi : IDisposable
             {
                 by = _svc.UserName(a.ApproverId), approved = a.Approved, a.Reason,
                 at = a.DecidedAtUtc.ToString("dd/MM/yyyy HH:mm")
-            })
+            }),
+            // V2-7: có biên bản nghiệm thu (khách đã xác nhận) thì Web hiện nút tải PDF biên bản (chỉ Quản lý).
+            hasAcceptance = _svc.GetAcceptance(t.Id) is not null,
         };
 
         switch (seg)
@@ -456,6 +568,209 @@ public sealed class WebApi : IDisposable
                         createdBy = x.CreatedByName, note = x.Slip.Note, stockAfter = x.StockAfter
                     })
                 });
+                return;
+            }
+            // ---------- V2: báo giá/hợp đồng/BOM/Gantt trên Web — CHỈ XEM, không tạo/sửa ----------
+            case ["quotes"]:
+            {
+                if (!NeedQuotes(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var filter = new QuoteFilter
+                {
+                    Status = Enum.TryParse<QuoteStatus>(req.QueryString["status"], true, out var st) ? st : null,
+                    Search = req.QueryString["search"],
+                };
+                var list = _quotes!.ListQuotes(filter);
+                SendJson(res, 200, new { total = list.Count, items = list.Select(QuoteJson) });
+                return;
+            }
+            case ["quotes", var idStr, "pdf"]:
+            {
+                if (!NeedQuotes(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var detail = _quotes!.GetQuoteDetail(ParseId(idStr, "Mã báo giá"));
+                var pdf = QuotePdfWriter.Build(detail.Quote, detail.Groups, detail.Items, detail.Totals, _svc.Settings, DateTime.Now);
+                res.StatusCode = 200;
+                res.ContentType = "application/pdf";
+                res.AddHeader("Content-Disposition", $"attachment; filename={detail.Quote.Code}.pdf");
+                res.ContentLength64 = pdf.Length;
+                res.OutputStream.Write(pdf, 0, pdf.Length);
+                res.Close();
+                return;
+            }
+            case ["quotes", var idStr, "bom"]:
+            {
+                if (!NeedBom(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var id = ParseId(idStr, "Mã báo giá");
+                var quote = _quotes!.GetQuote(id) ?? throw new RuleException("Báo giá không tồn tại.");
+                var lines = _bom!.ListBomLines(id);
+                var needs = _bom.NeedsSummary(id);
+                SendJson(res, 200, new
+                {
+                    quote = QuoteJson(quote),
+                    lines = lines.Select(l => new
+                    {
+                        l.Id, l.QuoteItemId, materialId = l.MaterialId,
+                        material = _inventory?.GetMaterial(l.MaterialId)?.Name ?? $"Vật tư #{l.MaterialId}",
+                        l.NetQty, l.WastePercent, normQty = l.NormQty, l.Unit, l.UnitPrice, amount = l.Amount,
+                        sheetHint = SheetSizes.Hint(l.NormQty, l.Unit)
+                    }),
+                    needs = needs.Select(n => new
+                    {
+                        materialId = n.Material.Id, name = n.Material.Name, unit = n.Material.Unit,
+                        totalRequired = n.TotalRequired, stock = n.Stock, shortfall = n.Shortfall,
+                        enough = n.Shortfall <= 0
+                    })
+                });
+                return;
+            }
+            case ["quotes", var idStr]:
+            {
+                if (!NeedQuotes(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                SendJson(res, 200, QuoteDetailJson(_quotes!.GetQuoteDetail(ParseId(idStr, "Mã báo giá"))));
+                return;
+            }
+            case ["deals"]:
+            {
+                if (!NeedQuotes(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var deals = _quotes!.ListDeals(new DealFilter
+                {
+                    Stage = Enum.TryParse<DealStage>(req.QueryString["stage"], true, out var st) ? st : null,
+                    Search = req.QueryString["search"],
+                });
+                SendJson(res, 200, deals.Select(x => new
+                {
+                    id = x.Deal.Id, customer = x.Deal.CustomerName, phone = x.Deal.CustomerPhone,
+                    project = x.Deal.ProjectName, stage = DealStageNames.NameOf(x.Deal.Stage), stageId = (int)x.Deal.Stage,
+                    daysInStage = x.DaysInStage,
+                    quote = x.LatestQuote is null ? null : new
+                    {
+                        id = x.LatestQuote.Id, code = x.LatestQuote.Code,
+                        status = QuoteStatusNames.NameOf(x.LatestQuote.Status), statusId = (int)x.LatestQuote.Status,
+                        grandTotal = _quotes.ComputeTotals(x.LatestQuote.Id).GrandTotal
+                    }
+                }));
+                return;
+            }
+            case ["contracts"]:
+            {
+                if (!NeedContracts(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                SendJson(res, 200, _contracts!.ListContracts().Select(x => new
+                {
+                    id = x.Contract.Id, code = x.Contract.Code, customer = x.Contract.CustomerName, project = x.Contract.ProjectName,
+                    totalValue = x.Contract.TotalValue,
+                    signDate = x.Contract.SignDate?.ToString("dd/MM/yyyy"),
+                    status = ContractStatusNames.NameOf(x.Contract.Status), statusId = (int)x.Contract.Status,
+                    cancelReason = x.Contract.CancelReason,
+                    paidTotal = x.PaidTotal, remainingTotal = x.RemainingTotal,
+                    nextDueDate = x.NextDueDate?.ToString("dd/MM/yyyy")
+                }));
+                return;
+            }
+            case ["contracts", var idStr]:
+            {
+                if (!NeedContracts(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var c = _contracts!.GetContract(ParseId(idStr, "Mã hợp đồng")) ?? throw new RuleException("Hợp đồng không tồn tại.");
+                var quote = _quotes?.GetQuote(c.QuoteId);
+                var installments = _contracts.ListInstallments(c.Id);
+                var attachments = _contracts.ListAttachments(c.Id);
+                SendJson(res, 200, new
+                {
+                    id = c.Id, code = c.Code, quoteId = c.QuoteId,
+                    quoteCode = quote?.Code, customer = c.CustomerName, project = c.ProjectName,
+                    totalValue = c.TotalValue, signDate = c.SignDate?.ToString("dd/MM/yyyy"),
+                    status = ContractStatusNames.NameOf(c.Status), statusId = (int)c.Status,
+                    cancelReason = c.CancelReason,
+                    paidTotal = installments.Where(i => i.Status == InstallmentStatus.DaThu).Sum(i => i.Amount),
+                    remainingTotal = installments.Where(i => i.Status == InstallmentStatus.ChuaThu).Sum(i => i.Amount),
+                    installments = installments.Select(i => new
+                    {
+                        i.Id, i.Order, i.Amount, dueDate = i.DueDate.ToString("dd/MM/yyyy"),
+                        status = InstallmentStatusNames.NameOf(i.Status), statusId = (int)i.Status,
+                        paidAt = i.PaidAtUtc?.ToString("dd/MM/yyyy HH:mm"), paymentMethod = i.PaymentMethod
+                    }),
+                    attachments = attachments.Select(a => new
+                    {
+                        a.Id, a.FileName, fileSize = a.FileSizeBytes,
+                        url = "/photos/" + a.RelativePath.Replace(Path.DirectorySeparatorChar, '/'),
+                        uploadedAt = a.UploadedAtUtc.ToString("dd/MM/yyyy HH:mm"), uploadedBy = _svc.UserName(a.UploadedById)
+                    })
+                });
+                return;
+            }
+            case ["contracts", var idStr, "pdf"]:
+            {
+                // V2: tải PDF hợp đồng trên Web (chỉ xem — cùng file như nút "Xuất hợp đồng (PDF)" trên desktop).
+                if (!NeedContracts(res)) return;
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var c = _contracts!.GetContract(ParseId(idStr, "Mã hợp đồng")) ?? throw new RuleException("Hợp đồng không tồn tại.");
+                var quote = _quotes?.GetQuote(c.QuoteId) ?? throw new RuleException("Báo giá gốc không tồn tại.");
+                var pdf = ContractPdfWriter.Build(c, quote, _contracts.ListInstallments(c.Id), _svc.Settings, DateTime.Now);
+                res.StatusCode = 200;
+                res.ContentType = "application/pdf";
+                res.AddHeader("Content-Disposition", $"attachment; filename={c.Code}.pdf");
+                res.ContentLength64 = pdf.Length;
+                res.OutputStream.Write(pdf, 0, pdf.Length);
+                res.Close();
+                return;
+            }
+            case ["gantt"]:
+            {
+                if (!NeedGantt(res)) return;
+                var viewer = ParseViewer(req);
+                if (!long.TryParse(req.QueryString["projectId"], out var projectId))
+                    throw new RuleException("Thiếu mã dự án (projectId).");
+                var project = _svc.GetProject(projectId) ?? throw new RuleException("Dự án không tồn tại.");
+                var rows = _gantt!.GetGantt(projectId);
+                // Thợ chỉ thấy việc mình tham gia (như VisibleToUserId ở /tasks); Quản lý thấy tất cả.
+                if (viewer.Role != Role.QuanLy)
+                    rows = rows.Where(r => r.Task.AssigneeId == viewer.Id || r.Task.AssignerId == viewer.Id || r.Task.SupporterId == viewer.Id).ToList();
+                SendJson(res, 200, new
+                {
+                    project = new { project.Id, project.Code, project.Name, project.Customer },
+                    hasBaseline = _gantt.HasBaseline(projectId),
+                    rows = rows.Select(r => new
+                    {
+                        taskId = r.Task.Id, code = r.Task.Code, title = r.Task.Title,
+                        stage = StageNames.NameOf(r.Task.Stage), stageId = (int)r.Task.Stage,
+                        assignee = _svc.UserName(r.Task.AssigneeId),
+                        baselineStart = r.BaselineStart?.ToString("dd/MM/yyyy"),
+                        baselineEnd = r.BaselineEnd?.ToString("dd/MM/yyyy"),
+                        dueDate = r.Task.DueDate.ToString("dd/MM/yyyy"),
+                        actualPercent = r.ActualPercent, plannedPercent = r.PlannedPercent,
+                        flag = GanttFlagNames.NameOf(r.Flag), flagId = (int)r.Flag
+                    })
+                });
+                return;
+            }
+            case ["tasks", var idStr, "acceptance.pdf"]:
+            {
+                var viewer = ParseViewer(req);
+                if (!RequireManagerViewer(res, viewer)) return;
+                var t = _svc.GetTask(ParseId(idStr)) ?? throw new RuleException("Việc không tồn tại.");
+                var acc = _svc.GetAcceptance(t.Id) ?? throw new RuleException("Việc này chưa có biên bản nghiệm thu — quản lý ghi nhận khách xác nhận trước.");
+                var project = _svc.GetProject(t.ProjectId) ?? throw new RuleException("Dự án không tồn tại.");
+                var pdf = AcceptancePdfWriter.Build(project, t, _svc.ListChecklist(t.Id), _svc.ListPhotos(t.Id),
+                    acc, _svc.UserName(acc.ConfirmedByManagerId), DateTime.Now);
+                res.StatusCode = 200;
+                res.ContentType = "application/pdf";
+                res.AddHeader("Content-Disposition", $"attachment; filename=bien-ban-nghiem-thu-{t.Code}.pdf");
+                res.ContentLength64 = pdf.Length;
+                res.OutputStream.Write(pdf, 0, pdf.Length);
+                res.Close();
                 return;
             }
             default:

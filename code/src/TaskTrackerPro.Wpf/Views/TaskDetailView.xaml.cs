@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using TaskTrackerPro.Core;
 
 namespace TaskTrackerPro.Wpf.Views;
@@ -164,6 +165,41 @@ public partial class TaskDetailView : UserControl, IRefreshable
             ap.Children.Add(new TextBlock { Text = "Nghiệm thu", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
             foreach (var a in svc.ListApprovals(t.Id))
                 ap.Children.Add(new TextBlock { Text = $"{(a.Approved ? "Duyệt" : "Trả lại sửa")} — {svc.UserName(a.ApproverId)} · {a.DecidedAtUtc:dd/MM/yyyy HH:mm}" + (string.IsNullOrWhiteSpace(a.Reason) ? "" : $" · Lý do: {a.Reason}"), FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            // V2-7: nhóm "Khách hàng xác nhận" — quản lý bấm cùng khách tại hiện trường
+            // (khách không có tài khoản app, không tự bấm trên Web). Tên + SĐT mặc định lấy
+            // từ báo giá/dự án, sửa được tay. 1 việc 1 biên bản — ghi lại thì cập nhật bản cũ.
+            var quote = AppState.Quotes?.GetQuoteByProjectId(t.ProjectId);
+            var acc = svc.GetAcceptance(t.Id);
+            var custName = acc?.CustomerName ?? quote?.CustomerName ?? svc.GetProject(t.ProjectId)?.Customer ?? "";
+            var custPhone = acc?.CustomerPhone ?? quote?.CustomerPhone ?? "";
+            ap.Children.Add(new TextBlock { Text = "Khách hàng xác nhận", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 12, 0, 8) });
+            ap.Children.Add(new TextBlock { Text = "Tên khách hàng:", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+            var accNameBox = new TextBox { Text = custName, Margin = new Thickness(0, 0, 0, 8) };
+            ap.Children.Add(accNameBox);
+            ap.Children.Add(new TextBlock { Text = "Số điện thoại:", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+            var accPhoneBox = new TextBox { Text = custPhone, Margin = new Thickness(0, 0, 0, 8) };
+            ap.Children.Add(accPhoneBox);
+            if (acc is not null)
+            {
+                ap.Children.Add(new TextBlock
+                {
+                    Text = $"Đã xác nhận: {acc.CustomerName} lúc {acc.ConfirmedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} — quản lý {svc.UserName(acc.ConfirmedByManagerId)} ghi nhận cùng khách tại hiện trường.",
+                    FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+                });
+                ap.Children.Add(ViewHelper.ActionButton("Xuất biên bản nghiệm thu (PDF)", () => ExportAcceptancePdf(t, acc)));
+            }
+            else if (t.Status == WorkTaskStatus.ChoNghiemThu && svc.CurrentUser.Role != Role.Tho)
+            {
+                ap.Children.Add(ViewHelper.ActionButton("Khách đã xác nhận", () => ViewHelper.Run(() =>
+                {
+                    svc.RecordAcceptance(t.Id, accNameBox.Text, accPhoneBox.Text);
+                    AppState.MarkSaved(); Refresh();
+                }), primary: true));
+            }
+            else
+            {
+                ap.Children.Add(new TextBlock { Text = "Chưa ghi nhận khách xác nhận.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+            }
             if (t.Status == WorkTaskStatus.ChoNghiemThu)
             {
                 var reasonBox = new TextBox { Margin = new Thickness(0, 8, 0, 8) };
@@ -194,6 +230,23 @@ public partial class TaskDetailView : UserControl, IRefreshable
         BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
         Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 16), Child = inner
     };
+
+    /// <summary>V2-7: xuất biên bản nghiệm thu PDF (viết tay theo pattern DashboardPdfWriter).
+    /// Có giá trị làm bằng chứng theo Luật Giao dịch điện tử 2023 (Điều 8, 11); không GPS/ID
+    /// thiết bị, không chữ ký gõ tên/ảnh dán. Ảnh liệt kê theo tên/loại/giờ (PDF không nhúng được ảnh).</summary>
+    private static void ExportAcceptancePdf(WorkTask t, Acceptance acc)
+    {
+        var dlg = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = $"bien-ban-nghiem-thu-{t.Code}.pdf" };
+        if (dlg.ShowDialog() != true) return;
+        ViewHelper.Run(() =>
+        {
+            var svc = AppState.Tasks;
+            var project = svc.GetProject(t.ProjectId)!;
+            File.WriteAllBytes(dlg.FileName, AcceptancePdfWriter.Build(project, t, svc.ListChecklist(t.Id), svc.ListPhotos(t.Id),
+                acc, svc.UserName(acc.ConfirmedByManagerId), DateTime.Now));
+            MessageBox.Show("Đã xuất biên bản nghiệm thu ra:\n" + dlg.FileName, "Nghiệm thu", MessageBoxButton.OK, MessageBoxImage.Information);
+        });
+    }
 
     private static StackPanel Section(string title, IEnumerable<string> lines)
     {

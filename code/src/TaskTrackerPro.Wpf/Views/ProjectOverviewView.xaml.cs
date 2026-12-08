@@ -90,7 +90,11 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
         if (dlg.ShowDialog() != true) return;
         ViewHelper.Run(() =>
         {
-            var p = AppState.Tasks.AddProject(dlg.ProjectName, dlg.Customer, dlg.Address, dlg.Start, dlg.End, dlg.Manager);
+            // V2-7: chọn mẫu "Nội thất 5 bước" thì tạo sẵn 5 việc + checklist mặc định
+            // (không gán ngày — quản lý đặt ngày trong S4/Gantt), ngược lại tạo dự án trống.
+            var p = dlg.UseTemplate
+                ? AppState.Tasks.CreateProjectFromTemplate(dlg.ProjectName, dlg.Customer, dlg.Address, dlg.Start, dlg.End, dlg.Manager)
+                : AppState.Tasks.AddProject(dlg.ProjectName, dlg.Customer, dlg.Address, dlg.Start, dlg.End, dlg.Manager);
             AppState.MarkSaved();
             Refresh(p.Id);
         });
@@ -133,7 +137,11 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
     }
 }
 
-/// <summary>Hộp tạo dự án nhanh: tên + khách hàng + địa chỉ + ngày + người phụ trách.</summary>
+/// <summary>Hộp tạo dự án nhanh: tên + khách hàng + địa chỉ + ngày + người phụ trách.
+/// V2-7: khi tạo mới (không phải sửa) có thêm ô "Chọn mẫu dự án" — chọn "Nội thất 5 bước"
+/// thì tạo sẵn 5 việc theo 5 bước + checklist mặc định, KHÔNG gán ngày.
+/// LƯU Ý NHÃN MÀN: thiết kế V2-7 viết "khi tạo dự án mới ở S5" nhưng trong code thật,
+/// tạo dự án nằm ở S4 (hộp này) còn S5 là tạo/sửa việc — ô mẫu đặt ở đây cho đúng chỗ.</summary>
 public sealed class ProjectCreateDialog : Window
 {
     public string ProjectName { get; private set; } = "";
@@ -142,6 +150,8 @@ public sealed class ProjectCreateDialog : Window
     public string Manager { get; private set; } = "";
     public DateOnly? Start { get; private set; }
     public DateOnly? End { get; private set; }
+    /// <summary>V2-7: true = tạo dự án từ mẫu "Nội thất 5 bước". Chỉ có khi tạo mới.</summary>
+    public bool UseTemplate { get; private set; }
 
     public ProjectCreateDialog(Project? existing = null)
     {
@@ -160,11 +170,22 @@ public sealed class ProjectCreateDialog : Window
         var custBox = AddField("Khách hàng", existing?.Customer ?? "");
         var addrBox = AddField("Địa chỉ công trình", existing?.Address ?? "");
         var mgrBox = AddField("Người phụ trách", existing?.Manager ?? "");
+        ComboBox? templateBox = null;
+        if (existing is null)
+        {
+            stack.Children.Add(new TextBlock { Text = "Chọn mẫu dự án", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4) });
+            templateBox = new ComboBox { Margin = new Thickness(0, 0, 0, 12) };
+            templateBox.Items.Add(new ComboBoxItem { Content = "Trống — tự tạo việc sau" });
+            templateBox.Items.Add(new ComboBoxItem { Content = "Nội thất 5 bước (Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu)" });
+            templateBox.SelectedIndex = 0;
+            stack.Children.Add(templateBox);
+        }
         var save = new Button { Content = existing is null ? "Lưu dự án" : "Lưu thay đổi", Style = (Style)Application.Current.Resources["PrimaryButton"] };
         save.Click += (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(nameBox.Text)) { MessageBox.Show("Tên dự án không được để trống."); return; }
             ProjectName = nameBox.Text; Customer = custBox.Text; Address = addrBox.Text; Manager = mgrBox.Text;
+            UseTemplate = templateBox?.SelectedIndex == 1;
             DialogResult = true;
         };
         stack.Children.Add(save);

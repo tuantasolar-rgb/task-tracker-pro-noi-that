@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v1.3.0
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.0
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v1.3.0.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v2.0.0.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -56,6 +56,48 @@ phục bản cũ.
 - Thợ xem Dashboard trên điện thoại trong phạm vi quyền của mình; Quản lý thấy
   toàn bộ.
 
+## Kho (mới ở v1.3.0)
+
+- Màn Kho (S8) ở sidebar (sau "Dự án"): danh mục vật tư + tồn kho tự động
+  (tồn đầu + nhập − xuất), cảnh báo Hết hàng / Nguy cấp / Tồn thấp theo mức
+  đã đặt cho từng vật tư.
+- Màn Phiếu kho (S9) + Tạo phiếu (S10): phiếu nhập (NK-000001) và phiếu xuất
+  (XK-000001), 1 phiếu = 1 vật tư; phiếu đã lưu không sửa/xóa, điều chỉnh bằng
+  phiếu ngược; chặn cứng xuất quá tồn.
+- Màn Kho có nút "Import Excel" để nhập danh mục vật tư từ file Excel
+  (tối đa 2.000 dòng/lần; dòng lỗi bị bỏ qua kèm lý do, dòng đúng vẫn nhập).
+- Danh sách "Cần mua" ở màn Kho gom các vật tư báo thiếu: hiện cả thiếu một
+  phần với số còn thiếu (tổng cần − tồn).
+- Chỉ Quản lý tạo/sửa vật tư và phiếu kho; thợ chỉ xem kho trên Web.
+
+## Báo giá / Hợp đồng (mới ở v2.0.0)
+
+- Màn Báo giá (S11) ở sidebar (sau "Phiếu kho"): danh sách báo giá + chế độ
+  xem pipeline bán hàng 5 cột (Tư vấn → Khảo sát → Báo giá → Ký hợp đồng →
+  Bàn giao), kéo-thả đổi giai đoạn; gửi báo giá thì thương vụ tự sang cột
+  "Báo giá", khách duyệt thì tự sang "Ký hợp đồng".
+- Màn Soạn báo giá (S12, vào từ S11): hạng mục theo nhóm có tổng nhóm,
+  chiết khấu + VAT (mặc định 10%) + tổng cộng tự tính, tự động lưu nháp,
+  xuất PDF/Excel; nút chính theo trạng thái (Nháp → "Gửi báo giá",
+  Đã gửi → "Xuất PDF", Đã duyệt → "Tạo dự án").
+- Màn Định mức vật tư (S13, vào từ S12): bảng định mức theo hạng mục báo giá,
+  % hao hụt mặc định theo nhóm vật tư (sửa được từng dòng), gợi ý đổi tấm,
+  khối Nhu cầu mua cuối màn.
+- Màn Hợp đồng (S14) ở sidebar: hợp đồng tạo từ báo giá đã duyệt (tối đa
+  1 hợp đồng/báo giá, mã HD-000001), lịch thanh toán theo đợt (đặt cọc
+  mặc định 50%), đính kèm ảnh/scan hợp đồng đã ký.
+- Màn Gantt (S15) ở sidebar (sau "Bảng tiến độ"): tiến độ thực tế so với kế
+  hoạch đã chốt (nút "Chốt kế hoạch"), cờ Trễ khi thực tế chậm hơn kế hoạch
+  trên 10 điểm phần trăm.
+- Nghiệm thu trong app: việc ở trạng thái Chờ nghiệm thu có nhóm "Khách hàng
+  xác nhận" ở màn Chi tiết việc — quản lý bấm cùng khách tại hiện trường,
+  sau đó xuất biên bản nghiệm thu (PDF).
+- Mẫu dự án 5 bước: khi tạo dự án mới, chọn mẫu "Nội thất 5 bước" để tạo sẵn
+  5 việc (Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu) kèm checklist
+  mặc định.
+- Báo giá/hợp đồng/BOM chỉ Quản lý thấy (thợ không thấy giá/BOM/hợp đồng);
+  trên Web chỉ xem, mọi thao tác tạo/sửa làm trên app desktop.
+
 ## Web cho thợ trên điện thoại
 
 - App tự mở Web thợ ở `http://localhost:8080/` trên máy tính.
@@ -71,7 +113,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v1.3.0)
+## Giới hạn đã biết (v2.0.0)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng
@@ -82,7 +124,7 @@ phục bản cũ.
 2. **Chưa duyệt được nghiệm thu trên Web:** giám sát muốn duyệt phải dùng app desktop (O5, chờ chốt).
 3. **Giám sát tự duyệt được việc của chính mình** (O1, chờ chốt); **thợ kéo-thả Kanban sẽ báo lỗi**
    vì chỉ người giao/quản lý mới được đổi giai đoạn (O2, chờ chốt).
-4. **Chưa kiểm chứng trên Windows thật:** toàn bộ giao diện WPF 8 màn bằng mắt, in/PDF,
+4. **Chưa kiểm chứng trên Windows thật:** toàn bộ giao diện WPF 16 màn bằng mắt, in/PDF,
    chọn + nén ảnh, khôi phục sao lưu đầu-cuối, shortcut thật, gỡ cài đặt thật — nhờ
    Chủ tịch cài thử và báo lại hành vi thực tế.
 

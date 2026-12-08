@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v1.3.0.exe — v1.3.0 (bản Inno Setup, 07/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.0.exe — v2.0.0 (bản Inno Setup, 08/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v1.3.0 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v1.3.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v2.0.0 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v2.0.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v1.3.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v2.0.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,14 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 2.0.0 (08/12/2026 — V2 báo giá / hợp đồng pha 1)
+
+- **V2 báo giá/hợp đồng pha 1 (QuoteService + ContractService + BomService + GanttService + 5 màn S11–S15):** báo giá BG-000001 (VAT mặc định 10%, hiệu lực 30 ngày, đặt cọc 50%), pipeline bán hàng 5 cột kéo-thả, soạn báo giá 4 nhóm thu gọn + tự lưu nháp + xuất PDF (viết tay) / Excel (ClosedXML đã có), BOM với % hao hụt mặc định theo nhóm vật tư (Gỗ 10, Phụ kiện 0, Sơn 4, Keo 5 TẠM, Điện nước 5 TẠM, Khác 0), hợp đồng HD-000001 (tối đa 1/báo giá, lịch thanh toán theo đợt), Gantt 2 thanh kế hoạch/thực tế + cờ Trễ 10 điểm phần trăm, tạo dự án từ báo giá duyệt trong 1 transaction + tự sinh phiếu XK, nghiệm thu trong app + biên bản PDF, mẫu dự án 5 bước. Sidebar 11 mục; Web chỉ xem; quyền báo giá/hợp đồng/BOM chỉ Quản lý/Admin.
+- **Đổi quy tắc "Cần mua" (quyết Giám đốc 08/12, theo V2-4):** hiện cả thiếu một phần với số còn thiếu = tổng cần − tồn; chỉ loại khi tồn ≥ tổng cần (trước đây bỏ qua mọi vật tư còn tồn > 0).
+- **Sửa F1 + F2 + Q1 theo kiểm thử độc lập V2:** F1 — nhóm (1) của S12 vẽ thêm lịch sử đổi trạng thái + thông tin công ty; F2 — bỏ "+ 1" ở 5 chỗ hiện số đợt (DB lưu Order 1-based); Q1 — nhân bản báo giá sao y cả BOM, ánh xạ lại theo hạng mục mới.
+- **Test:** SmokeTest 263/263 (mục 17 V2: +103 check), DashboardWebProbe 27/27, WpfSmokeTest build 0/0 (14 check, gồm 5 check màn V2 + 2 check mới F1/F2 — chạy thật lần đầu trên CI bản này). Kiểm thử độc lập kết luận ĐẠT sau kiểm lại nhanh (§8 báo cáo V2), probe độc lập 57/57.
+- **HUONG-DAN (D1):** thêm mục Kho (V1.3) + mục Báo giá/Hợp đồng (V2); số màn hình 16 (S0–S15).
 
 ## ĐÃ SỬA ở 1.3.0 (07/12/2026 — kho pha 1: danh mục + phiếu nhập/xuất + tồn tự động)
 

@@ -45,6 +45,32 @@ public partial class SettingsView : UserControl, IRefreshable
             (s.LastBackupAtUtc is null ? "chưa sao lưu lần nào" : s.LastBackupAtUtc.Value.ToString("dd/MM/yyyy HH:mm") + " UTC")));
         Body.Children.Add(Card(general));
 
+        // 1b. V2: Thông tin công ty — in đầu báo giá/hợp đồng khi xuất PDF.
+        // Trống thì PDF hiện "Chưa nhập thông tin công ty — vào Cài đặt", không tự bịa.
+        var company = new StackPanel();
+        company.Children.Add(GroupTitle("Thông tin công ty"));
+        company.Children.Add(Info("In ở đầu báo giá/hợp đồng khi xuất PDF/Excel. Để trống thì PDF hiện câu “Chưa nhập thông tin công ty — vào Cài đặt”."));
+        var companyNameBox = new TextBox { Text = s.CompanyName, Margin = new Thickness(0, 8, 0, 4) };
+        var companyAddressBox = new TextBox { Text = s.CompanyAddress, Margin = new Thickness(0, 0, 0, 4) };
+        var companyContactBox = new TextBox { Text = s.CompanyContact, Margin = new Thickness(0, 0, 0, 8) };
+        company.Children.Add(new TextBlock { Text = "Tên công ty:", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+        company.Children.Add(companyNameBox);
+        company.Children.Add(new TextBlock { Text = "Địa chỉ:", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+        company.Children.Add(companyAddressBox);
+        company.Children.Add(new TextBlock { Text = "Liên hệ (điện thoại/email):", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+        company.Children.Add(companyContactBox);
+        company.Children.Add(ViewHelper.ActionButton("Lưu thông tin công ty", () => ViewHelper.Run(() =>
+        {
+            s.CompanyName = companyNameBox.Text.Trim();
+            s.CompanyAddress = companyAddressBox.Text.Trim();
+            s.CompanyContact = companyContactBox.Text.Trim();
+            svc.SaveSettings(s);
+            AppState.MarkSaved();
+            MessageBox.Show("Đã lưu thông tin công ty.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+            Refresh();
+        })));
+        Body.Children.Add(Card(company));
+
         // 2. Người dùng & quyền
         var users = new StackPanel();
         users.Children.Add(GroupTitle("Người dùng & quyền"));

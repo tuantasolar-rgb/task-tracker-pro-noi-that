@@ -23,6 +23,7 @@ public partial class TaskEditView : UserControl, IRefreshable
     private ComboBox _stageBox = new();
     private TextBox _descBox = new();
     private TextBox _stepsBox = new();
+    private ComboBox _templateBox = new();
 
     public TaskEditView() => InitializeComponent();
 
@@ -72,6 +73,25 @@ public partial class TaskEditView : UserControl, IRefreshable
             _stepsBox = FieldText("Checklist mẫu — mỗi bước 1 dòng (tùy chọn)", "");
             _stepsBox.Height = 96;
             _stepsBox.AcceptsReturn = true;
+            // V2-7: "Dùng mẫu việc" — chọn 1 trong 5 mẫu theo từng bước thì điền checklist
+            // mặc định vào ô bước + đặt giai đoạn theo bước đó. Chỉ khi tạo việc mới (không sửa).
+            if (task is null)
+            {
+                _templateBox = FieldCombo("Dùng mẫu việc (tùy chọn — chọn mẫu thì điền checklist + giai đoạn)");
+                _templateBox.Items.Add(new ComboBoxItem { Content = "— Không dùng mẫu —", Tag = null });
+                foreach (var (step, checklist) in TemplateSteps.All)
+                    _templateBox.Items.Add(new ComboBoxItem { Content = $"{TemplateStepNames.NameOf(step)} ({checklist.Length} bước)", Tag = step });
+                _templateBox.SelectedIndex = 0;
+                _templateBox.SelectionChanged += (_, _) =>
+                {
+                    if (_templateBox.SelectedItem is ComboBoxItem sel && sel.Tag is TemplateStep step)
+                    {
+                        _stepsBox.Text = string.Join("\n", TemplateSteps.All.First(a => a.Step == step).Checklist);
+                        _stageBox.SelectedItem = _stageBox.Items.Cast<ComboBoxItem>()
+                            .FirstOrDefault(i => (Stage)i.Tag! == TemplateSteps.ToStage(step));
+                    }
+                };
+            }
         }
         var note = new TextBlock
         {

@@ -36,7 +36,8 @@ public sealed record ImportRow(int RowNumber, string Code, string Name, string U
 public sealed record ImportError(int RowNumber, string Code, string Reason);
 public sealed record ImportPreview(List<ImportRow> ValidRows, List<ImportError> Errors);
 
-/// <summary>V1.3-6: 1 dòng trong danh sách Cần mua — vật tư có đề xuất Thiếu mà tồn = 0.</summary>
+/// <summary>V1.3-6: 1 dòng trong danh sách Cần mua — vật tư có đề xuất Thiếu mà tổng cần > tồn.
+/// TotalQuantity = số còn thiếu (tổng cần − tồn), không phải tổng cần.</summary>
 public sealed record NeedToBuy(string Name, string Unit, double TotalQuantity,
     List<(long TaskId, string Title)> Tasks, int MoreTaskCount, long? MaterialId);
 
@@ -135,6 +136,17 @@ public sealed class InventoryService
         cmd.CommandText = "SELECT COALESCE(SUM(CASE WHEN Type=0 THEN Quantity ELSE -Quantity END),0) FROM StockSlips WHERE MaterialId=$m;";
         cmd.Parameters.AddWithValue("$m", materialId);
         return Convert.ToDouble(cmd.ExecuteScalar());
+    }
+
+    /// <summary>V2-3: đơn giá phiếu nhập gần nhất của 1 vật tư (đơn giá mặc định khi thêm dòng BOM).
+    /// Trả về VNĐ nguyên (làm tròn); 0 khi chưa từng nhập hoặc phiếu nhập không ghi đơn giá.</summary>
+    public long LatestPurchasePrice(long materialId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT UnitPrice FROM StockSlips WHERE MaterialId=$m AND Type=0 AND UnitPrice IS NOT NULL ORDER BY Id DESC LIMIT 1;";
+        cmd.Parameters.AddWithValue("$m", materialId);
+        var v = cmd.ExecuteScalar();
+        return v is null ? 0 : (long)Math.Round(Convert.ToDouble(v));
     }
 
     /// <summary>Tổng đã nhập / đã xuất của 1 vật tư (để hộp chi tiết hiện đủ 3 số).</summary>
@@ -280,8 +292,8 @@ public sealed class InventoryService
         return GetMaterial(id)!;
     }
 
-    /// <summary>V1.3-5 (F2): vật tư đã dùng chưa — đúng 2 kiểm tra của DeleteMaterial
-    /// (có phiếu kho / có đề xuất-báo thiếu gắn theo tên). Chỉ đọc, không đổi logic xóa;
+    /// <summary>V1.3-5 (F2) + V2: vật tư đã dùng chưa — 3 kiểm tra (có phiếu kho / có đề xuất-báo
+    /// thiếu gắn theo tên / có dòng BOM gắn vào). Chỉ đọc, không đổi logic xóa;
     /// giao diện dùng để ẨN nút "Xóa" thay vì hiện rồi mới chặn.</summary>
     public bool IsMaterialInUse(long id)
     {
@@ -296,6 +308,12 @@ public sealed class InventoryService
         {
             cmd.CommandText = "SELECT COUNT(*) FROM MaterialRequests WHERE TRIM(LOWER(Name)) = TRIM(LOWER($n));";
             cmd.Parameters.AddWithValue("$n", m.Name);
+            if ((long)cmd.ExecuteScalar()! > 0) return true;
+        }
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT COUNT(*) FROM BomLines WHERE MaterialId=$m;";
+            cmd.Parameters.AddWithValue("$m", id);
             if ((long)cmd.ExecuteScalar()! > 0) return true;
         }
         return false;
@@ -321,6 +339,13 @@ public sealed class InventoryService
             cmd.Parameters.AddWithValue("$n", m.Name);
             if ((long)cmd.ExecuteScalar()! > 0)
                 throw new RuleException("Đã có đề xuất/báo thiếu gắn vào vật tư này — không xóa được.");
+        }
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT COUNT(*) FROM BomLines WHERE MaterialId=$m;";
+            cmd.Parameters.AddWithValue("$m", id);
+            if ((long)cmd.ExecuteScalar()! > 0)
+                throw new RuleException("Đã có định mức vật tư (BOM) gắn vào vật tư này — không xóa được.");
         }
         using var del = _db.Conn.CreateCommand();
         del.CommandText = "DELETE FROM Materials WHERE Id=$id;";
@@ -395,56 +420,7 @@ public sealed class InventoryService
         using var tx = _db.Conn.BeginTransaction();
         try
         {
-            // Kiểm tra tồn TRONG transaction (cùng kết nối) rồi mới ghi — không cho lưu phiếu âm tồn.
-            double stock;
-            using (var sc = _db.Conn.CreateCommand())
-            {
-                sc.Transaction = tx;
-                sc.CommandText = "SELECT COALESCE(SUM(CASE WHEN Type=0 THEN Quantity ELSE -Quantity END),0) FROM StockSlips WHERE MaterialId=$m;";
-                sc.Parameters.AddWithValue("$m", materialId);
-                stock = m.OpeningStock + Convert.ToDouble(sc.ExecuteScalar());
-            }
-            if (type == SlipType.Xuat && quantity > stock)
-                throw new RuleException($"Tồn chỉ còn {FormatQty(stock)} {m.Unit}, không xuất được {FormatQty(quantity)}.");
-
-            var code = NextSlipCode(type);
-            long id;
-            using (var ins = _db.Conn.CreateCommand())
-            {
-                ins.Transaction = tx;
-                ins.CommandText = """
-                    INSERT INTO StockSlips (Code, Type, MaterialId, Quantity, SlipDate, TaskId, ReceiverId,
-                        Supplier, UnitPrice, Note, CreatedById, CreatedAtUtc)
-                    VALUES ($c, $t, $m, $q, $d, $task, $recv, $sup, $price, $n, $by, $at);
-                    SELECT last_insert_rowid();
-                    """;
-                ins.Parameters.AddWithValue("$c", code);
-                ins.Parameters.AddWithValue("$t", (int)type);
-                ins.Parameters.AddWithValue("$m", materialId);
-                ins.Parameters.AddWithValue("$q", quantity);
-                ins.Parameters.AddWithValue("$d", slipDate.ToString("yyyy-MM-dd"));
-                ins.Parameters.AddWithValue("$task", (object?)taskId ?? DBNull.Value);
-                ins.Parameters.AddWithValue("$recv", (object?)receiverId ?? DBNull.Value);
-                ins.Parameters.AddWithValue("$sup", supplier.Trim());
-                ins.Parameters.AddWithValue("$price", (object?)unitPrice ?? DBNull.Value);
-                ins.Parameters.AddWithValue("$n", note.Trim());
-                ins.Parameters.AddWithValue("$by", _svc.CurrentUser.Id);
-                ins.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
-                id = (long)ins.ExecuteScalar()!;
-            }
-            var detail = $"{code}: {FormatQty(quantity)} {m.Unit} {m.Name}" +
-                (type == SlipType.Xuat && task is not null ? $" — việc {task.Code}" : "");
-            using (var au = _db.Conn.CreateCommand())
-            {
-                au.Transaction = tx;
-                au.CommandText = "INSERT INTO AuditLog (TaskId, UserId, Action, Detail, AtUtc) VALUES ($t, $u, $a, $d, $now);";
-                au.Parameters.AddWithValue("$t", (object?)taskId ?? DBNull.Value);
-                au.Parameters.AddWithValue("$u", _svc.CurrentUser.Id);
-                au.Parameters.AddWithValue("$a", type == SlipType.Nhap ? "nhập kho" : "xuất kho");
-                au.Parameters.AddWithValue("$d", detail);
-                au.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
-                au.ExecuteNonQuery();
-            }
+            var id = CreateSlipTx(type, materialId, quantity, slipDate, taskId, receiverId, supplier, unitPrice, note, task, tx);
             tx.Commit();
             return GetSlip(id)!;
         }
@@ -453,6 +429,67 @@ public sealed class InventoryService
             tx.Rollback();
             throw;
         }
+    }
+
+    /// <summary>Tạo 1 phiếu trong 1 transaction có sẵn (dùng khi tạo dự án từ báo giá V2:
+    /// phiếu xuất tự sinh phải commit hoặc rollback cùng dự án + việc).
+    /// Kiểm tra tồn TRONG transaction (cùng kết nối) rồi mới ghi — không cho lưu phiếu âm tồn.
+    /// Ghi AuditLog trong cùng transaction. Không commit — caller commit. Trả về Id phiếu.</summary>
+    internal long CreateSlipTx(SlipType type, long materialId, double quantity, DateOnly slipDate,
+        long? taskId, long? receiverId, string supplier, double? unitPrice, string note,
+        WorkTask? task, SqliteTransaction tx)
+    {
+        var m = GetMaterial(materialId) ?? throw new RuleException("Vật tư không tồn tại.");
+        double stock;
+        using (var sc = _db.Conn.CreateCommand())
+        {
+            sc.Transaction = tx;
+            sc.CommandText = "SELECT COALESCE(SUM(CASE WHEN Type=0 THEN Quantity ELSE -Quantity END),0) FROM StockSlips WHERE MaterialId=$m;";
+            sc.Parameters.AddWithValue("$m", materialId);
+            stock = m.OpeningStock + Convert.ToDouble(sc.ExecuteScalar());
+        }
+        if (type == SlipType.Xuat && quantity > stock)
+            throw new RuleException($"Tồn chỉ còn {FormatQty(stock)} {m.Unit}, không xuất được {FormatQty(quantity)}.");
+
+        var code = NextSlipCode(type);
+        long id;
+        using (var ins = _db.Conn.CreateCommand())
+        {
+            ins.Transaction = tx;
+            ins.CommandText = """
+                INSERT INTO StockSlips (Code, Type, MaterialId, Quantity, SlipDate, TaskId, ReceiverId,
+                    Supplier, UnitPrice, Note, CreatedById, CreatedAtUtc)
+                VALUES ($c, $t, $m, $q, $d, $task, $recv, $sup, $price, $n, $by, $at);
+                SELECT last_insert_rowid();
+                """;
+            ins.Parameters.AddWithValue("$c", code);
+            ins.Parameters.AddWithValue("$t", (int)type);
+            ins.Parameters.AddWithValue("$m", materialId);
+            ins.Parameters.AddWithValue("$q", quantity);
+            ins.Parameters.AddWithValue("$d", slipDate.ToString("yyyy-MM-dd"));
+            ins.Parameters.AddWithValue("$task", (object?)taskId ?? DBNull.Value);
+            ins.Parameters.AddWithValue("$recv", (object?)receiverId ?? DBNull.Value);
+            ins.Parameters.AddWithValue("$sup", supplier.Trim());
+            ins.Parameters.AddWithValue("$price", (object?)unitPrice ?? DBNull.Value);
+            ins.Parameters.AddWithValue("$n", note.Trim());
+            ins.Parameters.AddWithValue("$by", _svc.CurrentUser.Id);
+            ins.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
+            id = (long)ins.ExecuteScalar()!;
+        }
+        var detail = $"{code}: {FormatQty(quantity)} {m.Unit} {m.Name}" +
+            (type == SlipType.Xuat && task is not null ? $" — việc {task.Code}" : "");
+        using (var au = _db.Conn.CreateCommand())
+        {
+            au.Transaction = tx;
+            au.CommandText = "INSERT INTO AuditLog (TaskId, UserId, Action, Detail, AtUtc) VALUES ($t, $u, $a, $d, $now);";
+            au.Parameters.AddWithValue("$t", (object?)taskId ?? DBNull.Value);
+            au.Parameters.AddWithValue("$u", _svc.CurrentUser.Id);
+            au.Parameters.AddWithValue("$a", type == SlipType.Nhap ? "nhập kho" : "xuất kho");
+            au.Parameters.AddWithValue("$d", detail);
+            au.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+            au.ExecuteNonQuery();
+        }
+        return id;
     }
 
     /// <summary>V1.3-3: lọc loại/vật tư/việc/khoảng ngày/tìm theo mã; mới nhất trước.</summary>
@@ -491,8 +528,10 @@ public sealed class InventoryService
 
     // ---------- Cần mua (V1.3-6) ----------
 
-    /// <summary>Vật tư đang có đề xuất Thiếu mà tồn = 0 (kể cả tên chưa có trong danh mục —
-    /// tồn coi như 0): tên + tổng số lượng thiếu + tối đa 3 việc đang chờ.</summary>
+    /// <summary>Vật tư đang có đề xuất Thiếu mà tổng cần > tồn (kể cả tên chưa có trong danh mục —
+    /// tồn coi như 0): tên + số còn thiếu (tổng cần − tồn) + tối đa 3 việc đang chờ.
+    /// Đổi ở V2 (quyết Giám đốc 08/12, theo V2-4): trước đây chỉ hiện khi tồn = 0; nay hiện cả
+    /// thiếu một phần, chỉ loại khi tồn ≥ tổng cần.</summary>
     public List<NeedToBuy> GetNeedsToBuy()
     {
         using var cmd = _db.Conn.CreateCommand();
@@ -520,10 +559,11 @@ public sealed class InventoryService
         {
             var mat = FindMaterialByName(g.DisplayName);
             var stock = mat is null ? 0 : mat.OpeningStock + SlipSum(mat.Id);
-            if (stock > 0) continue; // Còn hàng → không cần mua (quản lý xuất kho cho việc đó).
+            var shortfall = g.Total - stock;
+            if (shortfall <= 1e-9) continue; // Tồn đủ tổng cần (chênh < 1e-9 chỉ là sai số double) → không cần mua.
             var tasks = g.TaskIds.Take(3)
                 .Select(id => (id, _svc.GetTask(id)?.Title ?? $"Việc #{id}")).ToList();
-            result.Add(new NeedToBuy(g.DisplayName, g.Unit, g.Total, tasks,
+            result.Add(new NeedToBuy(g.DisplayName, g.Unit, shortfall, tasks,
                 Math.Max(0, g.TaskIds.Count - 3), mat?.Id));
         }
         return result.OrderBy(n => n.Name, StringComparer.OrdinalIgnoreCase).ToList();

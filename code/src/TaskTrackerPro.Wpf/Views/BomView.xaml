@@ -1,0 +1,28 @@
+<!-- S13 — Định mức vật tư (BOM) (V2): bảng BOM theo hạng mục + % hao hụt sửa được
+     từng dòng + gợi ý đổi tấm + khối Nhu cầu mua cuối màn.
+     Tiêu đề ghi rõ mã báo giá + khách hàng. Chỉ sửa được khi báo giá còn Nháp. -->
+<UserControl x:Class="TaskTrackerPro.Wpf.Views.BomView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource AppBg}">
+  <Grid Margin="24">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel>
+      <TextBlock x:Name="TitleText" Text="Định mức vật tư (BOM)" FontSize="22" FontWeight="Bold"/>
+      <TextBlock x:Name="SubText" Text="" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    </StackPanel>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0">
+      <Button x:Name="BackButton" Content="← Về soạn báo giá" Style="{StaticResource SecondaryButton}" Click="Back_Click"/>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+      <StackPanel x:Name="Body"/>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -663,9 +663,23 @@ svc7.ReportMaterial(task7.Id, "Bản lề giảm chấn", 4, "cái", shortage: t
 var banLe = inv7.AddMaterial("BAN-LE", "Bản lề giảm chấn", "cái", MaterialGroup.PhuKien, 0, 5, 2);
 svc7.ReportMaterial(task7.Id, "Gạch men 60×60 (sửa)", 5, "m²", shortage: true);
 var needs7 = inv7.GetNeedsToBuy();
-Check("V1.3: Cần mua — chỉ vật tư thiếu mà tồn = 0 (Bản lề 4 cái, 1 việc); gạch còn tồn thì không vào",
+Check("V1.3: Cần mua — quy tắc mới V2 (quyết Giám đốc 08/12): hiện khi tổng cần > tồn, số hiện là số còn thiếu (Bản lề cần 4 / tồn 0 → thiếu 4; gạch cần 5 / tồn 115 → không vào)",
     needs7.Count == 1 && needs7[0].Name == "Bản lề giảm chấn" && needs7[0].TotalQuantity == 4 &&
     needs7[0].Tasks.Count == 1 && needs7[0].Tasks[0].TaskId == task7.Id && needs7[0].MoreTaskCount == 0);
+// Thiếu một phần — quy tắc mới V2 (quyết Giám đốc 08/12): mức cảnh báo/nguy cấp = 0
+// nên 3 vật tư mới không làm đổi đếm low/criticalOrOut của check Web phía dưới.
+inv7.AddMaterial("SON-PU", "Sơn PU", "lít", MaterialGroup.Son, 4, 0, 0);
+svc7.ReportMaterial(task7.Id, "Sơn PU", 10.4, "lít", shortage: true);
+inv7.AddMaterial("KEO-DAN", "Keo dán", "lọ", MaterialGroup.Keo, 5, 0, 0);
+svc7.ReportMaterial(task7.Id, "Keo dán", 5, "lọ", shortage: true);
+inv7.AddMaterial("DAY-DIEN", "Dây điện", "m", MaterialGroup.DienNuoc, 6, 0, 0);
+svc7.ReportMaterial(task7.Id, "Dây điện", 5, "m", shortage: true);
+var needs7b = inv7.GetNeedsToBuy();
+Check("V1.3: Cần mua — quy tắc mới V2 (quyết Giám đốc 08/12): thiếu một phần hiện với số còn thiếu (sơn cần 10,4 / tồn 4 → thiếu 6,4); đủ tồn thì không vào (keo cần 5 / tồn 5, dây cần 5 / tồn 6)",
+    needs7b.Count == 2 &&
+    needs7b.Any(n => n.Name == "Bản lề giảm chấn" && n.TotalQuantity == 4) &&
+    needs7b.Any(n => n.Name == "Sơn PU" && Near8(n.TotalQuantity, 6.4)) &&
+    needs7b.All(n => n.Name != "Keo dán" && n.Name != "Dây điện" && n.Name != "Gạch men 60×60 (sửa)"));
 ExpectRule("V1.3: xóa vật tư đã có báo thiếu gắn vào thì bị chặn",
     () => inv7.DeleteMaterial(banLe.Id));
 Check("V1.3: tìm vật tư theo tên (S3 → S8) — không phân biệt hoa thường",
@@ -796,6 +810,549 @@ else
     Check("V1.3 Web: kho chưa khởi tạo service → 503 tiếng Việt",
         (int)resp503.StatusCode == 503 && text503.Contains("error"));
 }
+// 17. V2: Báo giá / Hợp đồng / BOM / Gantt / mẫu 5 bước / nghiệm thu
+Console.WriteLine("--- 17. V2: Bao gia / Hop dong / BOM / Gantt ---");
+var dToday8 = DateOnly.FromDateTime(DateTime.UtcNow);
+var tmp8 = Path.Combine(Path.GetTempPath(), "ttpro-smoke8-" + Guid.NewGuid().ToString("N")[..8]);
+AppPaths.BaseDir = tmp8; AppPaths.Ensure();
+using var db8 = new AppDb(AppPaths.DbPath);
+var admin8 = new TaskService(db8, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers()[0];
+var svc8 = new TaskService(db8, admin8);
+var photos8 = new PhotoService(svc8);
+var inv8 = new InventoryService(db8, svc8);
+var bom8 = new BomService(db8, svc8, inv8);
+var q8 = new QuoteService(db8, svc8, inv8, bom8);
+var c8 = new ContractService(db8, svc8, q8);
+var g8 = new GanttService(db8, svc8);
+var tho8 = svc8.AddUser("Thợ Tám", Role.Tho);
+bool Near8(double a, double b) => Math.Abs(a - b) < 0.001;
+Quote Upd8(long id, double? dp, long? da)
+{
+    var cur = q8.GetQuote(id)!;
+    return q8.UpdateQuote(id, cur.CustomerName, cur.CustomerPhone, cur.CustomerAddress, cur.ProjectName,
+        cur.QuoteDate, cur.ValidDays, cur.VatPercent, cur.DepositPercent, dp, da,
+        cur.TermsText, cur.Exclusions, cur.ExtraUnitPriceNote);
+}
+
+// Kho cho BOM + tạo dự án: gỗ sồi tồn đầu 10 tấm, sơn 4 lít, bản lề 0, keo 0.
+var go8 = inv8.AddMaterial("GO-SOI", "Gỗ sồi 18mm", "tấm", MaterialGroup.Go, 10, 0, 0);
+var son8 = inv8.AddMaterial("SON-PU", "Sơn PU", "lít", MaterialGroup.Son, 4, 0, 0);
+var banLe8 = inv8.AddMaterial("BAN-LE", "Bản lề giảm chấn", "cái", MaterialGroup.PhuKien, 0, 0, 0);
+var keo8 = inv8.AddMaterial("KEO-502", "Keo 502", "lọ", MaterialGroup.Keo, 0, 0, 0);
+var nkGo = inv8.CreateSlip(SlipType.Nhap, go8.Id, 5, dToday8, supplier: "NCC Gỗ", unitPrice: 800000, note: "Nhập gỗ đợt 1");
+Check("V2 kho: phiếu nhập NK-000001, gỗ sồi tồn 10 → 15, đơn giá nhập gần nhất 800.000",
+    nkGo.Code == "NK-000001" && Near8(inv8.CurrentStock(go8.Id), 15) && inv8.LatestPurchasePrice(go8.Id) == 800000);
+
+// Quyền: thợ không được tạo báo giá (chỉ Quản lý).
+svc8.CurrentUser = tho8;
+ExpectRule("V2 quyền: thợ không được tạo báo giá",
+    () => q8.CreateQuote("Anh Tuấn", "0901234567", "123 Nguyễn Trãi", "Chung cư X — Phòng khách"));
+svc8.CurrentUser = admin8;
+
+var q = q8.CreateQuote("Anh Tuấn", "0901234567", "123 Nguyễn Trãi", "Chung cư X — Phòng khách");
+Check("V2: tạo báo giá BG-000001, Nháp, VAT 10%, hiệu lực 30 ngày, đặt cọc 50%",
+    q.Code == "BG-000001" && q.Status == QuoteStatus.Nhap && q.VatPercent == 10 &&
+    q.ValidDays == 30 && q.DepositPercent == 50 && q.ValidUntil == q.QuoteDate.AddDays(30));
+Check("V2: tạo báo giá tạo luôn thương vụ ở Tư vấn, báo giá mới nhất của thương vụ là BG-000001",
+    q8.GetDeal(q.DealId)!.Stage == DealStage.TuVan && q8.GetDealQuote(q.DealId)!.Code == "BG-000001");
+var qEmpty = q8.CreateQuote("Chị Lan", "0912345678", "456 Lê Lợi", "Nhà chị Lan");
+Check("V2: mã báo giá tăng tuần tự BG-000002", qEmpty.Code == "BG-000002");
+ExpectRule("V2: gửi báo giá chưa có hạng mục nào thì bị chặn",
+    () => q8.SendQuote(qEmpty.Id));
+
+var g1 = q8.AddGroup(q.Id, "Sản xuất tủ bếp", TemplateStep.SanXuat);
+var g2 = q8.AddGroup(q.Id, "Lắp đặt tủ bếp", TemplateStep.LapDat);
+var i1 = q8.AddItem(q.Id, g1.Id, "Tủ bếp dưới 3m", 3, "m", 5_000_000, QuoteItemType.VatLieu);
+var i2 = q8.AddItem(q.Id, g1.Id, "Nhân công lắp đặt", 1, "công", 2_000_000, QuoteItemType.NhanCong);
+var i3 = q8.AddItem(q.Id, g2.Id, "Sơn PU tủ", 10, "m²", 150_000, QuoteItemType.VatLieu);
+var tot0 = q8.ComputeTotals(q.Id);
+Check("V2 tổng tiền: tạm tính 18.500.000, VAT 10% = 1.850.000, tổng cộng 20.350.000; tổng nhóm 17.000.000 + 1.500.000",
+    tot0.Subtotal == 18_500_000 && tot0.Discount == 0 && tot0.Vat == 1_850_000 && tot0.GrandTotal == 20_350_000 &&
+    tot0.GroupTotals.First(g => g.GroupId == g1.Id).Total == 17_000_000 &&
+    tot0.GroupTotals.First(g => g.GroupId == g1.Id).MaterialTotal == 15_000_000 &&
+    tot0.GroupTotals.First(g => g.GroupId == g1.Id).LaborTotal == 2_000_000 &&
+    tot0.GroupTotals.First(g => g.GroupId == g2.Id).Total == 1_500_000);
+q8.MoveItem(i2.Id, up: true);
+Check("V2: đổi thứ tự hạng mục trong nhóm (Nhân công lên trước Tủ bếp)",
+    q8.ListItems(q.Id).Where(i => i.GroupId == g1.Id).First().Id == i2.Id);
+q8.MoveItem(i2.Id, up: false);
+Check("V2: đổi thứ tự hạng mục trở lại (Tủ bếp lên trước)",
+    q8.ListItems(q.Id).Where(i => i.GroupId == g1.Id).First().Id == i1.Id);
+Upd8(q.Id, 10, null);
+var totPct = q8.ComputeTotals(q.Id);
+Check("V2 chiết khấu %: nhập 10% → tiền chiết khấu 1.850.000, VAT 1.665.000, tổng cộng 18.315.000",
+    totPct.Discount == 1_850_000 && totPct.Vat == 1_665_000 && totPct.GrandTotal == 18_315_000);
+Upd8(q.Id, null, 500_000);
+var totAmt = q8.ComputeTotals(q.Id);
+Check("V2 chiết khấu tiền: nhập 500.000 → % tự tính 2,7%, VAT 1.800.000, tổng cộng 19.800.000",
+    totAmt.Discount == 500_000 && totAmt.Vat == 1_800_000 && totAmt.GrandTotal == 19_800_000 &&
+    q8.GetQuote(q.Id)!.DiscountPercent == 2.7);
+ExpectRule("V2: % chiết khấu > 100 thì bị chặn", () => Upd8(q.Id, 101, null));
+
+// BOM (chỉ sửa khi Nháp).
+Check("V2 BOM: % hao hụt mặc định theo nhóm vật tư (quyết Giám đốc 08/12) — Gỗ 10, Phụ kiện 0, Sơn 4, Keo 5 TẠM, Điện nước 5 TẠM, Khác 0",
+    BomService.DefaultWastePercent(MaterialGroup.Go) == 10 &&
+    BomService.DefaultWastePercent(MaterialGroup.PhuKien) == 0 &&
+    BomService.DefaultWastePercent(MaterialGroup.Son) == 4 &&
+    BomService.DefaultWastePercent(MaterialGroup.Keo) == 5 &&
+    BomService.DefaultWastePercent(MaterialGroup.DienNuoc) == 5 &&
+    BomService.DefaultWastePercent(MaterialGroup.Khac) == 0);
+Check("V2 BOM: gợi ý đổi tấm — 5,98 m² ≈ 3 tấm 1220×2440 hoặc 2 tấm 1220×2745; ≤ 1 tấm thì chỉ gợi ý 1 loại; đơn vị cái thì không gợi ý",
+    SheetSizes.Hint(5.98, "m²") == "≈ 3 tấm 1220×2440 (2,98 m²/tấm) hoặc 2 tấm 1220×2745 (3,35 m²/tấm)" &&
+    SheetSizes.Hint(2, "m²") == "≈ 1 tấm 1220×2440 (2,98 m²/tấm)" &&
+    SheetSizes.Hint(5, "cái") == "");
+var bomGo = bom8.AddBomLine(q.Id, i1.Id, go8.Id, 5);
+Check("V2 BOM: dòng gỗ — hao hụt mặc định 10%, định mức 5,5 tấm, đơn giá = phiếu nhập gần nhất 800.000, thành tiền 4.400.000",
+    bomGo.WastePercent == 10 && Near8(bomGo.NormQty, 5.5) && bomGo.Unit == "tấm" && bomGo.UnitPrice == 800000 && bomGo.Amount == 4_400_000);
+var bomSon = bom8.AddBomLine(q.Id, i3.Id, son8.Id, 10);
+Check("V2 BOM: dòng sơn — hao hụt mặc định 4%, định mức 10,4 lít, chưa từng nhập nên đơn giá 0",
+    bomSon.WastePercent == 4 && Near8(bomSon.NormQty, 10.4) && bomSon.UnitPrice == 0 && bomSon.Amount == 0);
+var bomLe = bom8.AddBomLine(q.Id, i1.Id, banLe8.Id, 8);
+Check("V2 BOM: dòng phụ kiện — hao hụt mặc định 0%, định mức 8 cái",
+    bomLe.WastePercent == 0 && Near8(bomLe.NormQty, 8));
+var needsBom = bom8.NeedsSummary(q.Id);
+Check("V2 BOM nhu cầu mua: gỗ cần 5,5 / kho 15 → đủ; sơn cần 10,4 / kho 4 → thiếu 6,4; bản lề cần 8 / kho 0 → thiếu 8",
+    needsBom.Count == 3 &&
+    Near8(needsBom.First(n => n.Material.Id == go8.Id).TotalRequired, 5.5) &&
+    Near8(needsBom.First(n => n.Material.Id == go8.Id).Shortfall, 0) &&
+    Near8(needsBom.First(n => n.Material.Id == son8.Id).Shortfall, 6.4) &&
+    Near8(needsBom.First(n => n.Material.Id == banLe8.Id).Shortfall, 8));
+Check("V2 BOM: gom theo mã vật tư — 3 vật tư",
+    bom8.AggregateRequired(q.Id).Count == 3);
+bom8.UpdateBomLine(bomGo.Id, 5, 15, "tấm", 800000);
+Check("V2 BOM: sửa % hao hụt từng dòng — gỗ 15% → định mức 5,75 tấm",
+    Near8(bom8.ListBomLines(q.Id).First(l => l.Id == bomGo.Id).NormQty, 5.75));
+bom8.UpdateBomLine(bomGo.Id, 5, 10, "tấm", 800000);
+var bTmp = bom8.AddBomLine(q.Id, i1.Id, keo8.Id, 2);
+bom8.DeleteBomLine(bTmp.Id);
+Check("V2 BOM: thêm rồi xóa dòng keo — còn đúng 3 dòng",
+    bom8.ListBomLines(q.Id).Count == 3);
+ExpectRule("V2 BOM: lượng tinh ≤ 0 thì bị chặn", () => bom8.AddBomLine(q.Id, i1.Id, keo8.Id, 0));
+ExpectRule("V2 BOM: % hao hụt > 100 thì bị chặn", () => bom8.AddBomLine(q.Id, i1.Id, keo8.Id, 1, wastePercent: 101));
+
+// Vòng đời báo giá.
+var sent1 = q8.SendQuote(q.Id);
+Check("V2 vòng đời: gửi báo giá → Đã gửi, thương vụ tự sang Báo giá",
+    sent1.Status == QuoteStatus.DaGui && q8.GetDeal(q.DealId)!.Stage == DealStage.BaoGia);
+ExpectRule("V2: báo giá Đã gửi thì khóa sửa thông tin", () => Upd8(q.Id, null, null));
+ExpectRule("V2: báo giá Đã gửi thì khóa thêm hạng mục",
+    () => q8.AddItem(q.Id, g1.Id, "Thêm sau khi gửi", 1, "cái", 1000, QuoteItemType.VatLieu));
+ExpectRule("V2: báo giá Đã gửi thì khóa sửa BOM", () => bom8.AddBomLine(q.Id, i1.Id, keo8.Id, 1));
+ExpectRule("V2: thu hồi về nháp không lý do thì bị chặn", () => q8.RecallQuote(q.Id, ""));
+var recalled = q8.RecallQuote(q.Id, "Khách xin sửa lại hạng mục");
+Check("V2 vòng đời: thu hồi về nháp + lý do → Nháp, thương vụ về Tư vấn",
+    recalled.Status == QuoteStatus.Nhap && q8.GetDeal(q.DealId)!.Stage == DealStage.TuVan);
+q8.SendQuote(q.Id);
+var approved = q8.MarkApproved(q.Id);
+Check("V2 vòng đời: khách duyệt → Duyệt, thương vụ tự sang Ký hợp đồng",
+    approved.Status == QuoteStatus.Duyet && q8.GetDeal(q.DealId)!.Stage == DealStage.KyHopDong);
+ExpectRule("V2: báo giá đã Duyệt thì không duyệt lại được", () => q8.MarkApproved(q.Id));
+var hist = q8.ListHistory(q.Id);
+Check("V2 lịch sử đổi trạng thái (F1): gửi → thu hồi → gửi lại → duyệt, đủ 4 lần kèm người đổi + giờ + lý do thu hồi",
+    hist.Count == 4 &&
+    hist[0].FromStatus == QuoteStatus.Nhap && hist[0].ToStatus == QuoteStatus.DaGui &&
+    hist[1].FromStatus == QuoteStatus.DaGui && hist[1].ToStatus == QuoteStatus.Nhap &&
+    hist[1].Reason.Contains("Khách xin sửa lại hạng mục") &&
+    hist[2].FromStatus == QuoteStatus.Nhap && hist[2].ToStatus == QuoteStatus.DaGui &&
+    hist[3].FromStatus == QuoteStatus.DaGui && hist[3].ToStatus == QuoteStatus.Duyet &&
+    hist.All(h => h.ChangedById == admin8.Id && h.ChangedAtUtc <= DateTime.UtcNow));
+
+// Tạo dự án từ báo giá duyệt.
+var preview = q8.PreviewProjectCreation(q.Id);
+Check("V2 tạo dự án: xem trước — 2 việc + 1 phiếu xuất + 2 vật tư cần mua",
+    preview.TaskCount == 2 && preview.SlipCount == 1 && preview.NeedCount == 2);
+var created = q8.CreateProjectFromQuote(q.Id);
+Check("V2 tạo dự án: dự án DA-000001, 2 việc + 1 phiếu + 2 vật tư cần mua",
+    created.Project.Code == "DA-000001" && created.TaskCount == 2 && created.SlipCount == 1 && created.NeedCount == 2);
+var createdTasks = svc8.ListTasks(new TaskFilter { ProjectId = created.Project.Id, PageSize = 1000 }).Items;
+Check("V2 tạo dự án: 1 nhóm = 1 việc, tiêu đề = tên nhóm, giai đoạn map Sản xuất→Đặt hàng / Lắp đặt→Lắp đặt gỗ, hạn xong = hôm nay + 30 ngày, người làm = quản lý",
+    createdTasks.Count == 2 &&
+    createdTasks.Any(t => t.Title == "Sản xuất tủ bếp" && t.Stage == Stage.DatHang) &&
+    createdTasks.Any(t => t.Title == "Lắp đặt tủ bếp" && t.Stage == Stage.LapDatGo) &&
+    createdTasks.All(t => t.DueDate == dToday8.AddDays(30) && t.AssigneeId == admin8.Id && t.Location == "Chung cư X — Phòng khách"));
+var goSlips = inv8.ListSlips(new SlipFilter { MaterialId = go8.Id });
+var xkGo = goSlips.First(s => s.Slip.Type == SlipType.Xuat);
+Check("V2 tạo dự án: tự sinh phiếu XK-000001 xuất 5,5 tấm gỗ (đủ tồn), tồn gỗ 15 → 9,5",
+    xkGo.Slip.Code == "XK-000001" && Near8(xkGo.Slip.Quantity, 5.5) && Near8(inv8.CurrentStock(go8.Id), 9.5));
+var needsBuy = inv8.GetNeedsToBuy();
+Check("V2 tạo dự án: vật tư thiếu → Cần mua — quy tắc mới V2 (quyết Giám đốc 08/12): bản lề thiếu 8 (tồn 0) + sơn thiếu 6,4 (cần 10,4 / tồn 4)",
+    needsBuy.Count == 2 &&
+    needsBuy.Any(n => n.Name == "Bản lề giảm chấn" && Near8(n.TotalQuantity, 8)) &&
+    needsBuy.Any(n => n.Name == "Sơn PU" && Near8(n.TotalQuantity, 6.4)));
+var lapDatTask = createdTasks.First(t => t.Title == "Lắp đặt tủ bếp");
+Check("V2 tạo dự án: đề xuất Thiếu cho sơn (tổng cần 10,4 lít theo BOM) vẫn được ghi trên việc Lắp đặt — Cần mua tự tính số còn thiếu 6,4",
+    svc8.ListMaterials(lapDatTask.Id).Any(m => m.Name == "Sơn PU" && Near8(m.Quantity, 10.4) && m.Status == MaterialStatus.Thieu));
+Check("V2 tạo dự án: báo giá ghi ProjectId",
+    q8.GetQuote(q.Id)!.ProjectId == created.Project.Id);
+ExpectRule("V2 tạo dự án: tạo lần 2 thì bị chặn", () => q8.CreateProjectFromQuote(q.Id));
+
+// Hợp đồng 1: ký thiếu ảnh/scan vẫn lưu kèm cảnh báo; thu đủ → hoàn tất.
+var grandQ = q8.ComputeTotals(q.Id).GrandTotal;
+Check("V2 hợp đồng: tổng cộng báo giá sau chiết khấu là 19.800.000", grandQ == 19_800_000);
+var contract = c8.CreateContract(q.Id);
+Check("V2 hợp đồng: tạo HD-000001 từ báo giá Duyệt, giá trị = tổng cộng báo giá",
+    contract.Code == "HD-000001" && contract.TotalValue == 19_800_000 && contract.Status == ContractStatus.ChuaKy);
+var insts = c8.ListInstallments(contract.Id);
+Check("V2 hợp đồng: lịch thanh toán từ đặt cọc 50% — đợt 1: 9.900.000 hạn hôm nay, đợt 2: 9.900.000 hạn hôm nay + 30 ngày",
+    insts.Count == 2 && insts[0].Amount == 9_900_000 && insts[0].DueDate == dToday8 &&
+    insts[1].Amount == 9_900_000 && insts[1].DueDate == dToday8.AddDays(30));
+c8.UpdateInstallment(insts[1].Id, 9_900_000, dToday8.AddDays(45));
+Check("V2 hợp đồng: sửa được tiền + hạn đợt thanh toán trước khi ký",
+    c8.ListInstallments(contract.Id)[1].DueDate == dToday8.AddDays(45));
+ExpectRule("V2 hợp đồng: 1 báo giá tối đa 1 hợp đồng", () => c8.CreateContract(q.Id));
+ExpectRule("V2 hợp đồng: chỉ tạo từ báo giá Đã duyệt", () => c8.CreateContract(qEmpty.Id));
+var (signed, warnSigned) = c8.MarkSigned(contract.Id, dToday8);
+Check("V2 hợp đồng: ký khi chưa đính kèm ảnh/scan thì vẫn lưu kèm cảnh báo đúng câu chữ",
+    signed.Status == ContractStatus.DaKy && signed.SignDate == dToday8 &&
+    warnSigned == "Chưa đính kèm hợp đồng đã ký.");
+var afterPay1 = c8.RecordPayment(insts[0].Id, dToday8, "Chuyển khoản");
+Check("V2 hợp đồng: ghi nhận thu đợt 1 — đợt Đã thu, hợp đồng vẫn Đã ký",
+    afterPay1.Status == ContractStatus.DaKy &&
+    c8.ListInstallments(contract.Id)[0].Status == InstallmentStatus.DaThu &&
+    c8.ListInstallments(contract.Id)[0].PaymentMethod == "Chuyển khoản");
+var afterPay2 = c8.RecordPayment(insts[1].Id, dToday8, "Tiền mặt");
+Check("V2 hợp đồng: thu đủ mọi đợt → tự chuyển Hoàn tất thanh toán",
+    afterPay2.Status == ContractStatus.HoanTatThanhToan);
+ExpectRule("V2 hợp đồng: hợp đồng đã hoàn tất thì không hủy được",
+    () => c8.CancelContract(contract.Id, "Muộn rồi"));
+
+// Nhân bản + hợp đồng 2: đính kèm ảnh/scan.
+var qDup = q8.DuplicateQuote(q.Id);
+var dupItems = q8.ListItems(qDup.Id);
+var dupBom = bom8.ListBomLines(qDup.Id);
+Check("V2 nhân bản: mã mới BG-000003, Nháp, cùng thương vụ, sao y nhóm + hạng mục + BOM (Q1: ánh xạ lại hạng mục mới)",
+    qDup.Code == "BG-000003" && qDup.Status == QuoteStatus.Nhap && qDup.DealId == q.DealId &&
+    q8.ListGroups(qDup.Id).Count == 2 && dupItems.Count == 3 && dupBom.Count == 3 &&
+    dupBom.All(l => dupItems.Any(i => i.Id == l.QuoteItemId)) &&
+    dupBom.Any(l => l.MaterialId == go8.Id && Near8(l.NetQty, 5) && l.WastePercent == 10) &&
+    dupBom.Any(l => l.MaterialId == son8.Id && Near8(l.NetQty, 10) && l.WastePercent == 4) &&
+    dupBom.Any(l => l.MaterialId == banLe8.Id && Near8(l.NetQty, 8) && l.WastePercent == 0));
+var dupLine0 = dupBom[0];
+bom8.UpdateBomLine(dupLine0.Id, dupLine0.NetQty, 12, dupLine0.Unit, dupLine0.UnitPrice);
+Check("V2 nhân bản: BOM sao y sửa được từng dòng vì bản nhân bản là Nháp",
+    bom8.ListBomLines(qDup.Id).First(l => l.Id == dupLine0.Id).WastePercent == 12);
+bom8.UpdateBomLine(dupLine0.Id, dupLine0.NetQty, dupLine0.WastePercent, dupLine0.Unit, dupLine0.UnitPrice);
+q8.SendQuote(qDup.Id);
+q8.MarkApproved(qDup.Id);
+var contract2 = c8.CreateContract(qDup.Id);
+Check("V2 hợp đồng 2: HD-000002 từ báo giá nhân bản đã duyệt", contract2.Code == "HD-000002");
+var attachPath = Path.Combine(tmp8, "hop-dong-ky.pdf");
+File.WriteAllBytes(attachPath, new byte[200]);
+var att = c8.AddAttachment(contract2.Id, attachPath, "hop-dong-ky.pdf", photos8.PhotoRoot);
+Check("V2 đính kèm: file 200 byte lưu ngoài DB dưới thư mục HD-000002, đúng tên + dung lượng",
+    att.FileName == "hop-dong-ky.pdf" && att.FileSizeBytes == 200 &&
+    File.Exists(Path.Combine(photos8.PhotoRoot, att.RelativePath)));
+var (signed2, warn2) = c8.MarkSigned(contract2.Id, dToday8);
+Check("V2 hợp đồng: đã đính kèm thì ký không còn cảnh báo",
+    signed2.Status == ContractStatus.DaKy && warn2 is null);
+var bigAttachPath = Path.Combine(tmp8, "lon.pdf");
+File.WriteAllBytes(bigAttachPath, new byte[1_048_577]);
+try
+{
+    c8.AddAttachment(contract2.Id, bigAttachPath, "lon.pdf", photos8.PhotoRoot);
+    Check("V2 đính kèm: file > 1MB thì bị chặn với đúng câu chữ", false);
+}
+catch (RuleException ex)
+{
+    Check("V2 đính kèm: file > 1MB thì bị chặn với đúng câu chữ",
+        ex.Message == "Ảnh đính kèm tối đa 1MB/ảnh.");
+}
+c8.DeleteAttachment(att.Id, photos8.PhotoRoot);
+Check("V2 đính kèm: xóa đính kèm thì mất cả dòng DB lẫn file trên đĩa",
+    c8.ListAttachments(contract2.Id).Count == 0 &&
+    !File.Exists(Path.Combine(photos8.PhotoRoot, att.RelativePath)));
+
+// Hợp đồng 3: hủy khi Chưa ký.
+var qCx = q8.CreateQuote("Anh Hùng", "0923456789", "789 Trần Phú", "Nhà anh Hùng");
+var gCx = q8.AddGroup(qCx.Id, "Lắp đặt", TemplateStep.LapDat);
+q8.AddItem(qCx.Id, gCx.Id, "Tủ quần áo", 2, "cái", 8_000_000, QuoteItemType.VatLieu);
+q8.SendQuote(qCx.Id);
+q8.MarkApproved(qCx.Id);
+var contract3 = c8.CreateContract(qCx.Id);
+Check("V2 hợp đồng 3: HD-000003", contract3.Code == "HD-000003");
+ExpectRule("V2 hợp đồng: hủy không lý do thì bị chặn", () => c8.CancelContract(contract3.Id, ""));
+var cancelled = c8.CancelContract(contract3.Id, "Khách đổi ý");
+Check("V2 hợp đồng: hủy khi Chưa ký + lý do → Hủy, ghi lý do",
+    cancelled.Status == ContractStatus.Huy && cancelled.CancelReason == "Khách đổi ý");
+Check("V2 hợp đồng: tra hợp đồng theo báo giá + danh sách 3 hợp đồng",
+    c8.GetContractByQuoteId(qCx.Id)!.Code == "HD-000003" && c8.ListContracts().Count == 3);
+
+// Từ chối + hết hạn tự động + thu hồi rồi gửi lại.
+var q3 = q8.CreateQuote("Chị Mai", "0934567890", "12 Hai Bà Trưng", "Nhà chị Mai");
+var g3 = q8.AddGroup(q3.Id, "Sơn", TemplateStep.NghiemThu);
+q8.AddItem(q3.Id, g3.Id, "Sơn tường", 50, "m²", 120_000, QuoteItemType.VatLieu);
+q8.SendQuote(q3.Id);
+ExpectRule("V2: khách từ chối không lý do thì bị chặn", () => q8.MarkRejected(q3.Id, ""));
+var rejected = q8.MarkRejected(q3.Id, "Giá cao quá");
+Check("V2 vòng đời: khách từ chối → Từ chối, thương vụ giữ nguyên giai đoạn Báo giá",
+    rejected.Status == QuoteStatus.TuChoi && q8.GetDeal(q3.DealId)!.Stage == DealStage.BaoGia);
+
+var q4 = q8.CreateQuote("Anh Khoa", "0945678901", "34 Lý Thường Kiệt", "Nhà anh Khoa");
+var g4 = q8.AddGroup(q4.Id, "Lắp đặt", TemplateStep.LapDat);
+q8.AddItem(q4.Id, g4.Id, "Kệ tivi", 1, "cái", 6_000_000, QuoteItemType.VatLieu);
+q8.SendQuote(q4.Id);
+using (var cmd = db8.Conn.CreateCommand())
+{
+    cmd.CommandText = "UPDATE Quotes SET QuoteDate=$d WHERE Id=$id;";
+    cmd.Parameters.AddWithValue("$d", dToday8.AddDays(-40).ToString("yyyy-MM-dd"));
+    cmd.Parameters.AddWithValue("$id", q4.Id);
+    cmd.ExecuteNonQuery();
+}
+var expired = q8.GetQuote(q4.Id)!;
+Check("V2 hết hạn: báo giá Đã gửi quá ngày hiệu lực thì tự chuyển Hết hạn khi đọc, có lịch sử 'Tự động hết hạn'",
+    expired.Status == QuoteStatus.HetHan &&
+    q8.ListHistory(q4.Id).Any(h => h.ToStatus == QuoteStatus.HetHan && h.Reason == "Tự động hết hạn"));
+Check("V2 hết hạn: lọc theo trạng thái Hết hạn tìm được báo giá",
+    q8.ListQuotes(new QuoteFilter { Status = QuoteStatus.HetHan }).Any(x => x.Id == q4.Id));
+
+var qRc = q8.CreateQuote("Chị Thu", "0956789012", "56 Nguyễn Du", "Nhà chị Thu");
+var gRc = q8.AddGroup(qRc.Id, "Lắp đặt", TemplateStep.LapDat);
+q8.AddItem(qRc.Id, gRc.Id, "Bàn ăn", 1, "cái", 4_000_000, QuoteItemType.VatLieu);
+q8.SendQuote(qRc.Id);
+ExpectRule("V2: thu hồi không lý do thì bị chặn (lần 2)", () => q8.RecallQuote(qRc.Id, "  "));
+var rcBack = q8.RecallQuote(qRc.Id, "Khách xin sửa");
+Check("V2 vòng đời: thu hồi về Nháp thì sửa lại được hạng mục, gửi lại được",
+    rcBack.Status == QuoteStatus.Nhap && q8.GetDeal(qRc.DealId)!.Stage == DealStage.TuVan);
+q8.AddItem(qRc.Id, gRc.Id, "Ghế ăn", 4, "cái", 800_000, QuoteItemType.VatLieu);
+Check("V2: sau thu hồi, báo giá có 2 hạng mục", q8.ListItems(qRc.Id).Count == 2);
+q8.SendQuote(qRc.Id);
+Check("V2: gửi lại sau thu hồi → Đã gửi", q8.GetQuote(qRc.Id)!.Status == QuoteStatus.DaGui);
+
+// Pipeline + tóm tắt.
+q8.MoveDealStage(q.DealId, DealStage.BanGiao);
+Check("V2 pipeline: kéo-thả thương vụ sang Bàn giao được, lọc theo giai đoạn tìm được",
+    q8.GetDeal(q.DealId)!.Stage == DealStage.BanGiao &&
+    q8.ListDeals(new DealFilter { Stage = DealStage.BanGiao }).Any(x => x.Deal.Id == q.DealId) &&
+    q8.ListDeals(DealFilter.Default).First(x => x.Deal.Id == q.DealId).DaysInStage >= 0);
+Check("V2 pipeline: báo giá mới nhất của thương vụ là bản nhân bản BG-000003",
+    q8.GetDealQuote(q.DealId)!.Code == "BG-000003");
+var (sent, appr, win) = q8.Summary();
+Check("V2 tóm tắt: đã gửi 6 · khách duyệt 3 · tỉ lệ thắng 50%",
+    sent == 6 && appr == 3 && win == 50);
+Check("V2 lọc: trạng thái Duyệt = 3 báo giá; tìm 'Tuấn' = 2 báo giá (gốc + nhân bản)",
+    q8.ListQuotes(new QuoteFilter { Status = QuoteStatus.Duyet }).Count == 3 &&
+    q8.ListQuotes(new QuoteFilter { Search = "Tuấn" }).Count == 2);
+
+// Gantt.
+Check("V2 Gantt: chưa chốt baseline thì cờ Chưa chốt, % kế hoạch 0",
+    !g8.HasBaseline(created.Project.Id) &&
+    g8.GetGantt(created.Project.Id).Count == 2 &&
+    g8.GetGantt(created.Project.Id).All(r => r.Flag == GanttFlag.NotSet && r.PlannedPercent == 0));
+Check("V2 Gantt % kế hoạch: trước ngày bắt đầu 0%, giữa kỳ 50%, sau ngày kết thúc 100%, không ngày bắt đầu thì 0% khi chưa hết hạn",
+    GanttService.PlannedPercent(dToday8.AddDays(10), dToday8.AddDays(20), dToday8) == 0 &&
+    GanttService.PlannedPercent(dToday8.AddDays(-10), dToday8.AddDays(10), dToday8) == 50 &&
+    GanttService.PlannedPercent(dToday8.AddDays(-20), dToday8.AddDays(-10), dToday8) == 100 &&
+    GanttService.PlannedPercent(null, dToday8.AddDays(10), dToday8) == 0);
+Check("V2 Gantt cờ Trễ 10pp: thực tế 50 < kế hoạch 70−10 → Trễ; 80 > 60+10 → Vượt; trong ±10pp → Đúng tiến độ",
+    GanttService.FlagOf(50, 70) == GanttFlag.Late &&
+    GanttService.FlagOf(80, 60) == GanttFlag.Ahead &&
+    GanttService.FlagOf(65, 60) == GanttFlag.OnTrack &&
+    GanttService.FlagOf(50, 60) == GanttFlag.OnTrack);
+svc8.CurrentUser = tho8;
+ExpectRule("V2 Gantt: thợ không được chốt kế hoạch", () => g8.SetBaseline(created.Project.Id));
+svc8.CurrentUser = admin8;
+g8.SetBaseline(created.Project.Id);
+var ganttRows = g8.GetGantt(created.Project.Id);
+Check("V2 Gantt: chốt baseline xong — % kế hoạch 0 (chưa tới ngày bắt đầu), cờ Đúng tiến độ",
+    g8.HasBaseline(created.Project.Id) && ganttRows.Count == 2 &&
+    ganttRows.All(r => r.PlannedPercent == 0 && r.Flag == GanttFlag.OnTrack));
+var pG = svc8.AddProject("Nhà Gantt", "Khách G", "Hà Nội", dToday8, null, "Quản lý");
+svc8.AddTask("Việc trễ", pG.Id, "Phòng khách", admin8.Id,
+    dToday8.AddDays(-10), dToday8.AddDays(-20), Priority.Thuong, Stage.LapDatGo, "", null, null);
+var tAhead = svc8.AddTask("Việc vượt", pG.Id, "Bếp", admin8.Id,
+    dToday8.AddDays(10), dToday8, Priority.Thuong, Stage.LapDatGo, "", null, new[] { "Xong" });
+svc8.SetChecklistDone(svc8.ListChecklist(tAhead.Id)[0].Id, true);
+g8.SetBaseline(pG.Id);
+var gRows = g8.GetGantt(pG.Id);
+Check("V2 Gantt: việc quá hạn chưa làm → kế hoạch 100%, thực tế 0% → Trễ; việc mới bắt đầu đã xong → thực tế 100% → Vượt; xếp theo hạn",
+    gRows.Count == 2 && gRows[0].Flag == GanttFlag.Late && gRows[0].PlannedPercent == 100 && gRows[0].ActualPercent == 0 &&
+    gRows[1].Flag == GanttFlag.Ahead && gRows[1].ActualPercent == 100);
+g8.SetBaseline(pG.Id);
+Check("V2 Gantt: chốt lại baseline thì thay baseline cũ, vẫn 2 dòng",
+    g8.HasBaseline(pG.Id) && g8.GetGantt(pG.Id).Count == 2);
+
+// Mẫu dự án 5 bước.
+Check("V2 mẫu 5 bước: đúng 5 bước với checklist mặc định (3/3/2/3/2)",
+    TemplateSteps.All.Length == 5 &&
+    TemplateSteps.All[0].Checklist.Length == 3 && TemplateSteps.All[1].Checklist.Length == 3 &&
+    TemplateSteps.All[2].Checklist.Length == 2 && TemplateSteps.All[3].Checklist.Length == 3 &&
+    TemplateSteps.All[4].Checklist.Length == 2);
+var pT = svc8.CreateProjectFromTemplate("Chung cư Y — Nội thất", "Chị Lan", "Hà Nội", null, null, "Quản lý");
+var templateTasks = svc8.ListTasks(new TaskFilter { ProjectId = pT.Id, PageSize = 1000 }).Items.OrderBy(t => t.Id).ToList();
+Check("V2 mẫu 5 bước: tạo dự án = 5 việc theo đúng thứ tự bước, giai đoạn map Đo đạc→Khảo sát, Sản xuất/Vận chuyển→Đặt hàng, Lắp đặt→Lắp đặt gỗ, Nghiệm thu→Nghiệm thu; hạn giữ chỗ hôm nay + 30 ngày",
+    templateTasks.Count == 5 &&
+    templateTasks[0].Title == "Đo đạc" && templateTasks[0].Stage == Stage.KhaoSat &&
+    templateTasks[1].Title == "Sản xuất" && templateTasks[1].Stage == Stage.DatHang &&
+    templateTasks[2].Title == "Vận chuyển" && templateTasks[2].Stage == Stage.DatHang &&
+    templateTasks[3].Title == "Lắp đặt" && templateTasks[3].Stage == Stage.LapDatGo &&
+    templateTasks[4].Title == "Nghiệm thu" && templateTasks[4].Stage == Stage.NghiemThu &&
+    templateTasks.All(t => t.DueDate == dToday8.AddDays(30)) &&
+    svc8.ListChecklist(templateTasks[0].Id).Count == 3 &&
+    svc8.ListChecklist(templateTasks[2].Id).Count == 2);
+
+// Nghiệm thu.
+var pA = svc8.AddProject("Nhà nghiệm thu", "Anh Tuấn", "Hà Nội", dToday8, null, "Quản lý");
+var tA = svc8.AddTask("Lắp tủ bếp", pA.Id, "Bếp", admin8.Id,
+    dToday8, null, Priority.Thuong, Stage.LapDatGo, "", null, new[] { "Đo", "Lắp" });
+ExpectRule("V2 nghiệm thu: việc chưa Chờ nghiệm thu thì không ghi nhận được",
+    () => svc8.RecordAcceptance(tA.Id, "Anh Tuấn", "0901234567"));
+svc8.ForceStatus(tA.Id, WorkTaskStatus.ChoNghiemThu);
+svc8.CurrentUser = tho8;
+ExpectRule("V2 nghiệm thu: thợ không được ghi nhận khách xác nhận",
+    () => svc8.RecordAcceptance(tA.Id, "Anh Tuấn", "0901234567"));
+svc8.CurrentUser = admin8;
+var acc = svc8.RecordAcceptance(tA.Id, "Anh Tuấn", "0901234567");
+Check("V2 nghiệm thu: ghi nhận khách xác nhận — đúng tên/SĐT, 1 việc 1 biên bản",
+    acc.CustomerName == "Anh Tuấn" && acc.CustomerPhone == "0901234567" &&
+    svc8.GetAcceptance(tA.Id)!.Id == acc.Id);
+var acc2 = svc8.RecordAcceptance(tA.Id, "Anh Tuấn", "0907654321");
+Check("V2 nghiệm thu: ghi lại thì cập nhật bản cũ (cùng Id, SĐT mới)",
+    acc2.Id == acc.Id && acc2.CustomerPhone == "0907654321");
+
+// PDF báo giá / biên bản / hợp đồng + Excel báo giá.
+var qPdf = QuotePdfWriter.Build(q, q8.ListGroups(q.Id), q8.ListItems(q.Id), q8.ComputeTotals(q.Id), svc8.Settings, DateTime.Now);
+var qPdfText = System.Text.Encoding.ASCII.GetString(qPdf);
+Check("V2 PDF báo giá: bắt đầu %PDF-, có tiêu đề BAO GIA + dòng TONG CONG 19.800.000",
+    qPdfText.StartsWith("%PDF-") && qPdfText.Contains("BAO GIA") &&
+    qPdfText.Contains("TONG CONG:") && qPdfText.Contains("19.800.000"));
+var taskA = svc8.GetTask(tA.Id)!;
+var accPdf = AcceptancePdfWriter.Build(pA, taskA, svc8.ListChecklist(tA.Id), new List<Photo>(), acc2, "Quản lý", DateTime.Now);
+var accPdfText = System.Text.Encoding.ASCII.GetString(accPdf);
+Check("V2 PDF biên bản nghiệm thu: bắt đầu %PDF-, có tiêu đề + tên khách đã bỏ dấu",
+    accPdfText.StartsWith("%PDF-") && accPdfText.Contains("BIEN BAN NGHIEM THU") && accPdfText.Contains("Anh Tuan"));
+var cPdf = ContractPdfWriter.Build(contract, q, c8.ListInstallments(contract.Id), svc8.Settings, DateTime.Now);
+var cPdfText = System.Text.Encoding.ASCII.GetString(cPdf);
+Check("V2 PDF hợp đồng: bắt đầu %PDF-, có tiêu đề HOP DONG",
+    cPdfText.StartsWith("%PDF-") && cPdfText.Contains("HOP DONG"));
+Check("V2 PDF hợp đồng (F2): số đợt đúng 1-based — có 'Dot 1:' và 'Dot 2:', KHÔNG có 'Dot 3:'",
+    cPdfText.Contains("Dot 1:") && cPdfText.Contains("Dot 2:") && !cPdfText.Contains("Dot 3:"));
+var qExcel = QuoteExcelWriter.Build(q, q8.ListGroups(q.Id), q8.ListItems(q.Id), q8.ComputeTotals(q.Id), svc8.Settings);
+bool excelHasTotal = false, excelHasLabel = false;
+using (var wb = new XLWorkbook(new MemoryStream(qExcel)))
+{
+    foreach (var cell in wb.Worksheets.SelectMany(ws => ws.CellsUsed()))
+    {
+        if (cell.Value.IsNumber && cell.GetDouble() == 19_800_000) excelHasTotal = true;
+        if (cell.Value.IsText && cell.GetString().Contains("TỔNG CỘNG")) excelHasLabel = true;
+    }
+}
+Check("V2 Excel báo giá: đọc lại bằng ClosedXML — có ô tổng cộng 19.800.000 + nhãn TỔNG CỘNG",
+    excelHasTotal && excelHasLabel);
+
+// V2 Web live (cổng 18085): endpoint mới + 403 với thợ + 503 khi chưa khởi tạo service.
+Console.WriteLine("--- V2 Web live ---");
+var webRoot8 = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "TaskTrackerPro.Web", "wwwroot"));
+if (!Directory.Exists(webRoot8))
+{
+    Console.WriteLine("SKIP  V2 Web live — không tìm thấy wwwroot tại " + webRoot8);
+}
+else
+{
+    using var web8 = new WebApi(svc8, photos8, webRoot8, null, inv8, q8, bom8, c8, g8);
+    web8.Start("http://localhost:18085/");
+    using var http8 = new HttpClient();
+    var quotesJson = await http8.GetStringAsync($"http://localhost:18085/api/quotes?userId={admin8.Id}");
+    using var quotesDoc = System.Text.Json.JsonDocument.Parse(quotesJson);
+    Check("V2 Web: /api/quotes — 7 báo giá, có BG-000001",
+        quotesDoc.RootElement.GetProperty("total").GetInt32() == 7 &&
+        quotesDoc.RootElement.GetProperty("items").EnumerateArray().Any(i => i.GetProperty("code").GetString() == "BG-000001"));
+    var qDetailJson = await http8.GetStringAsync($"http://localhost:18085/api/quotes/{q.Id}?userId={admin8.Id}");
+    using var qDetailDoc = System.Text.Json.JsonDocument.Parse(qDetailJson);
+    Check("V2 Web: /api/quotes/{id} — chi tiết BG-000001, tổng cộng 19.800.000",
+        qDetailDoc.RootElement.GetProperty("quote").GetProperty("code").GetString() == "BG-000001" &&
+        qDetailDoc.RootElement.GetProperty("totals").GetProperty("grandTotal").GetInt64() == 19_800_000);
+    var qPdfBytes = await http8.GetByteArrayAsync($"http://localhost:18085/api/quotes/{q.Id}/pdf?userId={admin8.Id}");
+    Check("V2 Web: /api/quotes/{id}/pdf — trả file PDF",
+        qPdfBytes.Length > 100 && qPdfBytes[0] == (byte)'%' && qPdfBytes[1] == (byte)'P');
+    var bomJson = await http8.GetStringAsync($"http://localhost:18085/api/quotes/{q.Id}/bom?userId={admin8.Id}");
+    using var bomDoc = System.Text.Json.JsonDocument.Parse(bomJson);
+    Check("V2 Web: /api/quotes/{id}/bom — 3 dòng BOM, nhu cầu mua có sơn thiếu 6,4 lít",
+        bomDoc.RootElement.GetProperty("lines").EnumerateArray().Count() == 3 &&
+        bomDoc.RootElement.GetProperty("needs").EnumerateArray().Any(n =>
+            n.GetProperty("name").GetString() == "Sơn PU" && Math.Abs(n.GetProperty("shortfall").GetDouble() - 6.4) < 0.001));
+    var contractsJson = await http8.GetStringAsync($"http://localhost:18085/api/contracts?userId={admin8.Id}");
+    using var contractsDoc = System.Text.Json.JsonDocument.Parse(contractsJson);
+    Check("V2 Web: /api/contracts — 3 hợp đồng", contractsDoc.RootElement.EnumerateArray().Count() == 3);
+    var cDetailJson = await http8.GetStringAsync($"http://localhost:18085/api/contracts/{contract.Id}?userId={admin8.Id}");
+    using var cDetailDoc = System.Text.Json.JsonDocument.Parse(cDetailJson);
+    Check("V2 Web: /api/contracts/{id} — HD-000001, 2 đợt thanh toán",
+        cDetailDoc.RootElement.GetProperty("code").GetString() == "HD-000001" &&
+        cDetailDoc.RootElement.GetProperty("installments").EnumerateArray().Count() == 2);
+    var cPdfBytes = await http8.GetByteArrayAsync($"http://localhost:18085/api/contracts/{contract.Id}/pdf?userId={admin8.Id}");
+    Check("V2 Web: /api/contracts/{id}/pdf — trả file PDF",
+        cPdfBytes.Length > 100 && cPdfBytes[0] == (byte)'%' && cPdfBytes[1] == (byte)'P');
+    var dealsJson = await http8.GetStringAsync($"http://localhost:18085/api/deals?userId={admin8.Id}");
+    using var dealsDoc = System.Text.Json.JsonDocument.Parse(dealsJson);
+    Check("V2 Web: /api/deals — thương vụ của BG-000001 đang ở Bàn giao (stageId 4)",
+        dealsDoc.RootElement.EnumerateArray().Any(d =>
+            d.GetProperty("id").GetInt64() == q.DealId && d.GetProperty("stageId").GetInt32() == 4));
+    var ganttJson = await http8.GetStringAsync($"http://localhost:18085/api/gantt?projectId={created.Project.Id}&userId={admin8.Id}");
+    using var ganttDoc = System.Text.Json.JsonDocument.Parse(ganttJson);
+    Check("V2 Web: /api/gantt — đã chốt baseline, 2 việc",
+        ganttDoc.RootElement.GetProperty("hasBaseline").GetBoolean() &&
+        ganttDoc.RootElement.GetProperty("rows").EnumerateArray().Count() == 2);
+    var accPdfBytes = await http8.GetByteArrayAsync($"http://localhost:18085/api/tasks/{tA.Id}/acceptance.pdf?userId={admin8.Id}");
+    Check("V2 Web: /api/tasks/{id}/acceptance.pdf — trả file PDF biên bản",
+        accPdfBytes.Length > 100 && accPdfBytes[0] == (byte)'%' && accPdfBytes[1] == (byte)'P');
+    using var forbiddenResp = await http8.GetAsync($"http://localhost:18085/api/quotes?userId={tho8.Id}");
+    Check("V2 Web: thợ gọi /api/quotes thì 403", (int)forbiddenResp.StatusCode == 403);
+    using var webNoV2 = new WebApi(svc8, photos8, webRoot8, null, inv8);
+    webNoV2.Start("http://localhost:18086/");
+    using var resp503b = await http8.GetAsync("http://localhost:18086/api/quotes");
+    var text503b = await resp503b.Content.ReadAsStringAsync();
+    Check("V2 Web: service V2 chưa khởi tạo → 503 tiếng Việt",
+        (int)resp503b.StatusCode == 503 && text503b.Contains("error"));
+}
+
+// V2 rollback: cố tình gây lỗi giữa chừng (trùng mã việc) khi tạo dự án từ báo giá.
+var qRb = q8.CreateQuote("Anh Rollback", "0967890123", "78 Hoàng Hoa Thám", "Nhà anh Rollback");
+var gRb = q8.AddGroup(qRb.Id, "Lắp đặt", TemplateStep.LapDat);
+q8.AddItem(qRb.Id, gRb.Id, "Tủ giày", 1, "cái", 3_000_000, QuoteItemType.VatLieu);
+q8.SendQuote(qRb.Id);
+q8.MarkApproved(qRb.Id);
+// Gây trùng mã: chèn 2 việc bằng SQL sao cho mã tiếp theo (theo dòng cuối theo Id)
+// trùng với mã đã có — lần tạo việc đầu tiên trong transaction sẽ vi phạm UNIQUE.
+var lastCode = svc8.ListTasks(new TaskFilter { PageSize = 1000 }).Items.Max(t => t.Code)!;
+var lastNum = int.Parse(lastCode[3..]);
+using (var cmd = db8.Conn.CreateCommand())
+{
+    cmd.CommandText = """
+        INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc)
+        SELECT $c, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc FROM Tasks WHERE Code=$src;
+        """;
+    cmd.Parameters.AddWithValue("$c", $"TT-{lastNum + 2:D6}");
+    cmd.Parameters.AddWithValue("$src", lastCode);
+    cmd.ExecuteNonQuery();
+}
+using (var cmd = db8.Conn.CreateCommand())
+{
+    cmd.CommandText = """
+        INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc)
+        SELECT $c, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc FROM Tasks WHERE Code=$src;
+        """;
+    cmd.Parameters.AddWithValue("$c", $"TT-{lastNum + 1:D6}");
+    cmd.Parameters.AddWithValue("$src", lastCode);
+    cmd.ExecuteNonQuery();
+}
+var projCountBefore = svc8.ListProjects().Count;
+var taskCountBefore = svc8.ListTasks(new TaskFilter { PageSize = 1000 }).Total;
+var slipCountBefore = inv8.ListSlips(SlipFilter.Default).Count;
+try
+{
+    q8.CreateProjectFromQuote(qRb.Id);
+    Check("V2 rollback: tạo dự án lỗi giữa chừng thì phải ném lỗi", false);
+}
+catch (Exception ex)
+{
+    Check("V2 rollback: lỗi giữa chừng (trùng mã việc UNIQUE) được ném ra",
+        ex.GetType().Name == "SqliteException");
+}
+Check("V2 rollback: không có dự án/việc/phiếu nào được tạo thêm, báo giá vẫn chưa gắn dự án",
+    svc8.ListProjects().Count == projCountBefore &&
+    svc8.ListTasks(new TaskFilter { PageSize = 1000 }).Total == taskCountBefore &&
+    inv8.ListSlips(SlipFilter.Default).Count == slipCountBefore &&
+    q8.GetQuote(qRb.Id)!.ProjectId is null);
+
 AppPaths.BaseDir = oldBase;
 
 Console.WriteLine(failures == 0 ? "\nSMOKE TEST: TẤT CẢ PASS" : $"\nSMOKE TEST: {failures} FAIL");

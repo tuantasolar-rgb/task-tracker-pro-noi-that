@@ -9,8 +9,10 @@ body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,
 .app-name { font-size:18px; font-weight:700; }
 .save-state { font-size:13px; color:var(--sub); }
 #userPicker { height:48px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:16px; }
-.tabs { display:flex; gap:8px; padding:12px 16px 0; }
-.tabs button { flex:1; height:48px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:16px; }
+.tabs { display:flex; gap:8px; padding:12px 16px 0; flex-wrap:wrap; }
+/* V2: 7 tab (thêm Báo giá/Hợp đồng/Gantt) — cho phép xuống 2 hàng trên điện thoại hẹp
+   thay vì tràn/chữ bị cắt (flex:1 chia đều mỗi hàng). */
+.tabs button { flex:1; height:48px; background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:16px; white-space:nowrap; }
 .tabs button.active { border:2px solid var(--purple); }
 main { padding:16px; padding-bottom:96px; }
 .stats { display:flex; gap:8px; margin-bottom:16px; }

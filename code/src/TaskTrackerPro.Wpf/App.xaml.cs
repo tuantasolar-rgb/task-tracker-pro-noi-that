@@ -21,6 +21,11 @@ public static class AppState
     public static SampleDataService Samples = null!;
     /// <summary>V1.3: dịch vụ kho (danh mục vật tư + phiếu nhập/xuất + tồn tự động).</summary>
     public static InventoryService Inventory = null!;
+    /// <summary>V2: dịch vụ báo giá/hợp đồng/BOM/Gantt (chỉ Quản lý dùng trên desktop).</summary>
+    public static BomService Bom = null!;
+    public static QuoteService Quotes = null!;
+    public static ContractService Contracts = null!;
+    public static GanttService Gantt = null!;
     public static DateTime LastSavedAt { get; set; } = DateTime.Now;
 
     public static void MarkSaved() => LastSavedAt = DateTime.Now;
@@ -140,6 +145,12 @@ public partial class App : Application
         // V1.3: dịch vụ kho — truyền vào WebApi như DashboardService ở V1.2 (không truyền
         // thì endpoint kho trả 503).
         AppState.Inventory = new InventoryService(db, AppState.Tasks);
+        // V2: dịch vụ báo giá/hợp đồng/BOM/Gantt — truyền vào WebApi như kho (không truyền
+        // thì endpoint V2 trả 503). Thứ tự: Bom → Quotes (cần Bom) → Contracts (cần Quotes).
+        AppState.Bom = new BomService(db, AppState.Tasks, AppState.Inventory);
+        AppState.Quotes = new QuoteService(db, AppState.Tasks, AppState.Inventory, AppState.Bom);
+        AppState.Contracts = new ContractService(db, AppState.Tasks, AppState.Quotes);
+        AppState.Gantt = new GanttService(db, AppState.Tasks);
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
         // V1.2: truyền DashboardService vào WebApi — nếu không, endpoint /api/dashboard trả 503
@@ -147,7 +158,8 @@ public partial class App : Application
         try
         {
             AppState.Web = new WebApi(AppState.Tasks, AppState.Photos, AppPaths.WebRoot,
-                new DashboardService(AppState.Db, AppState.Tasks), AppState.Inventory);
+                new DashboardService(AppState.Db, AppState.Tasks), AppState.Inventory,
+                AppState.Quotes, AppState.Bom, AppState.Contracts, AppState.Gantt);
             AppState.Web.Start("http://localhost:8080/");
         }
         catch (Exception ex)

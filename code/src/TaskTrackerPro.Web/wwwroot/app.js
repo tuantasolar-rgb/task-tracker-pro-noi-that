@@ -16,8 +16,27 @@ let dashFilter = { projectId: '', assigneeId: '', range: 'last4weeks', from: '',
 // V1.3: Kho web (chỉ xem) — bộ lọc tồn kho + dòng kết quả kiểm tra tồn sau khi báo thiếu.
 let invFilter = { search: '', group: '', status: '' };
 let stockNote = '';
+// V2: Báo giá/Hợp đồng/Gantt trên Web — CHỈ XEM. Bộ lọc báo giá (giai đoạn pipeline
+// hiện bằng ô chọn, không vẽ 5 cột) + dự án Gantt đang chọn.
+let quoteFilter = { stage: '', status: '', search: '' };
+let ganttProjectId = '';
 
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// V2: chỉ Quản lý mới xem được báo giá/hợp đồng/BOM (thợ không thấy giá/BOM/hợp đồng —
+// ẩn hẳn tab, API chặn 403 làm backstop). Gantt thì thợ vẫn thấy (chỉ việc của mình).
+function isManager() {
+  const u = allUsers.find(x => x.id === currentUser);
+  return u?.role === 'Quản lý';
+}
+
+function syncManagerTabs() {
+  const m = isManager();
+  $('#tabQuotes').hidden = !m;
+  $('#tabContracts').hidden = !m;
+  // Đang ở màn Báo giá/Hợp đồng mà đổi sang thợ thì về Việc hôm nay.
+  if (!m && (!$('#quotesView').hidden || !$('#contractsView').hidden)) showToday();
+}
 
 // V1.3: số lượng tối đa 2 thập phân, bỏ số 0 thừa — 2 → "2", 20,5 → "20.5".
 function fmtQty(q) { const n = Math.round(q * 100) / 100; return String(n); }
@@ -30,16 +49,25 @@ async function loadUsers() {
     users.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
   currentUser = users[0]?.id;
   $('#userPicker').value = currentUser;
-  $('#userPicker').onchange = e => { currentUser = +e.target.value; loadToday(); if (!$('#dashboardView').hidden) loadDashboard(); };
+  syncManagerTabs();
+  $('#userPicker').onchange = e => {
+    currentUser = +e.target.value;
+    syncManagerTabs();
+    loadToday();
+    if (!$('#dashboardView').hidden) loadDashboard();
+    if (!$('#quotesView').hidden) loadQuotes();
+    if (!$('#contractsView').hidden) loadContracts();
+    if (!$('#ganttView').hidden) loadGantt();
+  };
 }
 
 // V1.2 P-8: các màn V1 giữ nguyên bố cục 1 cột, nút chính dính đáy 56px (đã đúng từ V1:
 // nút chính trong chi tiết việc nằm trong .sticky-primary cao 56px) — chỉ thêm hàm chuyển
 // màn dùng chung để Dashboard / danh sách drill-down quay về đúng chỗ.
 function showToday() {
-  $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
+  $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
   $('#todayView').hidden = false;
-  $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabToday').classList.add('active');
+  $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabQuotes').classList.remove('active'); $('#tabContracts').classList.remove('active'); $('#tabGantt').classList.remove('active'); $('#tabToday').classList.add('active');
   loadToday();
 }
 
@@ -79,9 +107,9 @@ function showDetail(t) {
   currentTask = t;
   // V1.3-8: dòng kết quả kiểm tra tồn sau khi báo thiếu — hiện 1 lần rồi xóa.
   const note = stockNote; stockNote = '';
-  $('#todayView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
+  $('#todayView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
   $('#detailView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabDetail').classList.add('active'); $('#tabInventory').classList.remove('active');
+  $('#tabToday').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabDetail').classList.add('active'); $('#tabInventory').classList.remove('active'); $('#tabQuotes').classList.remove('active'); $('#tabContracts').classList.remove('active'); $('#tabGantt').classList.remove('active');
   const photos = kind => t.photos.filter(p => p.kind === kind).map(p =>
     `<figure><img src="${esc(p.url)}" alt="Ảnh ${esc(p.kind)}"><figcaption>${esc(p.kind)} · ${esc(p.takenAt)} · ${esc(p.by)}${p.isSample ? ' · Ảnh mẫu — giữ chỗ' : ''}</figcaption></figure>`).join('');
   const warnSau = t.statusId === 1 && !t.photos.some(p => p.kind === 'Sau')
@@ -113,7 +141,8 @@ function showDetail(t) {
       <button class="secondary" id="reportShortage">Báo thiếu vật tư</button>
       ${note ? `<p class="meta" style="color:#06B6D4">${esc(note)}</p>` : ''}</div>
     ${t.statusId === 2 || t.statusId === 3 ? `<div class="task-card"><h3>Nghiệm thu</h3>
-      ${t.approvals.map(a => `<p class="meta">${a.approved ? 'Duyệt' : 'Trả lại sửa'} — ${esc(a.by)} · ${esc(a.at)}${a.reason ? ' · ' + esc(a.reason) : ''}</p>`).join('') || '<p class="muted">Chưa có quyết định.</p>'}</div>` : ''}
+      ${t.approvals.map(a => `<p class="meta">${a.approved ? 'Duyệt' : 'Trả lại sửa'} — ${esc(a.by)} · ${esc(a.at)}${a.reason ? ' · ' + esc(a.reason) : ''}</p>`).join('') || '<p class="muted">Chưa có quyết định.</p>'}
+      ${t.hasAcceptance && isManager() ? '<button class="secondary" id="acceptancePdfBtn">Tải biên bản nghiệm thu (PDF)</button>' : ''}</div>` : ''}
     <div class="sticky-primary">
       ${t.statusId === 0 ? '<button class="primary" id="primaryBtn">Bắt đầu làm</button>'
         : t.statusId === 1 ? '<button class="primary" id="primaryBtn">Gửi nghiệm thu</button>'
@@ -158,6 +187,9 @@ function bindDetail() {
       await loadToday(); openTask(t.id);
     } catch (e) { alert(e.message); }
   };
+  // V2-7: tải biên bản nghiệm thu PDF (chỉ Quản lý, chỉ khi đã có biên bản).
+  const ap = $('#acceptancePdfBtn');
+  if (ap) ap.onclick = () => downloadFile(`/api/tasks/${t.id}/acceptance.pdf?userId=${currentUser}`);
 }
 
 async function openTask(id) {
@@ -230,6 +262,14 @@ $('#tabToday').onclick = () => showToday();
 $('#tabDashboard').onclick = () => showDashboard();
 $('#tabDetail').onclick = () => { if (currentTask) showDetail(currentTask); };
 $('#tabInventory').onclick = () => showInventory();
+// V2: 3 tab mới (Báo giá/Hợp đồng chỉ Quản lý — tab đã ẩn với thợ ở syncManagerTabs).
+$('#tabQuotes').onclick = () => showQuotes();
+$('#tabContracts').onclick = () => showContracts();
+$('#tabGantt').onclick = () => showGantt();
+$('#qStage').onchange = e => { quoteFilter.stage = e.target.value; loadQuotes(); };
+$('#qStatus').onchange = e => { quoteFilter.status = e.target.value; loadQuotes(); };
+$('#qSearch').oninput = e => { quoteFilter.search = e.target.value.trim(); loadQuotes(); };
+$('#gProject').onchange = e => { ganttProjectId = e.target.value; loadGantt(); };
 $('#invSearch').oninput = e => { invFilter.search = e.target.value.trim(); loadInventory(); };
 $('#invGroup').onchange = e => { invFilter.group = e.target.value; loadInventory(); };
 $('#invStatus').onchange = e => { invFilter.status = e.target.value; loadInventory(); };
@@ -261,9 +301,9 @@ function filterSummaryText() {
 }
 
 function showDashboard() {
-  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true;
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
   $('#dashboardView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabDashboard').classList.add('active');
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabQuotes').classList.remove('active'); $('#tabContracts').classList.remove('active'); $('#tabGantt').classList.remove('active'); $('#tabDashboard').classList.add('active');
   loadDashboard();
 }
 
@@ -418,9 +458,9 @@ $('#dashCards').addEventListener('click', e => {
 // Màn danh sách việc cho drill-down (dùng lại taskCard; không tạo/sửa việc trên web).
 function showTasksList(title, query, notice) {
   lastTasks = { title, query };
-  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#inventoryView').hidden = true;
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#inventoryView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
   $('#tasksView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active');
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabInventory').classList.remove('active'); $('#tabQuotes').classList.remove('active'); $('#tabContracts').classList.remove('active'); $('#tabGantt').classList.remove('active');
   $('#tasksTitle').textContent = title;
   const n = $('#tasksNotice');
   if (notice) { n.textContent = notice; n.hidden = false; } else n.hidden = true;
@@ -437,9 +477,9 @@ function showTasksList(title, query, notice) {
 // ---------- V1.3: Kho trên Web (chỉ xem) — bảng tồn + Cần mua + phiếu kho ----------
 // Cùng dữ liệu với desktop, 1 cột dọc. Không tạo phiếu/sửa danh mục/import trên Web.
 function showInventory(nameFilter) {
-  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true;
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
   $('#inventoryView').hidden = false;
-  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabInventory').classList.add('active');
+  $('#tabToday').classList.remove('active'); $('#tabDetail').classList.remove('active'); $('#tabDashboard').classList.remove('active'); $('#tabQuotes').classList.remove('active'); $('#tabContracts').classList.remove('active'); $('#tabGantt').classList.remove('active'); $('#tabInventory').classList.add('active');
   if (nameFilter !== undefined) {
     invFilter.search = nameFilter;
     $('#invSearch').value = nameFilter;
@@ -562,5 +602,209 @@ $('#fClear').onclick = () => {
   dashFilter = { projectId: '', assigneeId: '', range: 'last4weeks', from: '', to: '' };
   applyFilter(true);
 };
+
+// ---------- V2: Báo giá/Hợp đồng/Gantt trên Web — CHỈ XEM ----------
+// Cùng dữ liệu với desktop, 1 cột dọc. Không tạo/sửa báo giá, hợp đồng, BOM,
+// không chốt/cập nhật baseline trên Web. Thợ không thấy tab Báo giá/Hợp đồng
+// (ẩn hẳn — xem syncManagerTabs); Gantt thì thợ chỉ thấy việc của mình.
+
+function quoteStatusChip(status, statusId) {
+  const cls = ['Nhap', 'DaGui', 'Duyet', 'TuChoi', 'HetHan'][statusId] || '';
+  return `<span class="chip ${cls}">${esc(status)}</span>`;
+}
+
+function hideAllForV2() {
+  $('#todayView').hidden = true; $('#detailView').hidden = true; $('#dashboardView').hidden = true; $('#tasksView').hidden = true; $('#inventoryView').hidden = true; $('#quotesView').hidden = true; $('#contractsView').hidden = true; $('#ganttView').hidden = true;
+  ['tabToday', 'tabDetail', 'tabDashboard', 'tabInventory', 'tabQuotes', 'tabContracts', 'tabGantt'].forEach(t => $('#' + t).classList.remove('active'));
+}
+
+function downloadFile(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function fmtVnd(v) { return Number(v || 0).toLocaleString('vi-VN') + ' đ'; }
+
+async function showQuotes() {
+  if (!isManager()) { showToday(); return; }
+  hideAllForV2();
+  $('#quotesView').hidden = false;
+  $('#tabQuotes').classList.add('active');
+  $('#quoteDetail').innerHTML = '';
+  loadQuotes();
+}
+
+async function loadQuotes() {
+  $('#quotesList').innerHTML = '<p class="muted">Đang tải…</p>';
+  try {
+    const q = new URLSearchParams({ userId: currentUser });
+    if (quoteFilter.status) q.set('status', quoteFilter.status);
+    if (quoteFilter.search) q.set('search', quoteFilter.search);
+    // Lọc giai đoạn pipeline: /api/quotes không có tham số stage nên lấy /api/deals
+    // để tra giai đoạn của từng báo giá (theo dealId) rồi lọc ở client.
+    const [quotes, deals] = await Promise.all([
+      api('/api/quotes?' + q.toString()),
+      api('/api/deals?userId=' + currentUser),
+    ]);
+    const stageOf = {};
+    deals.forEach(d => stageOf[d.id] = d.stageId);
+    let items = quotes.items;
+    if (quoteFilter.stage !== '') items = items.filter(x => stageOf[x.dealId] === +quoteFilter.stage);
+    const sent = quotes.items.filter(x => [1, 2, 3, 4].includes(x.statusId)).length;
+    const approved = quotes.items.filter(x => x.statusId === 2).length;
+    const win = sent === 0 ? 0 : Math.round(100 * approved / sent);
+    $('#quotesSummary').textContent = `Đã gửi ${sent} · Khách duyệt ${approved} · Tỉ lệ thắng ${win}%`;
+    $('#quotesList').innerHTML = items.map(x =>
+      `<div class="task-card" data-quote="${x.id}" style="cursor:pointer"><h3>${esc(x.code)} — ${esc(x.customerName)}</h3>` +
+      `<p class="sub">${esc(x.projectName)}</p>${quoteStatusChip(x.status, x.statusId)}` +
+      `<p class="meta">Tổng cộng: ${fmtVnd(x.grandTotal)} · Ngày báo giá ${esc(x.quoteDate)} · Hiệu lực đến ${esc(x.validUntil)}</p></div>`).join('')
+      || '<p class="muted">Không có báo giá theo bộ lọc hiện tại.</p>';
+    document.querySelectorAll('#quotesList [data-quote]').forEach(el =>
+      el.onclick = () => openQuote(+el.dataset.quote));
+  } catch (e) {
+    $('#quotesList').innerHTML = `<p class="warn">Không tải được báo giá — ${esc(e.message)}</p>`;
+  }
+}
+
+async function openQuote(id) {
+  try {
+    const d = await api(`/api/quotes/${id}?userId=${currentUser}`);
+    const q = d.quote;
+    const groups = d.groups.map(g => {
+      const items = d.items.filter(i => i.groupId === g.id);
+      const gt = d.totals.groupTotals.find(x => x.groupId === g.id);
+      return `<div class="dash-card"><h3>${esc(g.name)} — ${esc(g.step)}</h3>` +
+        items.map(i => `<p class="meta">${esc(i.description)} — ${fmtQty(i.quantity)} ${esc(i.unit)} x ${fmtVnd(i.unitPrice)} = ${fmtVnd(i.amount)} (${esc(i.type)})</p>`).join('') +
+        (gt ? `<p class="meta"><b>Tổng nhóm: ${fmtVnd(gt.total)}</b></p>` : '') + `</div>`;
+    }).join('');
+    $('#quoteDetail').innerHTML = `
+      <div class="task-card"><h3>${esc(q.code)} — ${esc(q.customerName)}</h3>
+      <p class="sub">${esc(q.projectName)} · Ngày ${esc(q.quoteDate)} · Hiệu lực đến ${esc(q.validUntil)}</p>
+      ${quoteStatusChip(q.status, q.statusId)}
+      <p class="meta">Tạm tính: ${fmtVnd(d.totals.subtotal)}${d.totals.discount > 0 ? ` · Chiết khấu: −${fmtVnd(d.totals.discount)}` : ''} · VAT: ${fmtVnd(d.totals.vat)}</p>
+      <p class="meta"><b>Tổng cộng: ${fmtVnd(d.totals.grandTotal)}</b></p>
+      ${q.termsText ? `<p class="meta">Điều khoản: ${esc(q.termsText)}</p>` : ''}
+      ${d.contract ? `<p class="meta">Hợp đồng: ${esc(d.contract.code)}</p>` : ''}
+      <div class="actions">
+        <button class="secondary" id="quotePdfBtn">Tải PDF báo giá</button>
+        <button class="secondary" id="quoteBomBtn">Định mức vật tư (BOM)</button>
+        <button class="secondary" id="quoteCloseBtn">Đóng chi tiết</button>
+      </div></div>
+      ${groups}
+      <div id="quoteBom"></div>`;
+    $('#quotePdfBtn').onclick = () => downloadFile(`/api/quotes/${q.id}/pdf?userId=${currentUser}`);
+    $('#quoteBomBtn').onclick = () => loadQuoteBom(q.id);
+    $('#quoteCloseBtn').onclick = () => { $('#quoteDetail').innerHTML = ''; };
+    $('#quoteDetail').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    $('#quoteDetail').innerHTML = `<p class="warn">Không tải được chi tiết báo giá — ${esc(e.message)}</p>`;
+  }
+}
+
+async function loadQuoteBom(id) {
+  try {
+    const d = await api(`/api/quotes/${id}/bom?userId=${currentUser}`);
+    $('#quoteBom').innerHTML = `<div class="dash-card"><h3>Định mức vật tư (BOM)</h3>` +
+      (d.lines.map(l => `<p class="meta">${esc(l.material)} — lượng tinh ${fmtQty(l.netQty)} · hao hụt ${l.wastePercent}% · định mức ${fmtQty(l.normQty)} ${esc(l.unit)} · ${fmtVnd(l.amount)}${l.sheetHint ? ' · ' + esc(l.sheetHint) : ''}</p>`).join('') || '<p class="muted">Chưa có dòng BOM nào.</p>') +
+      `<h3 style="margin-top:12px">Nhu cầu mua</h3>` +
+      (d.needs.map(n => `<p class="meta">${esc(n.name)} — cần ${fmtQty(n.totalRequired)} ${esc(n.unit)} · kho còn ${fmtQty(n.stock)} ${esc(n.unit)} · ${n.enough ? 'Đủ' : 'THIẾU ' + fmtQty(n.shortfall) + ' ' + esc(n.unit)}</p>`).join('') || '<p class="muted">Chưa tính được nhu cầu mua.</p>') + `</div>`;
+  } catch (e) {
+    $('#quoteBom').innerHTML = `<p class="warn">Không tải được BOM — ${esc(e.message)}</p>`;
+  }
+}
+
+async function showContracts() {
+  if (!isManager()) { showToday(); return; }
+  hideAllForV2();
+  $('#contractsView').hidden = false;
+  $('#tabContracts').classList.add('active');
+  $('#contractDetail').innerHTML = '';
+  loadContracts();
+}
+
+async function loadContracts() {
+  $('#contractsList').innerHTML = '<p class="muted">Đang tải…</p>';
+  try {
+    const d = await api('/api/contracts?userId=' + currentUser);
+    $('#contractsList').innerHTML = d.map(c =>
+      `<div class="task-card" data-contract="${c.id}" style="cursor:pointer"><h3>${esc(c.code)} — ${esc(c.customer)}</h3>` +
+      `<p class="sub">${esc(c.project)}</p><span class="chip">${esc(c.status)}</span>` +
+      `<p class="meta">Giá trị: ${fmtVnd(c.totalValue)} · Ngày ký: ${esc(c.signDate || '—')} · Đã thu: ${fmtVnd(c.paidTotal)} · Còn lại: ${fmtVnd(c.remainingTotal)} · Đợt tới hạn: ${esc(c.nextDueDate || '—')}</p></div>`).join('')
+      || '<p class="muted">Chưa có hợp đồng nào.</p>';
+    document.querySelectorAll('#contractsList [data-contract]').forEach(el =>
+      el.onclick = () => openContract(+el.dataset.contract));
+  } catch (e) {
+    $('#contractsList').innerHTML = `<p class="warn">Không tải được hợp đồng — ${esc(e.message)}</p>`;
+  }
+}
+
+async function openContract(id) {
+  try {
+    const c = await api(`/api/contracts/${id}?userId=${currentUser}`);
+    $('#contractDetail').innerHTML = `
+      <div class="task-card"><h3>${esc(c.code)} — ${esc(c.customer)}</h3>
+      <p class="sub">${esc(c.project)} · Báo giá gốc: ${esc(c.quoteCode || '')} · Giá trị: ${fmtVnd(c.totalValue)}</p>
+      <span class="chip">${esc(c.status)}</span>
+      <p class="meta">Ngày ký: ${esc(c.signDate || '—')} · Đã thu: ${fmtVnd(c.paidTotal)} · Còn lại: ${fmtVnd(c.remainingTotal)}</p>
+      ${c.cancelReason ? `<p class="meta">Lý do hủy: ${esc(c.cancelReason)}</p>` : ''}
+      <div class="actions">
+        <button class="secondary" id="contractPdfBtn">Tải hợp đồng (PDF)</button>
+        <button class="secondary" id="contractCloseBtn">Đóng chi tiết</button>
+      </div></div>
+      <div class="dash-card"><h3>Lịch thanh toán</h3>
+      ${c.installments.map(i => `<p class="meta">Đợt ${i.order}: ${fmtVnd(i.amount)} · Hạn ${esc(i.dueDate)} · ${esc(i.status)}${i.paidAt ? ' · ' + esc(i.paidAt) : ''}${i.paymentMethod ? ' (' + esc(i.paymentMethod) + ')' : ''}</p>`).join('') || '<p class="muted">Chưa có đợt thanh toán nào.</p>'}</div>
+      <div class="dash-card"><h3>Đính kèm</h3>
+      ${c.attachments.map(a => `<p class="meta"><a href="${esc(a.url)}" target="_blank">${esc(a.fileName)}</a> (${Math.round(a.fileSize / 1024)} KB) · ${esc(a.uploadedAt)} · ${esc(a.uploadedBy)}</p>`).join('') || '<p class="muted">Chưa đính kèm file nào.</p>'}</div>`;
+    $('#contractPdfBtn').onclick = () => downloadFile(`/api/contracts/${c.id}/pdf?userId=${currentUser}`);
+    $('#contractCloseBtn').onclick = () => { $('#contractDetail').innerHTML = ''; };
+    $('#contractDetail').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    $('#contractDetail').innerHTML = `<p class="warn">Không tải được chi tiết hợp đồng — ${esc(e.message)}</p>`;
+  }
+}
+
+async function showGantt() {
+  hideAllForV2();
+  $('#ganttView').hidden = false;
+  $('#tabGantt').classList.add('active');
+  if (!allProjects.length) {
+    try { allProjects = await api('/api/projects'); } catch (e) { /* giữ danh sách cũ */ }
+  }
+  $('#gProject').innerHTML = allProjects.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if (allProjects.length) {
+    if (!ganttProjectId) ganttProjectId = String(allProjects[0].id);
+    $('#gProject').value = ganttProjectId;
+    loadGantt();
+  } else {
+    $('#ganttList').innerHTML = '<p class="muted">Chưa có dự án nào.</p>';
+  }
+}
+
+async function loadGantt() {
+  if (!ganttProjectId) return;
+  $('#ganttList').innerHTML = '<p class="muted">Đang tải…</p>';
+  try {
+    const d = await api(`/api/gantt?projectId=${ganttProjectId}&userId=${currentUser}`);
+    $('#ganttNote').textContent = d.hasBaseline
+      ? 'Đã chốt baseline — thanh viền tím là kế hoạch, thanh cyan là thực tế.'
+      : 'Chưa chốt baseline — chốt kế hoạch trên app desktop để so sánh.';
+    $('#ganttList').innerHTML = d.rows.map(r => {
+      const flagStyle = r.flagId === 1 ? ' style="color:#EF4444;font-weight:700"' : (r.flagId === 2 ? ' style="color:#06B6D4"' : '');
+      return `<div class="task-card"><h3>${esc(r.title)}</h3>
+      <p class="sub">${esc(r.code)} · ${esc(r.stage)} · ${esc(r.assignee)} · Hạn ${esc(r.dueDate)}</p>
+      <p class="meta">Kế hoạch: ${r.baselineStart ? esc(r.baselineStart) + ' → ' + esc(r.baselineEnd) : 'chưa chốt'}</p>
+      <p class="meta">Kế hoạch ${r.plannedPercent}%</p>
+      <div class="prog-track"><div class="prog-fill" style="width:${r.plannedPercent}%;background:#7C3AED"></div></div>
+      <p class="meta">Thực tế ${r.actualPercent}%</p>
+      <div class="prog-track"><div class="prog-fill" style="width:${r.actualPercent}%"></div></div>
+      <p class="meta">Thực tế ${r.actualPercent}% · Kế hoạch ${r.plannedPercent}% · <span${flagStyle}>${esc(r.flag)}</span></p></div>`;
+    }).join('') || '<p class="muted">Dự án chưa có việc nào.</p>';
+  } catch (e) {
+    $('#ganttList').innerHTML = `<p class="warn">Không tải được Gantt — ${esc(e.message)}</p>`;
+  }
+}
 
 loadUsers().then(() => { loadFilterOptions().catch(() => {}); loadToday(); }).catch(e => { $('#taskList').innerHTML = `<p class="warn">Không tải được dữ liệu — ${esc(e.message)}</p>`; });
