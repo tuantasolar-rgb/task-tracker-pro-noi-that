@@ -1217,6 +1217,21 @@ internal static class Program
                 // Tạo thật với % chung 20% (hộp phải ghi cảnh báo áp % chung).
                 var pct = FindByName<TextBox>(v, "CommonWasteBox")!;
                 pct.Text = "20";
+                // FIX9 (việc 92): kỳ vọng "N vật tư thiếu" KHÔNG hardcode nữa — check
+                // T5 giữa đã nhập 100 m3 tồn "Gỗ sồi T5" (CreateSlip Nhập 100) trong
+                // khi nhu cầu còn lại chỉ 12 m3 (10 × 1,2) nên PlanSlips cho
+                // Shortage=false và câu kết quả thật là "0 vật tư thiếu", không phải
+                // "1 vật tư thiếu" như assert cũ. Tính kỳ vọng từ chính PlanSlips
+                // (cùng % chung 20 như hộp xác nhận sẽ dùng) rồi assert đúng câu đó —
+                // vẫn kiểm view hiện đúng số service trả về. Cách này chắc hơn làm
+                // check tự chứa (báo giá+vật tư+dự án riêng, tồn 0): không phải dựng
+                // lại toàn bộ fixture dùng chung của 3 check T5, không đổi luồng hủy/
+                // tạo/lần-2 của check hiện tại, và kỳ vọng bám đúng luật tạo phiếu
+                // (tồn ≥ nhu cầu còn lại → tạo phiếu, ngược lại mới thiếu).
+                var plan = AppState.Bom.PlanSlips(q.Id, 20);
+                if (plan.Count == 0) throw new InvalidOperationException("Khong co nhu cau con lai de tao phieu (PlanSlips rong).");
+                var expectedSlips = plan.Count(p => !p.Shortage);
+                var expectedShortage = plan.Count(p => p.Shortage);
                 var driver = DriveQuickCalcConfirmDialog(confirm: true,
                     expectedWarning: "Áp dụng 20% hao hụt cho tất cả dòng BOM của báo giá này rồi mới tạo phiếu.");
                 btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -1224,8 +1239,8 @@ internal static class Program
                 var mat = AppState.Inventory.ListMaterials(new MaterialFilter { Search = "Gỗ sồi T5" }).First().Material;
                 if (AppState.Bom.AlreadyIssued(q.Id, mat.Id) != 12)
                     throw new InvalidOperationException("Tao phieu lan 1 phai xuat 12 m3 (10 × 1,2) cho bao gia nay.");
-                if (!AllText(v).Contains("Đã tạo 1 phiếu XK, 1 vật tư thiếu vào Cần mua."))
-                    throw new InvalidOperationException("Tao xong phai hien ket qua 'Đã tạo 1 phiếu XK, 1 vật tư thiếu vào Cần mua.'.");
+                if (!AllText(v).Contains($"Đã tạo {expectedSlips} phiếu XK, {expectedShortage} vật tư thiếu vào Cần mua."))
+                    throw new InvalidOperationException($"Tao xong phai hien ket qua 'Đã tạo {expectedSlips} phiếu XK, {expectedShortage} vật tư thiếu vào Cần mua.' (tinh tu PlanSlips).");
                 if (ListRowCellText(v, "Gỗ sồi T5", 3) != "Đã xuất đủ")
                     throw new InvalidOperationException("Xuat xong hang phai hien 'Đã xuất đủ'.");
                 // Refresh() sau khi tạo đã dựng lại toàn màn — tìm lại nút mới rồi mới kiểm.
@@ -1676,15 +1691,26 @@ internal static class Program
                 }
                 WalkPlots(v);
                 // Dong BĐ4/BĐ5 nhan focus, TabIndex 14 / 20.
+                // FIX9 (việc 92): số dòng BĐ4 = WaitingTop của service — RenderChart4
+                // dựng 1 Border focusable cho mỗi việc trong WaitingTop (tối đa 5,
+                // TabIndex 14+i); DB dùng chung nên số việc chờ không hardcode được.
                 var waitingPanel = FindByName<StackPanel>(v, "WaitingPanel")
                     ?? throw new InvalidOperationException("Khong tim thay WaitingPanel.");
                 var waitingRows = waitingPanel.Children.OfType<Border>().Where(b => b.Focusable).ToList();
-                if (waitingRows.Count != 1) throw new InvalidOperationException($"BĐ4 can 1 dong focusable, thay {waitingRows.Count}.");
+                if (waitingRows.Count != dashData.WaitingTop.Count) throw new InvalidOperationException($"BĐ4 can {dashData.WaitingTop.Count} dong focusable, thay {waitingRows.Count}.");
+                if (waitingRows.Count == 0) throw new InvalidOperationException("BĐ4 phai co it nhat 1 dong focusable (DB co viec cho nghiem thu).");
                 if (KeyboardNavigation.GetTabIndex(waitingRows[0]) != 14) throw new InvalidOperationException("Dong BĐ4 TabIndex phai la 14.");
+                // FIX9 (việc 92): số dòng BĐ5 = số dự án của service — RenderChart5
+                // dựng 1 Border focusable cho mỗi dự án trong ByProject (TabIndex
+                // 20+i); DB dùng chung lúc này có 4 dự án nên 4 dòng là đúng hành vi
+                // sản phẩm, check cũ hardcode "can 1 dong" là sai (cùng lớp lỗi fix6
+                // đã sửa ở BĐ1 — kỳ vọng số đếm phải tính từ service, không hardcode
+                // trên DB dùng chung).
                 var projectPanel = FindByName<StackPanel>(v, "ProjectPanel")
                     ?? throw new InvalidOperationException("Khong tim thay ProjectPanel.");
                 var projectRows = projectPanel.Children.OfType<Border>().Where(b => b.Focusable).ToList();
-                if (projectRows.Count != 1) throw new InvalidOperationException($"BĐ5 can 1 dong focusable, thay {projectRows.Count}.");
+                if (projectRows.Count != dashData.ByProject.Count) throw new InvalidOperationException($"BĐ5 can {dashData.ByProject.Count} dong focusable, thay {projectRows.Count}.");
+                if (projectRows.Count == 0) throw new InvalidOperationException("BĐ5 phai co it nhat 1 dong focusable (DB co du an).");
                 if (KeyboardNavigation.GetTabIndex(projectRows[0]) != 20) throw new InvalidOperationException("Dong BĐ5 TabIndex phai la 20.");
                 // M-2: nhan truc 13px, nhan danh muc chi con ten (khong con " — so").
                 var plot1 = FindByName<PlotView>(v, "Plot1")
@@ -1833,9 +1859,24 @@ internal static class Program
                     svc.CurrentUser = tho;
                     var vTho = new DashboardView();
                     vTho.Refresh();
-                    Console.WriteLine($"[trace] T6-role: CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, KpiGrid={FindByName<Grid>(vTho, "KpiGrid")?.Visibility}, LogCard={FindByName<Border>(vTho, "LogCard")?.Visibility}.");
-                    if (FindByName<Grid>(vTho, "KpiGrid")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay hang KPI.");
-                    if (FindByName<Border>(vTho, "LogCard")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay khoi nhat ky.");
+                    // FIX9 — trace chẩn đoán T6 (gốc chưa rõ, KHÔNG đoán mò, KHÔNG sửa
+                    // code sản phẩm): CI lần 9 in CurrentUser=Thợ mà KpiGrid vẫn Visible,
+                    // dù RenderKpis đọc đúng AppState.Tasks.CurrentUser.Role. Chụp
+                    // visibility ngay sau Refresh lần 1 rồi assert trên giá trị đã chụp;
+                    // in thêm AppState.Tasks vs svc (cùng instance? CurrentUser mỗi bên?)
+                    // để phân biệt: (a) hai TaskService khác nhau, (b) CurrentUser bị
+                    // đổi lại giữa chừng, (c) Refresh lần 2 mới áp quyền. XAML đã kiểm
+                    // tra trên main: KpiGrid/LogCard không có Visibility binding, Style
+                    // trigger hay Loaded handler nào — chỉ code-behind RenderKpis gán.
+                    var kpiVis1 = FindByName<Grid>(vTho, "KpiGrid")?.Visibility;
+                    var logVis1 = FindByName<Border>(vTho, "LogCard")?.Visibility;
+                    Console.WriteLine($"[trace] T6-role #1: AppState.Tasks.CurrentUser={AppState.Tasks.CurrentUser.Name}/{AppState.Tasks.CurrentUser.Role} (Id={AppState.Tasks.CurrentUser.Id}), svc.CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role} (Id={svc.CurrentUser.Id}), sameTasks={object.ReferenceEquals(AppState.Tasks, svc)}, KpiGrid={kpiVis1}, LogCard={logVis1}.");
+                    vTho.Refresh();
+                    var kpiVis2 = FindByName<Grid>(vTho, "KpiGrid")?.Visibility;
+                    var logVis2 = FindByName<Border>(vTho, "LogCard")?.Visibility;
+                    Console.WriteLine($"[trace] T6-role #2 (sau Refresh lan 2): KpiGrid={kpiVis2}, LogCard={logVis2}.");
+                    if (kpiVis1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay hang KPI.");
+                    if (logVis1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay khoi nhat ky.");
                 }
                 finally { svc.CurrentUser = adminUser; }
             });
@@ -1965,12 +2006,29 @@ internal static class Program
                 {
                     svc.CurrentUser = tho;
                     var w = new MainWindow();
-                    Console.WriteLine($"[trace] T7-role: CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, NavQuotes={FindByName<Button>(w, "NavQuotes")?.Visibility}, NavContracts={FindByName<Button>(w, "NavContracts")?.Visibility}, NavZaloHub={FindByName<Button>(w, "NavZaloHub")?.Visibility}.");
+                    // FIX9 — trace chẩn đoán T7 (gốc chưa rõ, KHÔNG đoán mò, KHÔNG sửa
+                    // code sản phẩm): CI lần 9 in CurrentUser=Thợ mà NavQuotes/
+                    // NavContracts/NavZaloHub vẫn Visible, dù RefreshUserPicker đọc
+                    // đúng AppState.Tasks.CurrentUser.Role. Chụp visibility ngay sau
+                    // ctor rồi assert trên giá trị đã chụp; in thêm AppState.Tasks vs
+                    // svc, UserPicker.SelectedItem (ComboBox tự chọn mục đầu khi gán
+                    // ItemsSource — xem run #36 — nên cần biết picker đang chọn ai),
+                    // rồi RefreshAll() + in lại để xem quyền có được áp sau lần
+                    // refresh thứ hai không. XAML đã kiểm tra trên main: 3 nút nav
+                    // không có Visibility binding hay Style trigger nào — chỉ
+                    // code-behind RefreshUserPicker gán.
+                    var navQ1 = FindByName<Button>(w, "NavQuotes")?.Visibility;
+                    var navC1 = FindByName<Button>(w, "NavContracts")?.Visibility;
+                    var navZ1 = FindByName<Button>(w, "NavZaloHub")?.Visibility;
+                    var picked = FindByName<ComboBox>(w, "UserPicker")?.SelectedItem as User;
+                    Console.WriteLine($"[trace] T7-role #1: AppState.Tasks.CurrentUser={AppState.Tasks.CurrentUser.Name}/{AppState.Tasks.CurrentUser.Role} (Id={AppState.Tasks.CurrentUser.Id}), svc.CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role} (Id={svc.CurrentUser.Id}), sameTasks={object.ReferenceEquals(AppState.Tasks, svc)}, UserPicker.SelectedItem={(picked is null ? "<null>" : $"{picked.Name}/{picked.Role} (Id={picked.Id})")}, NavQuotes={navQ1}, NavContracts={navC1}, NavZaloHub={navZ1}.");
                     try
                     {
-                        if (FindByName<Button>(w, "NavQuotes")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Bao gia.");
-                        if (FindByName<Button>(w, "NavContracts")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Hop dong.");
-                        if (FindByName<Button>(w, "NavZaloHub")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Zalo Hub.");
+                        w.RefreshAll();
+                        Console.WriteLine($"[trace] T7-role #2 (sau RefreshAll): CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, NavQuotes={FindByName<Button>(w, "NavQuotes")?.Visibility}, NavContracts={FindByName<Button>(w, "NavContracts")?.Visibility}, NavZaloHub={FindByName<Button>(w, "NavZaloHub")?.Visibility}.");
+                        if (navQ1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Bao gia.");
+                        if (navC1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Hop dong.");
+                        if (navZ1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Zalo Hub.");
                     }
                     finally { w.Close(); }
                 }
