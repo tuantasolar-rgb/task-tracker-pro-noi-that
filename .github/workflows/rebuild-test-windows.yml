@@ -86,6 +86,27 @@ jobs:
           $job = Start-Job -ScriptBlock { param($p) (Start-Process -FilePath $p -Wait -PassThru).ExitCode } -ArgumentList $installer
           if (-not (Wait-Job $job -Timeout 600)) {
             Stop-Job $job; Remove-Job $job -Force
+            # Vong 6 — in chan doan TRUOC khi giet tien trinh + throw: run #7 timeout
+            # 600s nhung khong in log gi vi dong in log chi co trong nhanh exit code != 0.
+            # Thu tu in: selfcheck log, startup error log, startup trace log, install log,
+            # roi danh sach tien trinh con song (co CommandLine + MainWindowTitle) de biet
+            # tien trinh nao ket + no dang chay lenh gi / co mo cua so khong.
+            if (Test-Path $selfcheckLog) { Write-Output '--- Selfcheck log ---'; Get-Content $selfcheckLog } else { Write-Output '--- Selfcheck log: KHONG TON TAI ---' }
+            $startupErrLog = Join-Path $env:TEMP 'ttpro_startup_error.log'
+            if (Test-Path $startupErrLog) { Write-Output '--- Startup error log (80 dong cuoi) ---'; Get-Content $startupErrLog -Tail 80 } else { Write-Output '--- Startup error log: KHONG TON TAI ---' }
+            $startupTraceLog = Join-Path $env:TEMP 'ttpro_startup_trace.log'
+            if (Test-Path $startupTraceLog) { Write-Output '--- Startup trace log (80 dong cuoi) ---'; Get-Content $startupTraceLog -Tail 80 } else { Write-Output '--- Startup trace log: KHONG TON TAI ---' }
+            $innoLog = Join-Path $env:TEMP 'ttpro_install.log'
+            if (Test-Path $innoLog) { Write-Output '--- Install log (80 dong cuoi) ---'; Get-Content $innoLog -Tail 80 } else { Write-Output '--- Install log: KHONG TON TAI ---' }
+            Write-Output '--- Tien trinh con song (TaskTrackerPro/cmd/installer) ---'
+            try {
+              Get-CimInstance Win32_Process -Filter "Name='TaskTrackerPro.exe' OR Name='cmd.exe' OR Name='CaiDat-TaskTrackerPro-v3.0.0.exe'" |
+                Select-Object ProcessId, ParentProcessId, Name, CommandLine |
+                Format-Table -AutoSize | Out-String -Width 250 | Write-Output
+              Get-Process -Name TaskTrackerPro -ErrorAction SilentlyContinue |
+                Select-Object Id, StartTime, MainWindowTitle, CPU |
+                Format-Table -AutoSize | Out-String -Width 250 | Write-Output
+            } catch { Write-Output "Khong liet ke duoc tien trinh: $($_.Exception.Message)" }
             try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
             try { Stop-Process -Name 'CaiDat-TaskTrackerPro-v3.0.0' -Force -ErrorAction SilentlyContinue } catch { }
             throw 'Silent install timeout sau 600 giay (installer khong thoat).'
@@ -99,6 +120,8 @@ jobs:
             if (Test-Path $selfcheckLog) { Write-Output '--- Selfcheck log ---'; Get-Content $selfcheckLog }
             $startupErrLog = Join-Path $env:TEMP 'ttpro_startup_error.log'
             if (Test-Path $startupErrLog) { Write-Output '--- Startup error log (80 dong cuoi) ---'; Get-Content $startupErrLog -Tail 80 }
+            $startupTraceLog = Join-Path $env:TEMP 'ttpro_startup_trace.log'
+            if (Test-Path $startupTraceLog) { Write-Output '--- Startup trace log (80 dong cuoi) ---'; Get-Content $startupTraceLog -Tail 80 }
             throw "Silent install exit code $exitCode"
           }
           $fail = 0
