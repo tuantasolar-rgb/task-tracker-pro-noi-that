@@ -297,11 +297,11 @@ internal static class Program
                 // nếu nút thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
                 try
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vật tư" : "Hủy")).SingleOrDefault();
                         btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    });
+                    }));
                 }
                 catch { }
                 CloseOpenWindows(typeof(MaterialDialog));
@@ -348,11 +348,11 @@ internal static class Program
                 // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
                 try
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo nhóm" : "Hủy")).SingleOrDefault();
                         btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    });
+                    }));
                 }
                 catch { }
                 CloseOpenWindows(typeof(CreateZaloGroupDialog));
@@ -395,11 +395,11 @@ internal static class Program
                 // thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
                 try
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Thêm" : "Hủy")).SingleOrDefault();
                         btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    });
+                    }));
                 }
                 catch { }
                 CloseOpenWindows(typeof(AddZaloMemberDialog));
@@ -439,11 +439,11 @@ internal static class Program
                 // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
                 try
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo phiếu" : "Hủy")).SingleOrDefault();
                         btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    });
+                    }));
                 }
                 catch { }
                 CloseOpenWindows(typeof(QuickCalcConfirmDialog));
@@ -497,6 +497,28 @@ internal static class Program
                     btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
             }
 
+            // Bấm nút ĐÓNG HỘP ("Lưu" ở hộp con, "Đóng" ở hộp cha): BẮT BUỘC
+            // BeginInvoke cho cú bấm + chờ sự kiện Closed, KHÔNG dùng Invoke đồng bộ
+            // — Invoke đồng bộ đóng hộp có thể kẹt khi vòng dispatcher lồng nhau thoát
+            // quanh cú bấm (run #37 treo đúng chỗ này ở hộp báo cáo T4, lần Hủy).
+            // Chờ bằng Closed event (ManualResetEventSlim) nên không cần gọi dispatcher
+            // sau khi hộp đã đóng — không tái hiện deadlock run #32. Hết 10s hộp chưa
+            // đóng thì ném TimeoutException để check FAIL gọn thay vì treo.
+            void ClickClose(Window dlg, string content)
+            {
+                var closed = new ManualResetEventSlim(false);
+                var btn = Application.Current.Dispatcher.Invoke(() =>
+                {
+                    dlg.Closed += (_, _) => closed.Set();
+                    return FindAll<Button>(dlg, b => b.Content as string == content).SingleOrDefault()
+                        ?? throw new InvalidOperationException($"Hop {dlg.GetType().Name} thieu nut '{content}'.");
+                });
+                Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
+                if (!closed.Wait(TimeSpan.FromSeconds(10)))
+                    throw new TimeoutException($"Bam nut '{content}' xong hop {dlg.GetType().Name} khong dong trong 10s.");
+            }
+
             try
             {
                 var manage = WaitForWindow<ManageTemplatesDialog>();
@@ -532,7 +554,7 @@ internal static class Program
                     boxes[0].Text = "Mẫu test T3";
                     boxes[1].Text = "Nội dung test T3";
                 });
-                Click(add, "Lưu");
+                ClickClose(add, "Lưu");
                 if (AppState.Zalo.ListTemplates().Count != 4)
                     throw new InvalidOperationException("Them mau moi xong phai co 4 mau.");
                 // Sửa tên mẫu vừa thêm — nút "Sửa" mở hộp con nên cú bấm phải
@@ -554,10 +576,10 @@ internal static class Program
                     var boxes = FindAll<TextBox>(editDlg);
                     boxes[0].Text = "Mẫu test T3 (sửa)";
                 });
-                Click(editDlg, "Lưu");
+                ClickClose(editDlg, "Lưu");
                 if (!AppState.Zalo.ListTemplates().Any(t => t.Name == "Mẫu test T3 (sửa)"))
                     throw new InvalidOperationException("Sua xong phai co mau 'Mẫu test T3 (sửa)'.");
-                Click(manage, "Đóng");
+                ClickClose(manage, "Đóng");
             }
             finally
             {
@@ -624,11 +646,11 @@ internal static class Program
                 Console.WriteLine("[trace] T4-report: bam nut dong hop.");
                 try
                 {
-                    Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
                     {
                         var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vào nhóm" : "Hủy")).SingleOrDefault();
                         btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    });
+                    }));
                 }
                 catch { }
                 Console.WriteLine("[trace] T4-report: da bam nut, dong hop.");
