@@ -41,6 +41,14 @@
          (EnableDefaultApplicationDefinitionItems khong tat duoc) nen KHONG
          liet ke tuong minh o day — liet ke la trung (MC1003). -->
     <Page Include="MainWindow.xaml" />
+    <Page Include="Views\SettingsView.xaml" />
+    <Compile Include="Views\SettingsView.xaml.cs">
+      <DependentUpon>SettingsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\PromptDialog.cs" />
+    <Compile Include="Views\SupplierDialog.cs" />
+    <Compile Include="Views\AddRoleDialog.cs" />
+    <Compile Include="Views\ContractPreviewWindow.cs" />
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>

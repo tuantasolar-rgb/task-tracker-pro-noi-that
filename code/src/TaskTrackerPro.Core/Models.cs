@@ -305,6 +305,28 @@ public sealed class AppSettings
     public string CompanyAddress { get; set; } = "";
     public string CompanyContact { get; set; } = "";
     public bool HasCompanyInfo => !string.IsNullOrWhiteSpace(CompanyName);
+
+    /// <summary>R2 (Q4, spec V2.1 §C-S6/§F1): ngưỡng biên lợi nhuận vàng/đỏ là THAM SỐ S6,
+    /// Admin sửa được. Giá trị mặc định duy nhất nằm ở 2 hằng này — code tính toán (R17)
+    /// đọc từ AppSettings, KHÔNG được hard-code 22/10.</summary>
+    public const int DefaultMarginWarnPercent = 22;
+    public const int DefaultMarginRedPercent = 10;
+
+    /// <summary>R2: biên dưới mức này thì cờ vàng (S17). Mặc định = DefaultMarginWarnPercent.</summary>
+    public int MarginWarnPercent { get; set; } = DefaultMarginWarnPercent;
+    /// <summary>R2: biên dưới mức này thì cờ đỏ — mức TẠM, chờ đối chiếu số liệu thật của
+    /// xưởng (Q4). Mặc định = DefaultMarginRedPercent. Nhãn "TẠM" ở S6 hiện tới khi Chủ tịch chốt cứng.</summary>
+    public int MarginRedPercent { get; set; } = DefaultMarginRedPercent;
+
+    /// <summary>R2: validation ngưỡng biên S6 — số nguyên 0–100, mức đỏ &lt; mức vàng.
+    /// Trả null khi hợp lệ, ngược lại trả thông báo lỗi tiếng Việt (sai thì lỗi + không lưu).</summary>
+    public static string? ValidateMarginThresholds(int warnPercent, int redPercent)
+    {
+        if (warnPercent < 0 || warnPercent > 100) return "Ngưỡng vàng phải là số nguyên từ 0 đến 100.";
+        if (redPercent < 0 || redPercent > 100) return "Ngưỡng đỏ phải là số nguyên từ 0 đến 100.";
+        if (redPercent >= warnPercent) return "Ngưỡng đỏ phải nhỏ hơn ngưỡng vàng.";
+        return null;
+    }
 }
 
 // ---------- V1.3: Kho pha 1 — danh mục vật tư + phiếu nhập/xuất + tồn tự động ----------

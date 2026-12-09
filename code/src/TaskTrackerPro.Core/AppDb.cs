@@ -890,7 +890,13 @@ public sealed class AppDb : IDisposable
         CompanyName = GetSetting("CompanyName", ""),
         CompanyAddress = GetSetting("CompanyAddress", ""),
         CompanyContact = GetSetting("CompanyContact", ""),
+        // R2: ngưỡng biên — giá trị lưu không phải số hoặc ngoài 0–100 thì về mặc định.
+        MarginWarnPercent = ParseMargin(GetSetting("MarginWarnPercent", ""), AppSettings.DefaultMarginWarnPercent),
+        MarginRedPercent = ParseMargin(GetSetting("MarginRedPercent", ""), AppSettings.DefaultMarginRedPercent),
     };
+
+    private static int ParseMargin(string raw, int fallback) =>
+        int.TryParse(raw, out var v) && v >= 0 && v <= 100 ? v : fallback;
 
     public void SaveSettings(AppSettings s)
     {
@@ -903,6 +909,8 @@ public sealed class AppDb : IDisposable
         SetSetting("CompanyName", s.CompanyName);
         SetSetting("CompanyAddress", s.CompanyAddress);
         SetSetting("CompanyContact", s.CompanyContact);
+        SetSetting("MarginWarnPercent", s.MarginWarnPercent.ToString());
+        SetSetting("MarginRedPercent", s.MarginRedPercent.ToString());
     }
 
     public void Dispose() => _conn.Dispose();

@@ -4,7 +4,7 @@ Khung R0: solution mới (Core + Wpf + tests), 0 tính năng. Xem `../README.md`
 
 ## Số đếm thật (đếm trên đĩa, không ghi từ mong đợi)
 
-- `[Fact]` trong `tests/TaskTrackerPro.Tests`: 34 (R0: 1 AppInfo + R1: 33 = 15 schema + 10 migration + 8 service)
+- `[Fact]` trong `tests/TaskTrackerPro.Tests`: 78 (R0: 1 AppInfo + R1: 33 = 15 schema + 10 migration + 8 service + R2: 44 = 6 settings + 10 lịch thanh toán + 10 vai trò + 4 người dùng + 2 NCC xóa + 8 xem trước/đổi số thành chữ + 4 theme)
 - `Check("` trong SmokeTest / WpfSmokeTest / DashboardWebProbe: 0 (khung rỗng — harness thật ở R4)
 
 ## Seam TDD (R0 + R1)
@@ -15,5 +15,9 @@ Khung R0: solution mới (Core + Wpf + tests), 0 tính năng. Xem `../README.md`
   Harness chạy trên VM: `LD_LIBRARY_PATH=.../runtimes/linux-x64/native dotnet run
   --project ~/workspace/ttpro-tdd-harness/harness.csproj -c Release --
   code/tests/TaskTrackerPro.Tests/bin/Release/net8.0/TaskTrackerPro.Tests.dll`.
+- R2: seam public API của Core cho S6 (`AppSettings` ngưỡng biên + `PaymentScheduleSettings`
+  + `RoleService`/`UserService` + `SupplierService.Delete` + `ContractTemplatePreview`/
+  `NumberToVietnameseWords` + `ThemeSettings`). SettingsView (WPF) chỉ build trên VM
+  Linux — hành vi chạy thật chờ CI Windows.
 - SmokeTest / WpfSmokeTest / DashboardWebProbe: seam là exit code (0 = khung chạy được).
-- Xem chi tiết trong `../docs/HANDOFF-R0.md` + `../docs/HANDOFF-R1.md`.
+- Xem chi tiết trong `../docs/HANDOFF-R0.md` + `../docs/HANDOFF-R1.md` + `../docs/HANDOFF-R2.md`.

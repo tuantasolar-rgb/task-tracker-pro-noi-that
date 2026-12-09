@@ -32,6 +32,12 @@
     <Compile Include="ContractTemplateDefaults.cs" />
     <Compile Include="ZaloDefaults.cs" />
     <Compile Include="RolePermissions.cs" />
+    <Compile Include="PaymentScheduleSettings.cs" />
+    <Compile Include="RoleService.cs" />
+    <Compile Include="UserService.cs" />
+    <Compile Include="NumberToVietnameseWords.cs" />
+    <Compile Include="ContractTemplatePreview.cs" />
+    <Compile Include="ThemeSettings.cs" />
     <Compile Include="SupplierService.cs" />
     <Compile Include="ContractTemplateService.cs" />
     <Compile Include="ReservationService.cs" />

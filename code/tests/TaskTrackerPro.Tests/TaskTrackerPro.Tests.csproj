@@ -42,5 +42,12 @@
     <Compile Include="R1SchemaTests.cs" />
     <Compile Include="R1MigrationTests.cs" />
     <Compile Include="R1ServicesTests.cs" />
+    <Compile Include="R2SettingsTests.cs" />
+    <Compile Include="R2PaymentScheduleTests.cs" />
+    <Compile Include="R2RoleServiceTests.cs" />
+    <Compile Include="R2UserServiceTests.cs" />
+    <Compile Include="R2SupplierDeleteTests.cs" />
+    <Compile Include="R2ContractPreviewTests.cs" />
+    <Compile Include="R2ThemeSettingsTests.cs" />
   </ItemGroup>
 </Project>

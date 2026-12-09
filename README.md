@@ -1,6 +1,6 @@
 # Task Tracker Pro Nội thất — BẢN XÂY LẠI (rebuild, v3.0.0)
 
-> **Trạng thái:** R1 — schema mới + migration DB cũ 1 lần (đợt 1, việc 112). Đã xong: 4 bảng mới + PaymentInstallments mở rộng + Roles/RolePermissions + migration 2.1.0 + service CRUD tối thiểu. Chưa có tính năng UI.
+> **Trạng thái:** R2 — S6 Cài đặt: nhóm Tài chính (ngưỡng biên + lịch thanh toán + mẫu HĐ) + vai trò + nhà cung cấp (đợt 1, việc 112). Đã xong: AppSettings ngưỡng biên 22/10 + PaymentScheduleSettings 40/40/20 + RoleService/UserService + xem trước mẫu HĐ (dữ liệu mẫu Q6) + SettingsView WPF. Chưa nối màn vào khung app (R3).
 > **Nhánh:** `rebuild` (từ main 2.1.0, commit `185c1d1c`). Không động main, không động nhánh V2-15.
 > **Căn cứ:** `../KE-HOACH-XAY-LAI-110.md` (§1 kiến trúc, §4.2 đợt 1, §7-Q1/Q2/Q9) + ticket R0.
 
@@ -9,8 +9,8 @@
 ```text
 TaskTrackerPro.sln               6 project (Core + Wpf + Tests + WpfSmokeTest + SmokeTest + DashboardWebProbe)
 code/src/TaskTrackerPro.Core/     .NET 8, không WPF — AppInfo.cs (phiên bản 3.0.0) + Models.cs + AppDb.cs (schema mới v3 + migration 2.1.0) + 4 service CRUD (Supplier/ContractTemplate/Reservation/ChangeOrder)
-code/src/TaskTrackerPro.Wpf/     .NET 8 Windows + WPF — App/MainWindow skeleton + --selfcheck
-code/tests/TaskTrackerPro.Tests/  xUnit — 34 test: AppInfo.Version = "3.0.0" + 33 test R1 (schema/migration/service), chạy bằng harness reflection trên VM (xem docs/HANDOFF-R1.md §6)
+code/src/TaskTrackerPro.Wpf/     .NET 8 Windows + WPF — App/MainWindow skeleton + --selfcheck + Views/SettingsView (S6, R2)
+code/tests/TaskTrackerPro.Tests/  xUnit — 78 test: AppInfo.Version = "3.0.0" + 33 test R1 (schema/migration/service) + 44 test R2 (S6), chạy bằng harness reflection trên VM (xem docs/HANDOFF-R2.md §5)
 code/tests/SmokeTest/            console skeleton, 0 check (harness thật ở R4)
 code/tests/WpfSmokeTest/         WPF skeleton, 0 check (chỉ chạy thật trên Windows; harness ở R4)
 code/tests/DashboardWebProbe/    probe skeleton, 0 check (Web viết lại sau; probe thật ở R4)
@@ -19,6 +19,7 @@ tools/restore-app-icon.py        khôi phục app.ico từ packaging/app.ico.b64
 docs/LICENSES.md                 hồ sơ giấy phép nền tảng + thư viện
 docs/HANDOFF-R0.md               bàn giao R0: cơ chế nhánh kế thừa, seam TDD, số đếm
 docs/HANDOFF-R1.md               bàn giao R1: schema mới + migration + migration_release_gate
+docs/HANDOFF-R2.md               bàn giao R2: S6 Tài chính + vai trò + nhà cung cấp + code-review 2 trục
 .github/workflows/              quality-gate.yml + rebuild-test-windows.yml (HỒ SƠ — tạo qua web UI)
 ```
 

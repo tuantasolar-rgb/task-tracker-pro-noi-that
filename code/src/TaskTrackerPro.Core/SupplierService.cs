@@ -82,9 +82,11 @@ public sealed class SupplierService
         using var count = _db.Conn.CreateCommand();
         count.CommandText = "SELECT COUNT(*) FROM StockSlips WHERE TRIM(Supplier) = $n COLLATE NOCASE;";
         count.Parameters.AddWithValue("$n", existing.Name.Trim());
-        if ((long)count.ExecuteScalar()! > 0)
+        var references = (long)count.ExecuteScalar()!;
+        if (references > 0)
         {
-            throw new RuleException($"Không xóa được “{existing.Name}” — còn phiếu kho tham chiếu tên này.");
+            // R2 (S6): báo đúng số phiếu tham chiếu — "Không xóa được vì còn N phiếu tham chiếu".
+            throw new RuleException($"Không xóa được vì còn {references} phiếu tham chiếu.");
         }
 
         using var del = _db.Conn.CreateCommand();
