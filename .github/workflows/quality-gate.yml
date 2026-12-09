@@ -1,0 +1,46 @@
+name: Quality gate (rebuild)
+
+# Quality-gate cho nhánh rebuild (R0). KHÔNG đụng build-installer.yml trên main.
+# GitHub App không có quyền `workflows` nên file này CHỈ LƯU HỒ SƠ trong repo;
+# điều phối viên tạo file thật qua web UI GitHub, rồi mới poll CI.
+on:
+  push:
+    branches: [rebuild]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+
+      - name: Restore app.ico from repo
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content packaging/app.ico.b64 -Raw).Trim())
+          [IO.File]::WriteAllBytes('code/src/TaskTrackerPro.Wpf/app.ico', $bytes)
+          $magic = [IO.File]::ReadAllBytes('code/src/TaskTrackerPro.Wpf/app.ico')[0..3]
+          if (-not (($magic[0] -eq 0) -and ($magic[1] -eq 0) -and ($magic[2] -eq 1) -and ($magic[3] -eq 0))) { throw 'app.ico khong dung dinh dang ICO' }
+
+      - name: Format check
+        run: dotnet format code/TaskTrackerPro.sln --verify-no-changes
+
+      - name: Build with warnings as errors
+        run: dotnet build code/TaskTrackerPro.sln -c Release --warnaserror -p:EnableWindowsTargeting=true
+
+      - name: Unit tests (xUnit)
+        # R0: 1 test (AppInfo.Version = "3.0.0"). dotnet test chạy được trên runner
+        # Linux (chỉ VM sandbox của đội mới chặn TCP loopback).
+        run: dotnet test code/tests/TaskTrackerPro.Tests -c Release --nologo
+
+      - name: Vulnerable packages scan
+        run: dotnet list code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj package --vulnerable --include-transitive
