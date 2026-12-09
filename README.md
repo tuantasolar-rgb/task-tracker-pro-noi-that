@@ -1,6 +1,6 @@
 # Task Tracker Pro Nội thất — BẢN XÂY LẠI (rebuild, v3.0.0)
 
-> **Trạng thái:** R3 — Khung app + RBAC nền + hệ thống v3 + Web thợ + dữ liệu mẫu V2.1 (đợt 1, việc 112). Đã xong: MainWindow/sidebar 6 nhóm (5 cũ + Tài chính mới) + màn mở mặc định theo vai trò (Q7) + AppState.Tasks.CurrentUser một nguồn duy nhất + chặn quyền tầng service (Authorization) + ẩn tài chính theo vai trò (K7) + theme v3 sáng/tối (check_contrast ≥ 4,5:1 cả 2 theme) + Web thợ HttpListener 8080 (router test được, wwwroot 1 file) + seed mẫu V2.1 (Nguyễn Văn Mẫu, 120M, 40/40/20) + xóa BridgeExport khỏi nhánh. Màn S0–S17 (trừ S6) là placeholder — ticket R5–R17 lấp đầy.
+> **Trạng thái:** R3 — Khung app + RBAC nền + hệ thống v3 + Web thợ + dữ liệu mẫu V2.1 (đợt 1, việc 112). Đã xong: MainWindow/sidebar 6 nhóm (5 cũ + Tài chính mới) + màn mở mặc định theo vai trò (Q7) + AppState.Tasks.CurrentUser một nguồn duy nhất + chặn quyền tầng service (Authorization) + ẩn tài chính theo vai trò (K7) + theme v3 sáng/tối (check_contrast ≥ 4,5:1 cả 2 theme) + Web thợ HttpListener 8080 (router test được, wwwroot 1 file) + seed mẫu V2.1 (Nguyễn Văn Mẫu, 120M, 40/40/20) + xóa code chết cầu nối P3 khỏi nhánh. Màn S0–S17 (trừ S6) là placeholder — ticket R5–R17 lấp đầy.
 > **Nhánh:** `rebuild` (từ main 2.1.0, commit `185c1d1c`). Không động main, không động nhánh V2-15.
 > **Căn cứ:** `../KE-HOACH-XAY-LAI-110.md` (§1 kiến trúc, §4.2 đợt 1, §7-Q1/Q2/Q9) + ticket R0.
 
