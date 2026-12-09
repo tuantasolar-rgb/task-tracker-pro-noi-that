@@ -13,32 +13,41 @@
       <TextBlock Text="Việc hôm nay của tôi" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
       <Button Content="+ Tạo việc nhanh" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="QuickCreate_Click"/>
     </DockPanel>
-    <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
-    <TextBlock Grid.Row="1" Text="Việc cần làm hôm nay — quá hạn, hôm nay, sắp tới và chờ nghiệm thu." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
-    <!-- Dải 3 thẻ số: bấm để lọc danh sách dưới -->
-    <UniformGrid Grid.Row="2" Columns="3" Margin="0,16,0,16">
-      <Button x:Name="CardOverdue" Margin="0,0,8,0" Padding="16" Click="CardOverdue_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Red}" BorderThickness="0,4,0,0">
-        <StackPanel><TextBlock Text="Việc quá hạn" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumOverdue" Text="0" Foreground="{StaticResource Red}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+    <!-- V2-15 T4 (§B4): dòng mô tả S0 — 13px TextSub -->
+    <TextBlock Grid.Row="1" Text="Việc hôm nay: việc của bạn chưa xong, quá hạn lên đầu." FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+    <!-- Dải 3 thẻ số: bấm để lọc danh sách dưới.
+         B1: chỉ viền 1px token thẻ (bỏ viền trên 4px màu).
+         B4: chỉ số Quá hạn tô đỏ (RedText); 2 số còn lại TextSub.
+         U-S0-2: dòng phụ ngữ cảnh 13px TextSub dưới mỗi số lớn. -->
+    <UniformGrid x:Name="CardsRow" Grid.Row="2" Columns="3" Margin="0,16,0,16">
+      <Button x:Name="CardOverdue" Margin="0,0,8,0" Padding="16" Click="CardOverdue_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1">
+        <StackPanel><TextBlock Text="Việc quá hạn" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumOverdue" Text="0" Foreground="{StaticResource RedText}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="SubOverdue" Text="" Foreground="{StaticResource TextSub}" FontSize="13" HorizontalAlignment="Center"/></StackPanel>
       </Button>
-      <Button x:Name="CardToday" Margin="8,0,8,0" Padding="16" Click="CardToday_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Primary}" BorderThickness="0,4,0,0">
-        <StackPanel><TextBlock Text="Việc hôm nay" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumToday" Text="0" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+      <Button x:Name="CardToday" Margin="8,0,8,0" Padding="16" Click="CardToday_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1">
+        <StackPanel><TextBlock Text="Việc hôm nay" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumToday" Text="0" Foreground="{StaticResource TextSub}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="SubToday" Text="" Foreground="{StaticResource TextSub}" FontSize="13" HorizontalAlignment="Center"/></StackPanel>
       </Button>
-      <Button x:Name="CardWaiting" Margin="8,0,0,0" Padding="16" Click="CardWaiting_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Yellow}" BorderThickness="0,4,0,0">
-        <StackPanel><TextBlock Text="Việc chờ nghiệm thu" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumWaiting" Text="0" Foreground="{StaticResource Yellow}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/></StackPanel>
+      <Button x:Name="CardWaiting" Margin="8,0,0,0" Padding="16" Click="CardWaiting_Click" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1">
+        <StackPanel><TextBlock Text="Việc chờ nghiệm thu" Foreground="{StaticResource TextSub}" FontSize="14" HorizontalAlignment="Center"/><TextBlock x:Name="NumWaiting" Text="0" Foreground="{StaticResource TextSub}" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center"/><TextBlock x:Name="SubWaiting" Text="" Foreground="{StaticResource TextSub}" FontSize="13" HorizontalAlignment="Center"/></StackPanel>
       </Button>
     </UniformGrid>
-    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer x:Name="ListsScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <TextBlock x:Name="EmptyText" Text="Chưa có việc nào hôm nay." FontSize="16" Foreground="{StaticResource TextSub}" Visibility="Collapsed" Margin="0,24,0,0"/>
-        <TextBlock Text="Quá hạn" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Red}" Margin="0,8,0,8"/>
+        <!-- B2: trống → chỉ hiện EmptyText này; 4 tiêu đề mục bên dưới bị ẩn -->
+        <TextBlock x:Name="EmptyText" Text="Chưa có việc nào hôm nay. Bấm + Tạo việc nhanh để thêm." FontSize="16" Foreground="{StaticResource TextSub}" Visibility="Collapsed" Margin="0,24,0,0"/>
+        <TextBlock x:Name="HeaderOverdue" Text="Quá hạn" FontSize="16" FontWeight="Bold" Foreground="{StaticResource RedText}" Margin="0,8,0,8"/>
         <StackPanel x:Name="OverdueList"/>
-        <TextBlock Text="Hôm nay" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
+        <TextBlock x:Name="HeaderToday" Text="Hôm nay" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
         <StackPanel x:Name="TodayList"/>
-        <TextBlock Text="Sắp tới (1–3 ngày)" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
+        <TextBlock x:Name="HeaderUpcoming" Text="Sắp tới (1–3 ngày)" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
         <StackPanel x:Name="UpcomingList"/>
-        <TextBlock Text="Chờ nghiệm thu" FontSize="16" FontWeight="Bold" Foreground="{StaticResource Yellow}" Margin="0,8,0,8"/>
+        <TextBlock x:Name="HeaderWaiting" Text="Chờ nghiệm thu" FontSize="16" FontWeight="Bold" Margin="0,8,0,8"/>
         <StackPanel x:Name="WaitingList"/>
       </StackPanel>
     </ScrollViewer>
+    <!-- F6 (việc 104): trạng thái lỗi tải theo mẫu §A7 — giữ tiêu đề, hiện lỗi thật + "Thử lại". -->
+    <StackPanel x:Name="LoadErrorPanel" Grid.Row="3" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock x:Name="LoadErrorText" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480"/>
+      <Button Content="Thử lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="Retry_Click"/>
+    </StackPanel>
   </Grid>
 </UserControl>

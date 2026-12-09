@@ -15,6 +15,10 @@ public partial class ZaloView : UserControl, IRefreshable
     private List<ZaloGroupSummary> _groups = new();
     private long? _selectedId;
 
+    // U-S16-1 (V2-15): từ khóa lọc tin nhắn trong chat + lọc thành viên theo tên.
+    private string _chatSearch = "";
+    private string _memberSearch = "";
+
     public ZaloView()
     {
         InitializeComponent();
@@ -25,6 +29,17 @@ public partial class ZaloView : UserControl, IRefreshable
     /// <summary>Mở Hub, chọn sẵn nhóm selectGroupId nếu có (drill-down từ S7 / nhật ký nhắc).</summary>
     public void Refresh(long? selectGroupId)
     {
+        // V2-15 T13 (§E): S16 chỉ Quản lý — Thợ mở bằng điều hướng trực tiếp cũng
+        // bị chặn (cùng mẫu S11/S14). Dùng lại panel lỗi tải để hiện câu chặn
+        // (nút "Thử lại" chỉ gọi lại Refresh nên vẫn hiện đúng câu chặn).
+        if (AppState.Tasks.CurrentUser.Role != Role.QuanLy)
+        {
+            LoadErrorText.Text = "Chỉ Quản lý mới xem được Zalo Hub.";
+            MainScroll.Visibility = Visibility.Collapsed;
+            ToolbarGrid.Visibility = Visibility.Collapsed;
+            LoadErrorPanel.Visibility = Visibility.Visible;
+            return;
+        }
         try
         {
             _groups = AppState.Zalo.ListGroups();
@@ -37,7 +52,7 @@ public partial class ZaloView : UserControl, IRefreshable
             RenderMembers();
             RenderTemplates();
             ToastLine.Visibility = Visibility.Collapsed; // toast chỉ hiện sau hành động vừa làm
-            MainGrid.Visibility = Visibility.Visible;
+            MainScroll.Visibility = Visibility.Visible;
             ToolbarGrid.Visibility = Visibility.Visible;
             LoadErrorPanel.Visibility = Visibility.Collapsed;
         }
@@ -45,7 +60,7 @@ public partial class ZaloView : UserControl, IRefreshable
         {
             // T7: tải lỗi → giữ tiêu đề màn, hiện lỗi thật, nút "Thử lại" tải lại cả màn.
             LoadErrorText.Text = ex.Message;
-            MainGrid.Visibility = Visibility.Collapsed;
+            MainScroll.Visibility = Visibility.Collapsed;
             ToolbarGrid.Visibility = Visibility.Collapsed;
             LoadErrorPanel.Visibility = Visibility.Visible;
         }
@@ -148,12 +163,15 @@ public partial class ZaloView : UserControl, IRefreshable
         nameRow.Children.Add(new TextBlock { Text = s.Group.Name, FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
         nameRow.Children.Add(new Border
         {
-            Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+            // F1 (việc 104): viền outline kiểu GitHub Primer — bỏ nền fill, chữ TextSub
+            // trên nền thẻ (sáng 4,76:1, đạt H-3); viền không tính tương phản chữ.
+            BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(6, 2, 6, 2),
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = $"{s.MemberCount} TV", FontSize = 12, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] },
+            Child = new TextBlock { Text = $"{s.MemberCount} TV", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] },
         });
         var body = new StackPanel();
         body.Children.Add(nameRow);
@@ -169,7 +187,7 @@ public partial class ZaloView : UserControl, IRefreshable
         body.Children.Add(new TextBlock
         {
             Text = $"Cập nhật: {updatedAt:dd/MM/yyyy HH:mm}",
-            FontSize = 12,
+            FontSize = 13,
             Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
             Margin = new Thickness(0, 4, 0, 0),
         });
@@ -177,7 +195,9 @@ public partial class ZaloView : UserControl, IRefreshable
         var row = new Border
         {
             Background = selected
-                ? new SolidColorBrush(Color.FromRgb(0x2A, 0x2F, 0x3F))
+                // Việc 108: nền hàng đang chọn theo theme (token SelectedBg) —
+                // hardcode #2A2F3F cũ chỉ 2,8:1 (TextSub) / 1,35:1 (TextMain) ở theme sáng.
+                ? (SolidColorBrush)Application.Current.Resources["SelectedBg"]
                 : (SolidColorBrush)Application.Current.Resources["CardBg"],
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
             BorderThickness = new Thickness(1),
@@ -197,21 +217,58 @@ public partial class ZaloView : UserControl, IRefreshable
         var group = _selectedId is null ? null : _groups.FirstOrDefault(g => g.Group.Id == _selectedId.Value)?.Group;
         var hasGroup = group is not null;
         ChatGroupName.Text = group?.Name ?? "Chưa chọn nhóm";
-        ChatScanToggle.Content = group is null ? "" : $"Đưa nhóm vào Quét & Nhắc: {(group.IncludeInScan ? "Bật" : "Tắt")}";
+        // G3 (V2-15): ToggleButton hiện đúng trạng thái — nhãn ghi rõ nghĩa.
+        ChatScanToggle.IsChecked = group?.IncludeInScan ?? false;
+        ChatScanToggle.Content = group is null
+            ? "Bật quét & nhắc"
+            : group.IncludeInScan ? "Đã bật quét & nhắc" : "Bật quét & nhắc";
         ChatScanToggle.IsEnabled = hasGroup;
+        // F2 (việc 104): dòng gợi ý khi nhóm chưa bật quét (chỉ nhóm đang mở).
+        ScanHint.Visibility = group is not null && !group.IncludeInScan ? Visibility.Visible : Visibility.Collapsed;
         ReportButton.IsEnabled = hasGroup;
         InputBox.IsEnabled = hasGroup;
         ComposeButton.IsEnabled = hasGroup && !string.IsNullOrWhiteSpace(InputBox.Text);
         if (!hasGroup) return;
-        var messages = AppState.Zalo.ListMessages(group!.Id);
-        foreach (var m in messages)
-            MessagesPanel.Children.Add(MessageBubble(m));
-        // T7: nhóm chưa có tin nhắn (bình thường không gặp vì tạo nhóm luôn kèm 1 tin Hệ
-        // thống — phòng khi dữ liệu bị xóa tay): 1 câu, không nút.
-        if (messages.Count == 0)
+        List<ZaloMessage> messages;
+        try
+        {
+            messages = AppState.Zalo.ListMessages(group!.Id);
+        }
+        catch (Exception ex)
+        {
+            // T11 (§A7): lỗi tải chat → hiện đúng lỗi trong khung chat + nút "Tải lại".
             MessagesPanel.Children.Add(new TextBlock
             {
-                Text = "Chưa có tin nhắn — soạn tin nhắn đầu tiên hoặc bấm 1 mẫu nhắc.",
+                Text = "Không tải được tin nhắn.",
+                FontSize = 14,
+                TextWrapping = TextWrapping.Wrap,
+            });
+            MessagesPanel.Children.Add(new TextBlock
+            {
+                Text = ex.Message,
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 12),
+            });
+            var retry = new Button { Content = "Tải lại", Style = (Style)Application.Current.Resources["SecondaryButton"], HorizontalAlignment = HorizontalAlignment.Left };
+            retry.Click += (_, _) => RenderChat();
+            MessagesPanel.Children.Add(retry);
+            return;
+        }
+        // U-S16-1: lọc tin nhắn theo chữ (nội dung hoặc tên người gửi).
+        var shown = string.IsNullOrWhiteSpace(_chatSearch)
+            ? messages
+            : messages.Where(m => m.Text.Contains(_chatSearch, StringComparison.OrdinalIgnoreCase)
+                || m.Sender.Contains(_chatSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var m in shown)
+            MessagesPanel.Children.Add(MessageBubble(m));
+        if (shown.Count == 0)
+            MessagesPanel.Children.Add(new TextBlock
+            {
+                Text = messages.Count == 0
+                    ? "Chưa có tin nhắn — soạn tin nhắn đầu tiên hoặc bấm 1 mẫu nhắc."
+                    : "Không tìm thấy tin nhắn nào khớp.",
                 FontSize = 14,
                 Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
                 TextWrapping = TextWrapping.Wrap,
@@ -225,7 +282,7 @@ public partial class ZaloView : UserControl, IRefreshable
         var header = new TextBlock
         {
             Text = $"{m.Sender} • {m.CreatedAtUtc:HH:mm}",
-            FontSize = 12,
+            FontSize = 13,
             Foreground = isSystem
                 ? (SolidColorBrush)Application.Current.Resources["TextSub"]
                 : Brushes.White,
@@ -243,12 +300,13 @@ public partial class ZaloView : UserControl, IRefreshable
         if (!isSystem)
         {
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            var copy = new Button { Content = "Sao chép", FontSize = 12, Style = (Style)Application.Current.Resources["SecondaryButton"] };
+            // G4 (V2-15): "Sao chép" / "Đánh dấu đã gửi" → TextButton 32px, chữ 13px.
+            var copy = new Button { Content = "Sao chép", FontSize = 13, Margin = new Thickness(0, 0, 8, 0), Style = (Style)Application.Current.Resources["TextButton"] };
             copy.Click += (_, _) => CopyMessage(m);
             actions.Children.Add(copy);
             if (m.State == ZaloMessageState.Draft)
             {
-                var mark = new Button { Content = "Đánh dấu đã gửi", FontSize = 12, Style = (Style)Application.Current.Resources["SecondaryButton"] };
+                var mark = new Button { Content = "Đánh dấu đã gửi", FontSize = 13, Style = (Style)Application.Current.Resources["TextButton"] };
                 mark.Click += (_, _) => ViewHelper.Run(() => { AppState.Zalo.MarkMessageSent(m.Id); RenderChat(); });
                 actions.Children.Add(mark);
             }
@@ -257,8 +315,8 @@ public partial class ZaloView : UserControl, IRefreshable
                 actions.Children.Add(new TextBlock
                 {
                     Text = "✓ Đã gửi bằng Zalo",
-                    FontSize = 12,
-                    Foreground = (SolidColorBrush)Application.Current.Resources["Green"],
+                    FontSize = 13,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["GreenText"],
                     VerticalAlignment = VerticalAlignment.Center,
                 });
             }
@@ -293,9 +351,35 @@ public partial class ZaloView : UserControl, IRefreshable
         MemberTitle.Text = $"Thành viên Nhóm ({members.Count})";
         AddMemberButton.IsEnabled = group is not null;
         MembersPanel.Children.Clear();
-        foreach (var m in members)
+        // U-S16-1: lọc thành viên theo tên.
+        var shown = string.IsNullOrWhiteSpace(_memberSearch)
+            ? members
+            : members.Where(m => m.Name.Contains(_memberSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var m in shown)
             MembersPanel.Children.Add(MemberRow(m));
+        if (shown.Count == 0 && !string.IsNullOrWhiteSpace(_memberSearch))
+            MembersPanel.Children.Add(new TextBlock
+            {
+                Text = "Không tìm thấy thành viên nào khớp.",
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                TextWrapping = TextWrapping.Wrap,
+            });
         // T3: khối "Mẫu Nhắc việc Nhanh (1 chạm)" điền vào TemplatesPanel.
+    }
+
+    private void ChatSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _chatSearch = ChatSearchBox.Text.Trim();
+        ChatSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(ChatSearchBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+        RenderChat();
+    }
+
+    private void MemberSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _memberSearch = MemberSearchBox.Text.Trim();
+        MemberSearchPlaceholder.Visibility = string.IsNullOrWhiteSpace(MemberSearchBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+        RenderMembers();
     }
 
     private Border MemberRow(ZaloGroupMember m)
@@ -402,7 +486,8 @@ public partial class ZaloView : UserControl, IRefreshable
     }
 
     // T4: soạn báo cáo tiến độ từ việc thật của công trình — hộp thoại điền sẵn,
-    // lưu xong chọn đúng nhóm vừa lưu + hiện dòng xanh.
+    // D3 (V2-15): soạn → xem trước → sao chép (lưu Draft) / sửa lại. Lưu xong chọn
+    // đúng nhóm vừa lưu + hiện dòng xanh (báo cáo đã sao chép vào clipboard).
     private void Report_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedId is null) return;
@@ -410,7 +495,7 @@ public partial class ZaloView : UserControl, IRefreshable
         if (dlg.ShowDialog() == true && dlg.SavedGroupId is not null)
         {
             Refresh(dlg.SavedGroupId);
-            ShowToast("Đã soạn báo cáo vào nhóm — sao chép rồi tự gửi bằng Zalo.");
+            ShowToast("Đã sao chép báo cáo — dán vào Zalo để gửi, rồi bấm \"Đánh dấu đã gửi\".");
         }
     }
 

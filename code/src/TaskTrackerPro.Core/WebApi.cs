@@ -48,6 +48,9 @@ public sealed class WebApi : IDisposable
         _gantt = gantt;
     }
 
+    /// <summary>F5 (việc 104): trạng thái thật của listener — S6 hiện "đang chạy/dừng".</summary>
+    public bool IsRunning => _listener?.IsListening == true;
+
     public void Start(string prefix = "http://localhost:8080/")
     {
         _listener = new HttpListener();

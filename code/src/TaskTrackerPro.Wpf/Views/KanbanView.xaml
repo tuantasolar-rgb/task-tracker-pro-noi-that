@@ -7,6 +7,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
     <DockPanel>
@@ -15,13 +16,27 @@
     </DockPanel>
     <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
     <TextBlock Grid.Row="1" Text="Kéo-thả thẻ sang cột khác để đổi giai đoạn thi công." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
-    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,16">
+    <!-- V2-15 T10 (§D5): chuyển chế độ xem [Kanban | Tải theo người] — mẫu S11/D2. -->
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,0">
+      <Button x:Name="KanbanModeButton" Content="Kanban" Style="{StaticResource PrimaryButton}" Click="KanbanMode_Click"/>
+      <Button x:Name="WorkloadModeButton" Content="Tải theo người" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="WorkloadMode_Click"/>
+    </StackPanel>
+    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,16,0,16">
       <TextBlock Text="Dự án:" VerticalAlignment="Center" Margin="0,0,8,0"/>
       <ComboBox x:Name="ProjectPicker" Width="300" SelectionChanged="ProjectPicker_Changed"/>
-      <TextBlock Text="Cột = giai đoạn thi công, chip trên thẻ = trạng thái." Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+      <TextBlock Text="4 cột gộp 8 giai đoạn thi công, chip trên thẻ = trạng thái. Thả thẻ vào nhóm giai đoạn trong cột để đổi giai đoạn." Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="16,0,0,0"/>
     </StackPanel>
-    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+    <!-- §A7: dự án chưa có việc nào → 1 câu + 1 nút (thay cho 4 cột trống) -->
+    <StackPanel x:Name="EmptyPanel" Grid.Row="4" Visibility="Collapsed" Margin="0,24,0,0">
+      <TextBlock Text="Chưa có việc nào." FontSize="16" Foreground="{StaticResource TextSub}"/>
+      <Button Content="+ Tạo việc mới" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Create_Click"/>
+    </StackPanel>
+    <ScrollViewer x:Name="ColumnsScroll" Grid.Row="4" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
       <StackPanel x:Name="ColumnsPanel" Orientation="Horizontal"/>
+    </ScrollViewer>
+    <!-- V2-15 T10 (§D5): chế độ Tải theo người — lưới 7 ngày dựng trong code-behind. -->
+    <ScrollViewer x:Name="WorkloadScroll" Grid.Row="4" Visibility="Collapsed" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <StackPanel x:Name="WorkloadPanel"/>
     </ScrollViewer>
   </Grid>
 </UserControl>

@@ -23,10 +23,10 @@ public sealed class ImportDialog : Window
     private readonly StackPanel _step2 = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _step3 = new() { Visibility = Visibility.Collapsed };
     private readonly TextBlock _fileText = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) };
-    private readonly TextBlock _previewText = new() { FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _previewText = new() { FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _previewList = new();
     private Button _confirmButton = null!;
-    private readonly TextBlock _resultText = new() { FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _resultText = new() { FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _resultList = new();
 
     public ImportDialog()
@@ -121,7 +121,7 @@ public sealed class ImportDialog : Window
             {
                 Text = $"Dòng {e.RowNumber} (mã “{e.Code}”): {e.Reason}",
                 FontSize = 14,
-                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                Foreground = (SolidColorBrush)Application.Current.Resources["RedText"],
                 Margin = new Thickness(0, 0, 0, 4),
                 TextWrapping = TextWrapping.Wrap
             });
@@ -146,7 +146,7 @@ public sealed class ImportDialog : Window
             {
                 Text = $"Dòng {e.RowNumber} (mã “{e.Code}”): {e.Reason}",
                 FontSize = 14,
-                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                Foreground = (SolidColorBrush)Application.Current.Resources["RedText"],
                 Margin = new Thickness(0, 0, 0, 4),
                 TextWrapping = TextWrapping.Wrap
             });
@@ -155,7 +155,7 @@ public sealed class ImportDialog : Window
             {
                 Text = $"{skipped} dòng bị bỏ qua vì mã đã có trong kho từ lúc xem trước tới lúc nhập.",
                 FontSize = 14,
-                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
+                Foreground = (SolidColorBrush)Application.Current.Resources["RedText"],
                 TextWrapping = TextWrapping.Wrap
             });
         _step2.Visibility = Visibility.Collapsed;

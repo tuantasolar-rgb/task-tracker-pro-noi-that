@@ -1,5 +1,6 @@
-// S3 — Chi tiết việc (màn quan trọng nhất). 1 cột cuộn dọc:
-// đầu việc → checklist (% tự tính) → ảnh Trước/Trong/Sau → vật tư → nghiệm thu → lịch sử.
+// S3 — Chi tiết việc (màn quan trọng nhất). V2-15 (T5, I9): 2 cột desktop —
+// trái 640px (đầu việc + checklist + ảnh), phải 440px (vật tư + nghiệm thu +
+// lịch sử), MaxWidth 1100 căn giữa (XAML). Web giữ 1 cột.
 // KHÔNG có khối "Ghi chú thay đổi" ở V1 (để V2 — KE-HOACH mục 11).
 
 using System.IO;
@@ -28,15 +29,50 @@ public partial class TaskDetailView : UserControl, IRefreshable
     {
         var svc = AppState.Tasks;
         _task = svc.GetTask(taskId);
-        if (_task is null) return;
+        if (_task is null)
+        {
+            // F6 (việc 104): việc không tồn tại → xóa nội dung cũ + hiện lỗi inline
+            // theo §A7 ("Không mở được việc này — {lỗi}." + "Thử lại" về S1), không
+            // return lặng lẽ (trước đây giữ nội dung việc cũ gây nhầm sang việc khác).
+            HeaderTitle.Text = "Chi tiết việc";
+            SampleChip.Visibility = Visibility.Collapsed;
+            Body.Children.Clear();
+            var err = new StackPanel { Margin = new Thickness(0, 24, 0, 0) };
+            err.Children.Add(new TextBlock { Text = "Không mở được việc này — việc không tồn tại.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], TextWrapping = TextWrapping.Wrap });
+            var retry = new Button { Content = "Thử lại", Style = (Style)Application.Current.Resources["SecondaryButton"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) };
+            retry.Click += (_, _) => AppState.Main.Show("List");
+            err.Children.Add(retry);
+            Body.Children.Add(err);
+            return;
+        }
         var t = _task;
         HeaderTitle.Text = $"{t.Code} — {t.Title}";
         // V1.1: chip MẪU ở đầu màn chi tiết khi việc là mẫu.
         SampleChip.Visibility = t.IsSample ? Visibility.Visible : Visibility.Collapsed;
         Body.Children.Clear();
 
+        // V2-15 (T5, I9): 2 cột desktop — trái 640* (đầu việc + checklist + ảnh),
+        // phải 440* (vật tư + nghiệm thu + lịch sử). Dùng * để không tràn khi cửa
+        // sổ hẹp hơn 1100px (MinWidth 1024); đủ rộng thì đúng 640/440.
+        var columns = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(640, GridUnitType.Star) },
+                new ColumnDefinition { Width = new GridLength(16) },
+                new ColumnDefinition { Width = new GridLength(440, GridUnitType.Star) }
+            }
+        };
+        var left = new StackPanel();
+        var right = new StackPanel();
+        Grid.SetColumn(left, 0);
+        Grid.SetColumn(right, 2);
+        columns.Children.Add(left);
+        columns.Children.Add(right);
+        Body.Children.Add(columns);
+
         // 1. Đầu việc
-        Body.Children.Add(Section("Đầu việc", new[]
+        left.Children.Add(Section("Đầu việc", new[]
         {
             $"{svc.GetProject(t.ProjectId)?.Name ?? ""} — {t.Location}",
             $"Người làm: {svc.UserName(t.AssigneeId)} · Người giao: {svc.UserName(t.AssignerId)}",
@@ -56,7 +92,7 @@ public partial class TaskDetailView : UserControl, IRefreshable
             };
             headBtns.Children.Add(cancelBtn);
         }
-        Body.Children.Add(headBtns);
+        left.Children.Add(headBtns);
 
         // Nút chính theo trạng thái
         PrimaryAction.Visibility = Visibility.Visible;
@@ -74,19 +110,33 @@ public partial class TaskDetailView : UserControl, IRefreshable
         var cl = new StackPanel();
         cl.Children.Add(new TextBlock { Text = $"Checklist — {t.ChecklistPercent}% xong", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
         cl.Children.Add(new ProgressBar { Height = 6, Value = t.ChecklistPercent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 12) });
-        foreach (var item in svc.ListChecklist(t.Id))
+        var steps = svc.ListChecklist(t.Id);
+        if (steps.Count == 0)
+            cl.Children.Add(new TextBlock { Text = "Chưa có bước nào. Bấm + Thêm bước.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap });
+        foreach (var item in steps)
         {
-            var cb = new CheckBox { Content = item.Title, IsChecked = item.IsDone, FontSize = 16, Margin = new Thickness(0, 0, 0, 8), Tag = item.Id };
+            // V2-15 (§D4): chip "×N" cạnh mục khi trọng số > 1; bấm chip → chọn 1–5.
+            // Mục Weight = 1 không hiện chip (giao diện không đổi với dữ liệu cũ).
+            var row = new StackPanel { Orientation = Orientation.Horizontal, MinHeight = 40, Margin = new Thickness(0, 0, 0, 8) };
+            var cb = new CheckBox { Content = item.Title, IsChecked = item.IsDone, FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Tag = item.Id };
             cb.Checked += (_, _) => ViewHelper.Run(() => { svc.SetChecklistDone(item.Id, true); AppState.MarkSaved(); Refresh(); });
             cb.Unchecked += (_, _) => ViewHelper.Run(() => { svc.SetChecklistDone(item.Id, false); AppState.MarkSaved(); Refresh(); });
-            cl.Children.Add(cb);
+            row.Children.Add(cb);
+            if (item.Weight > 1)
+                row.Children.Add(WeightChip(item));
+            cl.Children.Add(row);
         }
         var addRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var stepBox = new TextBox { Width = 320, Margin = new Thickness(0, 0, 12, 0) };
-        var addBtn = ViewHelper.ActionButton("Thêm bước", () => ViewHelper.Run(() => { svc.AddChecklistStep(t.Id, stepBox.Text); AppState.MarkSaved(); Refresh(); }));
+        // §A7: lưu lỗi → "Không lưu được." + giữ dữ liệu đã nhập (không Refresh).
+        var addBtn = ViewHelper.ActionButton("Thêm bước", () =>
+        {
+            try { svc.AddChecklistStep(t.Id, stepBox.Text); AppState.MarkSaved(); Refresh(); }
+            catch (Exception ex) { MessageBox.Show("Không lưu được. " + ex.Message, "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        });
         addRow.Children.Add(stepBox); addRow.Children.Add(addBtn);
         cl.Children.Add(addRow);
-        Body.Children.Add(Card(cl));
+        left.Children.Add(Card(cl));
 
         // 3. Ảnh Trước / Trong / Sau
         var photos = svc.ListPhotos(t.Id);
@@ -94,8 +144,11 @@ public partial class TaskDetailView : UserControl, IRefreshable
         {
             var group = new StackPanel();
             group.Children.Add(new TextBlock { Text = "Ảnh " + PhotoKindNames.NameOf(kind), FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+            var kindPhotos = photos.Where(p => p.Kind == kind).ToList();
+            if (kindPhotos.Count == 0)
+                group.Children.Add(new TextBlock { Text = "Chưa có ảnh " + PhotoKindNames.NameOf(kind) + ".", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 8) });
             var thumbs = new WrapPanel();
-            foreach (var p in photos.Where(p => p.Kind == kind))
+            foreach (var p in kindPhotos)
             {
                 var full = AppState.Photos.FullPath(p);
                 var img = new Image { Width = 160, Height = 90, Stretch = Stretch.UniformToFill, Margin = new Thickness(0, 0, 12, 12) };
@@ -121,27 +174,32 @@ public partial class TaskDetailView : UserControl, IRefreshable
             group.Children.Add(thumbs);
             group.Children.Add(ViewHelper.ActionButton("Chụp ảnh " + PhotoKindNames.NameOf(kind), () => ViewHelper.PickAndStorePhoto(t)));
             // Cảnh báo chặn gửi nghiệm thu ngay dưới nhóm ảnh (THIET-KE-UI mục 6)
+            // V2-15 (T5, I8): chữ đỏ dùng RedText theo theme.
             if (kind == PhotoKind.Sau && t.Status == WorkTaskStatus.DangLam && !photos.Any(p => p.Kind == PhotoKind.Sau))
-                group.Children.Add(new TextBlock { Text = "Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.", Foreground = (SolidColorBrush)Application.Current.Resources["Red"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
+                group.Children.Add(new TextBlock { Text = "Chưa có ảnh sau khi xong — chụp ít nhất 1 ảnh rồi gửi nghiệm thu.", Foreground = (SolidColorBrush)Application.Current.Resources["RedText"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
             if (kind == PhotoKind.Truoc && t.Status == WorkTaskStatus.DangLam && StageNames.IsHiddenWork(t.Stage) && !photos.Any(p => p.Kind == PhotoKind.Truoc))
-                group.Children.Add(new TextBlock { Text = "Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp.", Foreground = (SolidColorBrush)Application.Current.Resources["Red"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
-            Body.Children.Add(Card(group));
+                group.Children.Add(new TextBlock { Text = "Việc ẩn (thi công thô) chưa có ảnh Trước khi lấp.", Foreground = (SolidColorBrush)Application.Current.Resources["RedText"], FontSize = 14, Margin = new Thickness(0, 8, 0, 0) });
+            left.Children.Add(Card(group));
         }
 
         // 4. Vật tư (chỉ xem + đề xuất / báo thiếu, không sửa kho)
         var mat = new StackPanel();
         mat.Children.Add(new TextBlock { Text = "Vật tư", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
-        foreach (var m in svc.ListMaterials(t.Id))
+        var materials = svc.ListMaterials(t.Id);
+        if (materials.Count == 0)
+            mat.Children.Add(new TextBlock { Text = "Chưa gắn vật tư cho việc này.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 8) });
+        foreach (var m in materials)
         {
             // P-6 (V1.2): số lượng không thập phân thừa — số nguyên thì không hiện .0.
             var matLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
-            matLine.Children.Add(new TextBlock { Text = $"{m.Name} x{FormatQty(m.Quantity)} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+            matLine.Children.Add(new TextBlock { Text = $"{m.Name} x{FormatQty(m.Quantity)} {m.Unit} — {MaterialStatusNames.NameOf(m.Status)}", FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
             // V1.3-6: mỗi dòng đề xuất trạng thái Thiếu có thêm nút phụ "Kiểm tra kho" →
             // sang S8 đã lọc đúng vật tư đó (tìm theo tên). Không sửa kho từ S3.
+            // V2-15 (T5, I10): CompactButton 32px (không đội chiều cao dòng).
             if (m.Status == MaterialStatus.Thieu)
             {
-                var checkBtn = ViewHelper.ActionButton("Kiểm tra kho", () => AppState.Main.ShowInventory(m.Name, t.Id));
-                checkBtn.Margin = new Thickness(12, 0, 0, 0);
+                var checkBtn = new Button { Content = "Kiểm tra kho", Style = (Style)Application.Current.Resources["CompactButton"], Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                checkBtn.Click += (_, _) => AppState.Main.ShowInventory(m.Name, t.Id);
                 matLine.Children.Add(checkBtn);
             }
             mat.Children.Add(matLine);
@@ -150,13 +208,18 @@ public partial class TaskDetailView : UserControl, IRefreshable
         var matName = new TextBox { Width = 220, Margin = new Thickness(0, 0, 12, 0) };
         var matQty = new TextBox { Width = 80, Text = "1", Margin = new Thickness(0, 0, 12, 0) };
         matRow.Children.Add(matName); matRow.Children.Add(matQty);
-        matRow.Children.Add(ViewHelper.ActionButton("Báo thiếu vật tư", () => ViewHelper.Run(() =>
+        // §A7: lưu lỗi → "Không lưu được." + giữ dữ liệu đã nhập (không Refresh).
+        matRow.Children.Add(ViewHelper.ActionButton("Báo thiếu vật tư", () =>
         {
-            svc.ReportMaterial(t.Id, matName.Text, double.TryParse(matQty.Text, out var q) ? q : 1, "", shortage: true);
-            AppState.MarkSaved(); Refresh();
-        })));
+            try
+            {
+                svc.ReportMaterial(t.Id, matName.Text, double.TryParse(matQty.Text, out var q) ? q : 1, "", shortage: true);
+                AppState.MarkSaved(); Refresh();
+            }
+            catch (Exception ex) { MessageBox.Show("Không lưu được. " + ex.Message, "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        }));
         mat.Children.Add(matRow);
-        Body.Children.Add(Card(mat));
+        right.Children.Add(Card(mat));
 
         // 5. Nghiệm thu (chỉ hiện khi Chờ nghiệm thu hoặc đã nghiệm thu)
         if (t.Status is WorkTaskStatus.ChoNghiemThu or WorkTaskStatus.HoanThanh)
@@ -164,7 +227,7 @@ public partial class TaskDetailView : UserControl, IRefreshable
             var ap = new StackPanel();
             ap.Children.Add(new TextBlock { Text = "Nghiệm thu", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
             foreach (var a in svc.ListApprovals(t.Id))
-                ap.Children.Add(new TextBlock { Text = $"{(a.Approved ? "Duyệt" : "Trả lại sửa")} — {svc.UserName(a.ApproverId)} · {a.DecidedAtUtc:dd/MM/yyyy HH:mm}" + (string.IsNullOrWhiteSpace(a.Reason) ? "" : $" · Lý do: {a.Reason}"), FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+                ap.Children.Add(new TextBlock { Text = $"{(a.Approved ? "Duyệt" : "Trả lại sửa")} — {svc.UserName(a.ApproverId)} · {a.DecidedAtUtc:dd/MM/yyyy HH:mm}" + (string.IsNullOrWhiteSpace(a.Reason) ? "" : $" · Lý do: {a.Reason}"), FontSize = 14, Margin = new Thickness(0, 0, 0, 4) });
             // V2-7: nhóm "Khách hàng xác nhận" — quản lý bấm cùng khách tại hiện trường
             // (khách không có tài khoản app, không tự bấm trên Web). Tên + SĐT mặc định lấy
             // từ báo giá/dự án, sửa được tay. 1 việc 1 biên bản — ghi lại thì cập nhật bản cũ.
@@ -184,7 +247,7 @@ public partial class TaskDetailView : UserControl, IRefreshable
                 ap.Children.Add(new TextBlock
                 {
                     Text = $"Đã xác nhận: {acc.CustomerName} lúc {acc.ConfirmedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} — quản lý {svc.UserName(acc.ConfirmedByManagerId)} ghi nhận cùng khách tại hiện trường.",
-                    FontSize = 15,
+                    FontSize = 14,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 8)
                 });
@@ -214,7 +277,7 @@ public partial class TaskDetailView : UserControl, IRefreshable
                 }));
                 ap.Children.Add(ret);
             }
-            Body.Children.Add(Card(ap));
+            right.Children.Add(Card(ap));
         }
 
         // 6. Lịch sử
@@ -222,7 +285,35 @@ public partial class TaskDetailView : UserControl, IRefreshable
         hist.Children.Add(new TextBlock { Text = "Lịch sử", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
         foreach (var h in svc.ListHistory(t.Id, 50))
             hist.Children.Add(new TextBlock { Text = $"{h.AtUtc:dd/MM/yyyy HH:mm} · {svc.UserName(h.UserId)} — {h.Action} {h.Detail}", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
-        Body.Children.Add(Card(hist));
+        right.Children.Add(Card(hist));
+    }
+
+    /// <summary>V2-15 (§D4): chip trọng số "×N" (13px TextSub) — bấm mở menu chọn 1–5,
+    /// chỉ hiện khi Weight &gt; 1 (mặc định 1 không hiện chip, giao diện không đổi).</summary>
+    private Button WeightChip(ChecklistItem item)
+    {
+        var chip = new Button
+        {
+            Content = "×" + item.Weight,
+            FontSize = 13,
+            Height = 24,
+            Padding = new Thickness(8, 0, 8, 0),
+            Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            Style = (Style)Application.Current.Resources["CompactButton"]
+        };
+        var menu = new ContextMenu();
+        for (var w = 1; w <= 5; w++)
+        {
+            var weight = w;
+            var mi = new MenuItem { Header = "Trọng số " + weight, IsCheckable = true, IsChecked = weight == item.Weight };
+            mi.Click += (_, _) => ViewHelper.Run(() => { AppState.Tasks.SetChecklistWeight(item.Id, weight); AppState.MarkSaved(); Refresh(); });
+            menu.Items.Add(mi);
+        }
+        chip.ContextMenu = menu;
+        chip.Click += (_, _) => { menu.PlacementTarget = chip; menu.IsOpen = true; };
+        return chip;
     }
 
     private static Border Card(StackPanel inner) => new()
@@ -258,7 +349,7 @@ public partial class TaskDetailView : UserControl, IRefreshable
         var s = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         s.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
         foreach (var l in lines.Where(x => !string.IsNullOrWhiteSpace(x)))
-            s.Children.Add(new TextBlock { Text = l, FontSize = 15, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+            s.Children.Add(new TextBlock { Text = l, FontSize = 14, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
         return s;
     }
 

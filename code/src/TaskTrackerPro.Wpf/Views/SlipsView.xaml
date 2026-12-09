@@ -23,27 +23,17 @@
               HorizontalAlignment="Right" Click="Create_Click"/>
     </DockPanel>
 
-    <!-- Hàng lọc 1 hàng: loại · vật tư · việc · khoảng ngày · tìm theo mã -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,16">
-      <TextBlock Text="Loại:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="TypeFilter" Width="110" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Vật tư:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="MaterialFilter" Width="200" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Việc:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="TaskFilter" Width="200" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Khoảng ngày:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="RangeFilter" Width="130" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Tìm mã:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <TextBox x:Name="SearchBox" Width="140" TextChanged="Filter_Changed"/>
-      <Button Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" Click="ClearFilter_Click"/>
-    </StackPanel>
+    <!-- Hàng lọc: mẫu chung §A6 (ViewHelper.FilterRow) — dựng trong code-behind,
+         ô tìm 220px · dropdown 200px · nút "Xóa bộ lọc" TextButton cuối hàng. -->
+    <ContentControl x:Name="FilterRowHost" Grid.Row="1" Margin="0,16,0,16"/>
 
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <!-- Trạng thái trống: chưa có phiếu nào -->
+        <!-- Trạng thái trống: chưa có phiếu nào / lọc không khớp -->
         <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,24,0,0">
-          <TextBlock x:Name="EmptyText" Text="Chưa có phiếu nào." FontSize="16" Foreground="{StaticResource TextSub}"/>
+          <TextBlock x:Name="EmptyText" Text="Chưa có phiếu kho nào." FontSize="16" Foreground="{StaticResource TextSub}"/>
           <Button x:Name="EmptyCreateButton" Content="+ Tạo phiếu" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Create_Click"/>
+          <Button x:Name="EmptyClearButton" Content="Xóa bộ lọc" Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" Click="ClearFilter_Click"/>
         </StackPanel>
         <StackPanel x:Name="ListPanel"/>
       </StackPanel>

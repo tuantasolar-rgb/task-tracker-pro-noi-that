@@ -27,6 +27,27 @@ public partial class ContractsView : UserControl, IRefreshable
 
     public void Refresh(long? contractId)
     {
+        try
+        {
+            RefreshCore(contractId);
+            LoadErrorPanel.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex)
+        {
+            // F6 (việc 104): lỗi tải → panel lỗi inline theo §A7 (không văng lên handler toàn cục).
+            ListPanel.Children.Clear();
+            DetailPanel.Children.Clear();
+            DetailPanel.Visibility = Visibility.Collapsed;
+            EmptyPanel.Visibility = Visibility.Collapsed;
+            LoadErrorText.Text = $"Không tải được hợp đồng — {ex.Message}.";
+            LoadErrorPanel.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void Retry_Click(object sender, RoutedEventArgs e) => Refresh();
+
+    private void RefreshCore(long? contractId)
+    {
         _selectedContractId = contractId ?? _selectedContractId;
         ListPanel.Children.Clear();
         DetailPanel.Children.Clear();
@@ -46,7 +67,7 @@ public partial class ContractsView : UserControl, IRefreshable
         if (list.Count == 0)
         {
             EmptyText.Text = search is null
-                ? "Chưa có hợp đồng nào — tạo từ báo giá đã duyệt ở S12."
+                ? "Chưa có hợp đồng nào — tạo từ một báo giá đã duyệt."
                 : "Không có hợp đồng theo bộ lọc hiện tại.";
             EmptyPanel.Visibility = Visibility.Visible;
             return;
@@ -61,7 +82,8 @@ public partial class ContractsView : UserControl, IRefreshable
 
     private static Grid BuildHeaderRow()
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        // J2: hàng tiêu đề cùng lề ngang 16px như hàng dữ liệu (cùng mẫu S8/S9/S11).
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 4) };
         AddColumns(grid);
         grid.Children.Add(Cell("Mã HĐ", 0, bold: true));
         grid.Children.Add(Cell("Khách hàng", 1, bold: true));
@@ -133,6 +155,39 @@ public partial class ContractsView : UserControl, IRefreshable
         return tb;
     }
 
+    // Sửa sau code-review (vòng việc 98, spec §3.1): chữ chip RIÊNG cho theme sáng —
+    // sắc tối hơn token *Text 1 nấc, đo được ≥ 4,5:1 trên nền chip alpha 0x33 (nền thẻ trắng):
+    // đỏ #B91C1C 4,99:1 · cyan #155E75 6,02:1 · vàng #854D0E 5,89:1 · xanh lá #166534 5,99:1 · xám #475569 6,95:1.
+    // (Màu gợi ý trong handoff — cyan #0E7490 4,44:1, vàng #A16207 4,24:1, xanh lá #15803D 4,22:1 —
+    // KHÔNG đạt trên nền alpha 0x33 nên đã đậm thêm 1 nấc; chỉ đỏ #B91C1C giữ nguyên gợi ý.)
+    // Token trong LightTheme/DarkTheme.xaml KHÔNG đổi (chờ Giám đốc chốt); theme tối giữ
+    // token *Text (đỏ 4,63:1 · cyan 4,59:1 · vàng 5,05:1 · xanh lá 4,81:1 trên nền alpha tối).
+    private static readonly Color ChipRedTextLight = Color.FromRgb(0xB9, 0x1C, 0x1C);
+    private static readonly Color ChipCyanTextLight = Color.FromRgb(0x15, 0x5E, 0x75);
+    private static readonly Color ChipYellowTextLight = Color.FromRgb(0x85, 0x4D, 0x0E);
+    private static readonly Color ChipGreenTextLight = Color.FromRgb(0x16, 0x65, 0x34);
+    private static readonly Color ChipGrayTextLight = Color.FromRgb(0x47, 0x55, 0x69);
+
+    /// <summary>Chữ chip theo theme: sáng → sắc tối riêng ở trên (đủ 4,5:1 trên nền
+    /// chip alpha); tối → token *Text (đã đủ trên nền tối). Nhận biết theme sáng
+    /// bằng nền thẻ trắng; không có Application thì về màu sáng (mặc định).</summary>
+    private static SolidColorBrush ChipText(string tokenKey, Color lightColor)
+    {
+        var app = Application.Current;
+        if (app is not null)
+        {
+            try
+            {
+                if (app.Resources["CardBg"] is SolidColorBrush card
+                    && card.Color.R == 0xFF && card.Color.G == 0xFF && card.Color.B == 0xFF)
+                    return new SolidColorBrush(lightColor);
+                return (SolidColorBrush)app.Resources[tokenKey];
+            }
+            catch { /* về màu sáng bên dưới */ }
+        }
+        return new SolidColorBrush(lightColor);
+    }
+
     private static UIElement StatusCell(ContractStatus status, int col)
     {
         var hex = status switch
@@ -141,6 +196,20 @@ public partial class ContractsView : UserControl, IRefreshable
             ContractStatus.HoanTatThanhToan => 0x22C55E,
             ContractStatus.Huy => 0xEF4444,
             _ => 0xC6CBD8
+        };
+        // J3c: chip "Hủy" dùng RedText theo theme (§A1) — không dùng #EF4444 làm chữ.
+        // Nền mờ chip vẫn lấy từ màu tô (fill) như các chip khác.
+        // V2-15 T13: các chip còn lại cũng dùng token *Text (Đã ký cyan / Hoàn tất
+        // xanh lá dùng màu tô làm chữ đều dưới 4,5:1; Nháp dùng TextSub thay xám nhạt).
+        // Sửa sau code-review (vòng việc 98, §3.1): token *Text trên nền chip alpha
+        // 0x33 vẫn dưới 4,5:1 ở theme sáng (đỏ 3,72:1 · cyan 4,44:1 · xanh lá 4,22:1 ·
+        // xám 4,36:1) nên chữ chip dùng sắc tối riêng (ChipText).
+        var foreground = status switch
+        {
+            ContractStatus.DaKy => ChipText("CyanText", ChipCyanTextLight),
+            ContractStatus.HoanTatThanhToan => ChipText("GreenText", ChipGreenTextLight),
+            ContractStatus.Huy => ChipText("RedText", ChipRedTextLight),
+            _ => ChipText("TextSub", ChipGrayTextLight)
         };
         var chip = new Border
         {
@@ -154,7 +223,7 @@ public partial class ContractsView : UserControl, IRefreshable
                 Text = ContractStatusNames.NameOf(status),
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb((byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF)))
+                Foreground = foreground
             }
         };
         Grid.SetColumn(chip, col);
@@ -173,7 +242,7 @@ public partial class ContractsView : UserControl, IRefreshable
         var detail = new StackPanel();
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         head.Children.Add(new TextBlock { Text = $"Hợp đồng {c.Code}", FontSize = 18, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center });
-        var closeBtn = new Button { Content = "Đóng chi tiết", Style = (Style)Application.Current.Resources["DangerTextButton"], Margin = new Thickness(16, 0, 0, 0) };
+        var closeBtn = new Button { Content = "Đóng chi tiết", Style = (Style)Application.Current.Resources["TextButton"], Margin = new Thickness(16, 0, 0, 0) };
         closeBtn.Click += (_, _) => { _selectedContractId = null; Refresh(); };
         head.Children.Add(closeBtn);
         detail.Children.Add(head);
@@ -184,7 +253,7 @@ public partial class ContractsView : UserControl, IRefreshable
                    $"Trạng thái: {ContractStatusNames.NameOf(c.Status)}" +
                    (c.SignDate is not null ? $" · Ngày ký: {c.SignDate:dd/MM/yyyy}" : "") +
                    (c.Status == ContractStatus.Huy && !string.IsNullOrWhiteSpace(c.CancelReason) ? $" · Lý do hủy: {c.CancelReason}" : ""),
-            FontSize = 15,
+            FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         });
@@ -197,13 +266,16 @@ public partial class ContractsView : UserControl, IRefreshable
 
         // Lịch thanh toán theo đợt.
         detail.Children.Add(new TextBlock { Text = "Lịch thanh toán theo đợt", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        // F8 (việc 104): hợp đồng chưa có đợt thanh toán — cùng mẫu câu đính kèm trống.
+        if (installments.Count == 0)
+            detail.Children.Add(new TextBlock { Text = "Chưa có đợt thanh toán nào.", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 8) });
         foreach (var inst in installments)
             detail.Children.Add(BuildInstallmentRow(c, inst));
         var paidTotal = installments.Where(i => i.Status == InstallmentStatus.DaThu).Sum(i => i.Amount);
         detail.Children.Add(new TextBlock
         {
             Text = $"Đã thu: {MoneyFormat.Vnd(paidTotal)} · Còn lại: {MoneyFormat.Vnd(c.TotalValue - paidTotal)}",
-            FontSize = 15,
+            FontSize = 14,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 8, 0, 12)
         });
@@ -321,7 +393,7 @@ public partial class ContractsView : UserControl, IRefreshable
         row.Children.Add(new TextBlock
         {
             Text = $"Đợt {inst.Order}:",
-            FontSize = 15,
+            FontSize = 14,
             FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center,
             Width = 70
@@ -350,7 +422,7 @@ public partial class ContractsView : UserControl, IRefreshable
             row.Children.Add(new TextBlock
             {
                 Text = $"{MoneyFormat.Vnd(inst.Amount)} · Hạn {inst.DueDate:dd/MM/yyyy}",
-                FontSize = 15,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center,
                 Width = 320
             });
@@ -365,7 +437,7 @@ public partial class ContractsView : UserControl, IRefreshable
             FontSize = 14,
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = inst.Status == InstallmentStatus.DaThu
-                ? (SolidColorBrush)Application.Current.Resources["Green"]
+                ? (SolidColorBrush)Application.Current.Resources["GreenText"]
                 : (SolidColorBrush)Application.Current.Resources["TextSub"]
         });
         if (c.Status == ContractStatus.DaKy && inst.Status == InstallmentStatus.ChuaThu)

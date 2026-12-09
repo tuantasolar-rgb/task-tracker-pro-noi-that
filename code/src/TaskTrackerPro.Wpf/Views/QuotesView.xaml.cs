@@ -18,6 +18,14 @@ public partial class QuotesView : UserControl, IRefreshable
     // N5 (V2-13): tooltip khi 2 ô ngày bị mờ ở Pipeline (dùng chung cho cả 2 ô).
     private const string DateFilterPipelineTooltip = "Lọc khoảng ngày chỉ áp dụng ở chế độ Danh sách.";
 
+    // V2-15 T2/D1: ô lọc dựng trong code (không còn trong XAML) để dùng mẫu hàng lọc
+    // chung ViewHelper.FilterRow (§A6) — ô tìm 220px · dropdown 200px · DatePicker 150px.
+    private readonly ComboBox StatusFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly TextBox SearchBox = new() { Width = ViewHelper.FilterSearchWidth };
+    private readonly DatePicker FromPicker = new() { Width = ViewHelper.FilterDateWidth };
+    private readonly DatePicker ToPicker = new() { Width = ViewHelper.FilterDateWidth };
+    private readonly TextBlock _resultCountText = new();
+
     public QuotesView()
     {
         InitializeComponent();
@@ -25,6 +33,20 @@ public partial class QuotesView : UserControl, IRefreshable
         foreach (QuoteStatus s in Enum.GetValues<QuoteStatus>())
             StatusFilter.Items.Add(new ComboBoxItem { Content = QuoteStatusNames.NameOf(s), Tag = s });
         StatusFilter.SelectedIndex = 0;
+        StatusFilter.SelectionChanged += Filter_Changed;
+        SearchBox.TextChanged += Filter_Changed;
+        FromPicker.SelectedDateChanged += Filter_Changed;
+        ToPicker.SelectedDateChanged += Filter_Changed;
+        var clearButton = new Button { Content = "Xóa bộ lọc" };
+        clearButton.Click += ClearFilter_Click;
+        // N5 (V2-13): lọc khoảng ngày theo ngày báo giá — như FromPicker/ToPicker của S7.
+        FilterRowHost.Content = ViewHelper.FilterRow(new UIElement[]
+        {
+            ViewHelper.FilterLabel("Trạng thái:"), StatusFilter,
+            ViewHelper.FilterLabel("Tìm:"), SearchBox,
+            ViewHelper.FilterLabel("Từ ngày:"), FromPicker,
+            ViewHelper.FilterLabel("Đến ngày:"), ToPicker,
+        }, clearButton, _resultCountText);
     }
 
     public void Refresh()
@@ -39,6 +61,8 @@ public partial class QuotesView : UserControl, IRefreshable
             EmptyText.Text = "Chỉ Quản lý mới xem được báo giá.";
             EmptyPanel.Visibility = Visibility.Visible;
             EmptyClearButton.Visibility = Visibility.Collapsed;
+            EmptyCreateButton.Visibility = Visibility.Collapsed;
+            _resultCountText.Text = "";
             return;
         }
         var (sent, approved, winRate) = Quotes.Summary();
@@ -65,6 +89,7 @@ public partial class QuotesView : UserControl, IRefreshable
     private void RenderList(QuoteFilter filter)
     {
         var list = Quotes.ListQuotes(filter);
+        _resultCountText.Text = $"{list.Count} báo giá";
         if (list.Count == 0)
         {
             // N5 (V2-13): Từ > Đến — không hiện MessageBox, vùng danh sách hiện câu lỗi.
@@ -73,16 +98,20 @@ public partial class QuotesView : UserControl, IRefreshable
                 EmptyText.Text = "Khoảng ngày chưa đúng — ngày bắt đầu phải trước ngày kết thúc.";
                 EmptyPanel.Visibility = Visibility.Visible;
                 EmptyClearButton.Visibility = Visibility.Visible;
+                EmptyCreateButton.Visibility = Visibility.Collapsed;
                 return;
             }
-            EmptyText.Text = string.IsNullOrWhiteSpace(SearchBox.Text) && filter.Status is null
-                ? "Chưa có báo giá nào — bấm “+ Tạo báo giá”."
-                : "Không có báo giá theo bộ lọc hiện tại.";
+            // §A7: trống = 1 câu + 1 nút. Chưa có báo giá nào → nút "Tạo báo giá";
+            // lọc không khớp → nút "Xóa bộ lọc".
+            var noFilter = string.IsNullOrWhiteSpace(SearchBox.Text) && filter.Status is null
+                && filter.From is null && filter.To is null;
+            EmptyText.Text = noFilter
+                ? "Chưa có báo giá nào."
+                : "Không tìm thấy báo giá nào khớp bộ lọc.";
             EmptyPanel.Visibility = Visibility.Visible;
+            EmptyCreateButton.Visibility = noFilter ? Visibility.Visible : Visibility.Collapsed;
             // N5: nút "Xóa bộ lọc" trong trạng thái trống hiện khi bất kỳ 1 trong 4 bộ lọc đang bật.
-            EmptyClearButton.Visibility = filter.Status is not null || !string.IsNullOrWhiteSpace(SearchBox.Text)
-                || filter.From is not null || filter.To is not null
-                ? Visibility.Visible : Visibility.Collapsed;
+            EmptyClearButton.Visibility = !noFilter ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
         EmptyPanel.Visibility = Visibility.Collapsed;
@@ -93,7 +122,8 @@ public partial class QuotesView : UserControl, IRefreshable
 
     private static Grid BuildListHeader()
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        // J2: hàng tiêu đề cùng lề ngang 16px như hàng dữ liệu (cùng mẫu S8/S9/S14).
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 4) };
         AddListColumns(grid);
         grid.Children.Add(Cell("Mã", 0, bold: true));
         grid.Children.Add(Cell("Khách hàng", 1, bold: true));
@@ -124,8 +154,9 @@ public partial class QuotesView : UserControl, IRefreshable
             BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16, 10, 16, 10),
-            Margin = new Thickness(0, 0, 0, 8),
+            // D3: nhịp hàng danh sách — Margin dưới 16, Padding dọc 16 (chuẩn nhà §A4).
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 0, 0, 16),
             Child = grid,
             Cursor = Cursors.Hand,
             ToolTip = "Bấm để soạn báo giá"
@@ -162,6 +193,39 @@ public partial class QuotesView : UserControl, IRefreshable
         return tb;
     }
 
+    // Sửa sau code-review (vòng việc 98, spec §3.1): chữ chip RIÊNG cho theme sáng —
+    // sắc tối hơn token *Text 1 nấc, đo được ≥ 4,5:1 trên nền chip alpha 0x33 (nền thẻ trắng):
+    // đỏ #B91C1C 4,99:1 · cyan #155E75 6,02:1 · vàng #854D0E 5,89:1 · xanh lá #166534 5,99:1 · xám #475569 6,95:1.
+    // (Màu gợi ý trong handoff — cyan #0E7490 4,44:1, vàng #A16207 4,24:1, xanh lá #15803D 4,22:1 —
+    // KHÔNG đạt trên nền alpha 0x33 nên đã đậm thêm 1 nấc; chỉ đỏ #B91C1C giữ nguyên gợi ý.)
+    // Token trong LightTheme/DarkTheme.xaml KHÔNG đổi (chờ Giám đốc chốt); theme tối giữ
+    // token *Text (đỏ 4,63:1 · cyan 4,59:1 · vàng 5,05:1 · xanh lá 4,81:1 trên nền alpha tối).
+    private static readonly Color ChipRedTextLight = Color.FromRgb(0xB9, 0x1C, 0x1C);
+    private static readonly Color ChipCyanTextLight = Color.FromRgb(0x15, 0x5E, 0x75);
+    private static readonly Color ChipYellowTextLight = Color.FromRgb(0x85, 0x4D, 0x0E);
+    private static readonly Color ChipGreenTextLight = Color.FromRgb(0x16, 0x65, 0x34);
+    private static readonly Color ChipGrayTextLight = Color.FromRgb(0x47, 0x55, 0x69);
+
+    /// <summary>Chữ chip theo theme: sáng → sắc tối riêng ở trên (đủ 4,5:1 trên nền
+    /// chip alpha); tối → token *Text (đã đủ trên nền tối). Nhận biết theme sáng
+    /// bằng nền thẻ trắng; không có Application thì về màu sáng (mặc định).</summary>
+    private static SolidColorBrush ChipText(string tokenKey, Color lightColor)
+    {
+        var app = Application.Current;
+        if (app is not null)
+        {
+            try
+            {
+                if (app.Resources["CardBg"] is SolidColorBrush card
+                    && card.Color.R == 0xFF && card.Color.G == 0xFF && card.Color.B == 0xFF)
+                    return new SolidColorBrush(lightColor);
+                return (SolidColorBrush)app.Resources[tokenKey];
+            }
+            catch { /* về màu sáng bên dưới */ }
+        }
+        return new SolidColorBrush(lightColor);
+    }
+
     /// <summary>Chip trạng thái báo giá: Nháp xám · Đã gửi cyan · Duyệt xanh · Từ chối đỏ · Hết hạn xám đậm.</summary>
     internal static UIElement StatusCell(QuoteStatus status, int col)
     {
@@ -171,6 +235,19 @@ public partial class QuotesView : UserControl, IRefreshable
             QuoteStatus.Duyet => 0x22C55E,
             QuoteStatus.TuChoi => 0xEF4444,
             _ => 0xC6CBD8
+        };
+        // V2-15 T13 (§A1): chữ chip dùng token *Text theo theme — không dùng màu tô
+        // làm chữ (Từ chối dùng #EF4444 làm chữ chỉ 4,22:1; Nháp/Hết hạn dùng xám
+        // #C6CBD8 còn tệ hơn). Nền mờ chip vẫn lấy từ màu tô (fill) như cũ.
+        // Sửa sau code-review (vòng việc 98, §3.1): token *Text trên nền chip alpha
+        // 0x33 vẫn dưới 4,5:1 ở theme sáng (đỏ 3,72:1 · cyan 4,44:1 · vàng 4,32:1 ·
+        // xanh lá 4,22:1 · xám 4,36:1) nên chữ chip dùng sắc tối riêng (ChipText).
+        var foreground = status switch
+        {
+            QuoteStatus.DaGui => ChipText("CyanText", ChipCyanTextLight),
+            QuoteStatus.Duyet => ChipText("GreenText", ChipGreenTextLight),
+            QuoteStatus.TuChoi => ChipText("RedText", ChipRedTextLight),
+            _ => ChipText("TextSub", ChipGrayTextLight)
         };
         var chip = new Border
         {
@@ -184,7 +261,7 @@ public partial class QuotesView : UserControl, IRefreshable
                 Text = QuoteStatusNames.NameOf(status),
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb((byte)((hex >> 16) & 0xFF), (byte)((hex >> 8) & 0xFF), (byte)(hex & 0xFF)))
+                Foreground = foreground
             }
         };
         Grid.SetColumn(chip, col);
@@ -194,11 +271,14 @@ public partial class QuotesView : UserControl, IRefreshable
     private void RenderPipeline()
     {
         var deals = Quotes.ListDeals(DealFilter.Default);
+        _resultCountText.Text = $"{deals.Count} thương vụ";
         if (deals.Count == 0)
         {
-            EmptyText.Text = "Chưa có thương vụ nào — bấm “+ Tạo báo giá”.";
+            // §A7: trống = 1 câu + 1 nút "Tạo báo giá".
+            EmptyText.Text = "Chưa có thương vụ nào.";
             EmptyPanel.Visibility = Visibility.Visible;
             EmptyClearButton.Visibility = Visibility.Collapsed;
+            EmptyCreateButton.Visibility = Visibility.Visible;
             return;
         }
         EmptyPanel.Visibility = Visibility.Collapsed;
@@ -252,7 +332,7 @@ public partial class QuotesView : UserControl, IRefreshable
                     ToolTip = "Bấm để soạn báo giá · Kéo sang cột khác để đổi giai đoạn"
                 };
                 var inner = new StackPanel();
-                inner.Children.Add(new TextBlock { Text = deal.CustomerName, FontSize = 15, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
+                inner.Children.Add(new TextBlock { Text = deal.CustomerName, FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
                 inner.Children.Add(new TextBlock { Text = deal.ProjectName, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], TextWrapping = TextWrapping.Wrap });
                 if (quote is not null)
                 {
@@ -319,7 +399,9 @@ public partial class QuotesView : UserControl, IRefreshable
 
     private void PipelineMode_Click(object sender, RoutedEventArgs e) { _pipelineMode = true; Refresh(); }
 
-    private void Filter_Changed(object sender, RoutedEventArgs e) { if (IsLoaded) Refresh(); }
+    // V2-15 T7: sender nullable (object?) để gán được cho EventHandler<T>
+    // (CS8622: EventHandler<T> khai sender object?) khi móc trong code thay vì XAML.
+    private void Filter_Changed(object? sender, RoutedEventArgs e) { if (IsLoaded) Refresh(); }
 
     private void ClearFilter_Click(object sender, RoutedEventArgs e)
     {

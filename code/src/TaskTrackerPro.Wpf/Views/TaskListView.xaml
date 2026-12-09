@@ -7,6 +7,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -16,29 +17,40 @@
     </DockPanel>
     <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
     <TextBlock Grid.Row="1" Text="Tìm và lọc mọi việc theo dự án, người làm, trạng thái và ưu tiên." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
-    <!-- Hàng lọc 1 hàng -->
-    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,16">
-      <TextBox x:Name="SearchBox" Width="260" Margin="0,0,12,0" TextChanged="Filter_Changed"/>
-      <ComboBox x:Name="ProjectFilter" Width="200" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <ComboBox x:Name="UserFilter" Width="170" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <ComboBox x:Name="StatusFilter" Width="170" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <ComboBox x:Name="PriorityFilter" Width="130" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <!-- V1.1: lọc dữ liệu mẫu — mặc định hiện cả thật lẫn mẫu -->
-      <ComboBox x:Name="SampleFilterBox" Width="190" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <CheckBox x:Name="OverdueOnly" Content="Quá hạn" VerticalAlignment="Center" Margin="0,0,12,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
-      <CheckBox x:Name="WaitingOnly" Content="Chờ nghiệm thu" VerticalAlignment="Center" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+    <!-- V2-15 T10 (§D5): chuyển chế độ xem [Danh sách | Bảng | Eisenhower] — mẫu S11/D2:
+         chế độ đang chọn tô màu (PrimaryButton), còn lại SecondaryButton. -->
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,0">
+      <Button x:Name="ListModeButton" Content="Danh sách" Style="{StaticResource PrimaryButton}" Click="ListMode_Click"/>
+      <Button x:Name="TableModeButton" Content="Bảng" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="TableMode_Click"/>
+      <Button x:Name="EisenhowerModeButton" Content="Eisenhower" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Click="EisenhowerMode_Click"/>
     </StackPanel>
-    <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+    <!-- Hàng lọc: mẫu chung §A6 (ViewHelper.FilterRow) — các control lọc tạo trong
+         code-behind (như InventoryView, T2) rồi gắn vào FilterRowHost.
+         Ô tìm 220px, dropdown 200px, "Xóa bộ lọc" cuối hàng, số kết quả 13px TextSub.
+         Dùng chung cho cả 3 chế độ xem (§D5) — không viết lọc riêng. -->
+    <ContentControl x:Name="FilterRowHost" Grid.Row="3" Margin="0,16,0,0"/>
+    <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto">
       <StackPanel>
-        <!-- P-7 (V1.2): trống = 1 câu + 1 nút -->
+        <!-- P-7 (V1.2) + §A7: trống = 1 câu + 1 nút. Trống do lọc → nút "Xóa bộ lọc";
+             trống hẳn → nút "+ Tạo việc mới". -->
         <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,24,0,0">
-          <TextBlock x:Name="EmptyText" Text="Không có việc nào khớp bộ lọc này." FontSize="16" Foreground="{StaticResource TextSub}"/>
-          <Button Content="+ Tạo việc mới" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Create_Click"/>
+          <TextBlock x:Name="EmptyText" Text="Không có việc nào." FontSize="16" Foreground="{StaticResource TextSub}"/>
+          <Button x:Name="EmptyCreateButton" Content="+ Tạo việc mới" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Create_Click"/>
+          <Button x:Name="EmptyClearButton" Content="Xóa bộ lọc" Style="{StaticResource TextButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" Click="ClearFilter_Click"/>
+        </StackPanel>
+        <!-- §A7: lỗi tải → giữ tiêu đề, ghi đúng lỗi, nút "Tải lại" (không lặng lẽ hiện "không có dữ liệu") -->
+        <StackPanel x:Name="ErrorPanel" Visibility="Collapsed" Margin="0,24,0,0">
+          <TextBlock x:Name="ErrorText" Text="Không tải được danh sách." FontSize="16" Foreground="{StaticResource RedText}"/>
+          <Button Content="Tải lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="Reload_Click"/>
         </StackPanel>
         <StackPanel x:Name="ListPanel"/>
+        <!-- V2-15 T10 (§D5): chế độ Bảng — dựng trong code-behind (tiêu đề cột + hàng 36px). -->
+        <StackPanel x:Name="TablePanel" Visibility="Collapsed"/>
+        <!-- V2-15 T10 (§D5): chế độ Eisenhower — lưới 2×2 dựng trong code-behind. -->
+        <Grid x:Name="EisenhowerPanel" Visibility="Collapsed"/>
       </StackPanel>
     </ScrollViewer>
-    <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+    <StackPanel Grid.Row="5" Orientation="Horizontal" Margin="0,12,0,0">
       <Button Content="← Trước" Style="{StaticResource SecondaryButton}" Click="Prev_Click"/>
       <TextBlock x:Name="PageText" VerticalAlignment="Center" Margin="16,0"/>
       <Button Content="Sau →" Style="{StaticResource SecondaryButton}" Click="Next_Click"/>

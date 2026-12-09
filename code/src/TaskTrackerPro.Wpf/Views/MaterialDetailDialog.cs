@@ -38,7 +38,7 @@ public sealed class MaterialDetailDialog : Window
         stack.Children.Add(new TextBlock
         {
             Text = $"Tồn hiện tại: {InventoryService.FormatQty(stock)} {m.Unit} = Tồn đầu {InventoryService.FormatQty(m.OpeningStock)} + Đã nhập {InventoryService.FormatQty(totalIn)} − Đã xuất {InventoryService.FormatQty(totalOut)}",
-            FontSize = 15,
+            FontSize = 14,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 16, 0, 0),
             TextWrapping = TextWrapping.Wrap
@@ -66,8 +66,8 @@ public sealed class MaterialDetailDialog : Window
                 FontSize = 14,
                 FontWeight = FontWeights.Bold,
                 Foreground = stock > 0
-                    ? (SolidColorBrush)Application.Current.Resources["Cyan"]
-                    : (SolidColorBrush)Application.Current.Resources["Red"],
+                    ? (SolidColorBrush)Application.Current.Resources["CyanText"]
+                    : (SolidColorBrush)Application.Current.Resources["RedText"],
                 Margin = new Thickness(0, 12, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });

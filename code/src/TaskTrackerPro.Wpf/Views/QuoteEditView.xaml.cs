@@ -54,6 +54,14 @@ public partial class QuoteEditView : UserControl, IRefreshable
         Body.Children.Clear();
         ButtonsPanel.Children.Clear();
         SavedText.Text = "";
+        // V2-15 T13 (§E): S12 chỉ Quản lý — Thợ mở bằng điều hướng trực tiếp cũng
+        // bị chặn (cùng mẫu S11/S14), không lộ giá/chiết khấu.
+        if (AppState.Tasks.CurrentUser.Role != Role.QuanLy)
+        {
+            TitleText.Text = "Soạn báo giá";
+            SubText.Text = "Chỉ Quản lý mới xem được báo giá.";
+            return;
+        }
         if (quoteId is null)
         {
             TitleText.Text = "Soạn báo giá";
@@ -231,7 +239,7 @@ public partial class QuoteEditView : UserControl, IRefreshable
         // chạy trước sẽ ghi đè lại giá trị vừa gõ bằng giá trị cũ rồi handler riêng mới đọc).
         _discountPercentBox.LostFocus += (_, _) => SaveDraft(discountPercentEdited: true);
         _discountAmountBox.LostFocus += (_, _) => SaveDraft(discountAmountEdited: true);
-        _totalsText = new TextBlock { FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+        _totalsText = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
         totals.Children.Add(_totalsText);
         Body.Children.Add(GroupExpander("Tổng tiền", totals, isExpanded: true));
         UpdateTotalsText();
@@ -315,17 +323,20 @@ public partial class QuoteEditView : UserControl, IRefreshable
             inner.Children.Add(head);
             // Dòng hạng mục.
             var groupItems = d.Items.Where(i => i.GroupId == g.Id).OrderBy(i => i.Order).ThenBy(i => i.Id).ToList();
+            // E2 — hàng tiêu đề cột (13px TextSub, cùng cỡ cột với hàng nhập).
+            if (groupItems.Count > 0)
+                inner.Children.Add(BuildItemsHeader());
             for (var i = 0; i < groupItems.Count; i++)
                 inner.Children.Add(BuildItemRow(g, groupItems[i], i == 0, i == groupItems.Count - 1));
             // Thêm hạng mục trong nhóm.
             if (!_locked)
             {
                 var addRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-                var descBox = new TextBox { Width = 320, Margin = new Thickness(0, 0, 8, 0) };
-                var qtyBox = new TextBox { Width = 70, Text = "1", Margin = new Thickness(0, 0, 8, 0) };
-                var unitBox = new TextBox { Width = 70, Text = "cái", Margin = new Thickness(0, 0, 8, 0) };
-                var priceBox = new TextBox { Width = 130, Text = "0", Margin = new Thickness(0, 0, 8, 0) };
-                var typeBox = new ComboBox { Width = 110, Margin = new Thickness(0, 0, 8, 0) };
+                var descBox = new TextBox { Width = QuoteItemRowLayout.DescriptionWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
+                var qtyBox = new TextBox { Width = QuoteItemRowLayout.QuantityWidth, Text = "1", Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
+                var unitBox = new TextBox { Width = QuoteItemRowLayout.UnitWidth, Text = "cái", Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
+                var priceBox = new TextBox { Width = QuoteItemRowLayout.UnitPriceWidth, Text = "0", Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
+                var typeBox = new ComboBox { Width = QuoteItemRowLayout.TypeWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
                 foreach (var t in Enum.GetValues<QuoteItemType>())
                     typeBox.Items.Add(new ComboBoxItem { Content = QuoteItemTypeNames.NameOf(t), Tag = t });
                 typeBox.SelectedIndex = 0;
@@ -377,20 +388,82 @@ public partial class QuoteEditView : UserControl, IRefreshable
             _itemsPanel.Children.Add(new TextBlock { Text = "Chưa có nhóm hạng mục nào — thêm nhóm rồi thêm hạng mục.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
     }
 
+    /// <summary>E2 — hàng tiêu đề cột cho bảng hạng mục (13px TextSub, cùng cỡ cột
+    /// với hàng nhập; cột nút để trống). Cột 110 là "Loại" — xem ghi chú ở
+    /// QuoteItemRowLayout (spec §C S12 ghi "% hao hụt" là nhầm nhãn).</summary>
+    private static StackPanel BuildItemsHeader()
+    {
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        var sub = (SolidColorBrush)Application.Current.Resources["TextSub"];
+        void Add(string text, double width, bool last = false) => header.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 13,
+            Foreground = sub,
+            Width = width,
+            Margin = new Thickness(0, 0, last ? 0 : QuoteItemRowLayout.ColumnGap, 0)
+        });
+        Add("Mô tả", QuoteItemRowLayout.DescriptionWidth);
+        Add("Số lượng", QuoteItemRowLayout.QuantityWidth);
+        Add("Đơn vị", QuoteItemRowLayout.UnitWidth);
+        Add("Đơn giá", QuoteItemRowLayout.UnitPriceWidth);
+        Add("Loại", QuoteItemRowLayout.TypeWidth);
+        Add("Thành tiền", QuoteItemRowLayout.AmountWidth, last: true);
+        return header;
+    }
+
+    /// <summary>U-S12-1 — chip loại dòng: Vật liệu = chữ cyan trên nền cyan nhạt;
+    /// Nhân công = chữ xanh lá trên nền xanh lá nhạt (token *Text + Chip*Bg theo
+    /// theme, §A1 — không dùng màu tô làm chữ trên nền sáng).</summary>
+    private static Border TypeChip(QuoteItemType type)
+    {
+        var isMaterial = type == QuoteItemType.VatLieu;
+        return new Border
+        {
+            Background = (SolidColorBrush)Application.Current.Resources[isMaterial ? "ChipCyanBg" : "ChipGreenBg"],
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 4, 10, 4),
+            Width = QuoteItemRowLayout.TypeWidth,
+            Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = QuoteItemTypeNames.NameOf(type),
+                FontSize = 13,
+                FontWeight = FontWeights.Bold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = (SolidColorBrush)Application.Current.Resources[isMaterial ? "CyanText" : "GreenText"]
+            }
+        };
+    }
+
     private StackPanel BuildItemRow(QuoteGroup g, QuoteItem it, bool isFirst, bool isLast)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        var descBox = new TextBox { Text = it.Description, Width = 320, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
-        var qtyBox = new TextBox { Text = it.Quantity.ToString("0.##", CultureInfo.InvariantCulture), Width = 70, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
-        var unitBox = new TextBox { Text = it.Unit, Width = 70, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
-        var priceBox = new TextBox { Text = it.UnitPrice.ToString(), Width = 130, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
-        var typeBox = new ComboBox { Width = 110, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };
-        foreach (var t in Enum.GetValues<QuoteItemType>())
-            typeBox.Items.Add(new ComboBoxItem { Content = QuoteItemTypeNames.NameOf(t), Tag = t });
-        typeBox.SelectedItem = typeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (QuoteItemType)i.Tag! == it.Type);
-        var amountText = new TextBlock { Text = MoneyFormat.Vnd(it.Amount), FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Width = 140 };
+        // E1 — cỡ cột theo QuoteItemRowLayout (tổng 978px ≤ 1.000px, §H-8).
+        var descBox = new TextBox { Text = it.Description, Width = QuoteItemRowLayout.DescriptionWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0), IsEnabled = !_locked };
+        var qtyBox = new TextBox { Text = it.Quantity.ToString("0.##", CultureInfo.InvariantCulture), Width = QuoteItemRowLayout.QuantityWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0), IsEnabled = !_locked };
+        var unitBox = new TextBox { Text = it.Unit, Width = QuoteItemRowLayout.UnitWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0), IsEnabled = !_locked };
+        var priceBox = new TextBox { Text = it.UnitPrice.ToString(), Width = QuoteItemRowLayout.UnitPriceWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0), IsEnabled = !_locked };
+        var amountText = new TextBlock { Text = MoneyFormat.Vnd(it.Amount), FontSize = 14, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Width = QuoteItemRowLayout.AmountWidth };
         row.Children.Add(descBox); row.Children.Add(qtyBox); row.Children.Add(unitBox);
-        row.Children.Add(priceBox); row.Children.Add(typeBox); row.Children.Add(amountText);
+        row.Children.Add(priceBox);
+        ComboBox? typeBox = null;
+        if (_locked)
+        {
+            // Báo giá đã khóa: loại dòng hiện dạng chip (U-S12-1), không sửa được.
+            row.Children.Add(TypeChip(it.Type));
+        }
+        else
+        {
+            typeBox = new ComboBox { Width = QuoteItemRowLayout.TypeWidth, Margin = new Thickness(0, 0, QuoteItemRowLayout.ColumnGap, 0) };
+            foreach (var t in Enum.GetValues<QuoteItemType>())
+                typeBox.Items.Add(new ComboBoxItem { Content = QuoteItemTypeNames.NameOf(t), Tag = t });
+            typeBox.SelectedItem = typeBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (QuoteItemType)i.Tag! == it.Type);
+            row.Children.Add(typeBox);
+        }
+        row.Children.Add(amountText);
         void SaveItem() => ViewHelper.Run(() =>
         {
             if (!double.TryParse(qtyBox.Text.Replace(',', '.'), NumberStyles.Any, CultureInfo.InvariantCulture, out var qty))
@@ -398,7 +471,7 @@ public partial class QuoteEditView : UserControl, IRefreshable
             if (!long.TryParse(priceBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var price))
                 throw new RuleException("Đơn giá hạng mục không đúng định dạng.");
             Quotes.UpdateItem(it.Id, descBox.Text, qty, unitBox.Text, price,
-                typeBox.SelectedItem is ComboBoxItem sel ? (QuoteItemType)sel.Tag! : it.Type);
+                typeBox?.SelectedItem is ComboBoxItem sel ? (QuoteItemType)sel.Tag! : it.Type);
             AppState.MarkSaved();
             _detail = Quotes.GetQuoteDetail(_quoteId!.Value);
             amountText.Text = MoneyFormat.Vnd(_detail.Items.First(i => i.Id == it.Id).Amount);
@@ -409,16 +482,19 @@ public partial class QuoteEditView : UserControl, IRefreshable
         qtyBox.LostFocus += (_, _) => SaveItem();
         unitBox.LostFocus += (_, _) => SaveItem();
         priceBox.LostFocus += (_, _) => SaveItem();
-        typeBox.SelectionChanged += (_, _) => SaveItem();
+        if (typeBox is not null)
+            typeBox.SelectionChanged += (_, _) => SaveItem();
         if (!_locked)
         {
             // N8 (V2-13): nut ↑ dong dau va nut ↓ dong cuoi trong moi nhom mo di
             // (MoveItem o dau/cuoi khong lam gi — bam ma khong thay doi thi tuong nut hong).
-            var upBtn = new Button { Content = "↑", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển lên", IsEnabled = !isFirst };
+            // E1: nút ↑/↓ dùng CompactButton 32×32 (MinWidth 0).
+            var upBtn = new Button { Content = "↑", Style = (Style)Application.Current.Resources["CompactButton"], Width = QuoteItemRowLayout.MoveButtonSize, Height = QuoteItemRowLayout.MoveButtonSize, Margin = new Thickness(0, 0, QuoteItemRowLayout.MoveButtonGap, 0), ToolTip = "Chuyển lên", IsEnabled = !isFirst };
             upBtn.Click += (_, _) => ViewHelper.Run(() => { Quotes.MoveItem(it.Id, up: true); Refresh(); });
-            var downBtn = new Button { Content = "↓", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 0, 4, 0), ToolTip = "Chuyển xuống", IsEnabled = !isLast };
+            var downBtn = new Button { Content = "↓", Style = (Style)Application.Current.Resources["CompactButton"], Width = QuoteItemRowLayout.MoveButtonSize, Height = QuoteItemRowLayout.MoveButtonSize, Margin = new Thickness(0, 0, QuoteItemRowLayout.MoveButtonGap, 0), ToolTip = "Chuyển xuống", IsEnabled = !isLast };
             downBtn.Click += (_, _) => ViewHelper.Run(() => { Quotes.MoveItem(it.Id, up: false); Refresh(); });
-            var delBtn = new Button { Content = "Xóa", Style = (Style)Application.Current.Resources["DangerTextButton"] };
+            // E1: nút "Xóa" dùng TextButton.
+            var delBtn = new Button { Content = "Xóa", Style = (Style)Application.Current.Resources["TextButton"] };
             delBtn.Click += (_, _) =>
             {
                 if (MessageBox.Show($"Xóa hạng mục “{it.Description}” (cùng dòng BOM gắn vào)?", "Xóa hạng mục", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
@@ -470,9 +546,12 @@ public partial class QuoteEditView : UserControl, IRefreshable
             UpdateTotalsText();
             AppState.MarkSaved();
             SavedText.Text = $"Đã lưu tự động lúc {DateTime.Now:HH:mm}";
+            SaveErrorText.Visibility = Visibility.Collapsed;
         }
-        catch (RuleException ex) { MessageBox.Show(ex.Message, "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        catch (Exception ex) { MessageBox.Show("Lỗi: " + ex.Message, "Task Tracker Pro", MessageBoxButton.OK, MessageBoxImage.Error); }
+        // F6 (việc 104): lỗi lưu nháp hiện inline dưới nút chính (RedText) + giữ dữ liệu,
+        // không MessageBox (đúng §C S12).
+        catch (RuleException ex) { SaveErrorText.Text = ex.Message; SaveErrorText.Visibility = Visibility.Visible; }
+        catch (Exception ex) { SaveErrorText.Text = "Lỗi: " + ex.Message; SaveErrorText.Visibility = Visibility.Visible; }
         finally { _saving = false; }
     }
 
@@ -595,7 +674,7 @@ public sealed class ProjectCreatedDialog : Window
             Text = $"• {result.TaskCount} việc (1 việc/nhóm hạng mục)\n" +
                    $"• {result.SlipCount} phiếu xuất kho đã tự sinh\n" +
                    $"• {result.NeedCount} vật tư thiếu → đã đưa vào Cần mua",
-            FontSize = 15,
+            FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 16)
         });

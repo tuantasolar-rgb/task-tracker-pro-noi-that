@@ -41,7 +41,7 @@ public sealed class StatusCount { public WorkTaskStatus Status { get; set; } pub
 public sealed class PersonOverdue { public long UserId { get; set; } public string UserName { get; set; } = ""; public int Count { get; set; } }
 public sealed class WeekCompleted { public DateOnly WeekStart { get; set; } public int Count { get; set; } }
 public sealed class WaitingTask { public long TaskId { get; set; } public string Title { get; set; } = ""; public string ProjectName { get; set; } = ""; public int DaysWaiting { get; set; } public bool TooLong { get; set; } }
-public sealed class ProjectProgress { public long ProjectId { get; set; } public string ProjectName { get; set; } = ""; public int Percent { get; set; } public int OverdueCount { get; set; } }
+public sealed class ProjectProgress { public long ProjectId { get; set; } public string ProjectName { get; set; } = ""; public int Percent { get; set; } public int OverdueCount { get; set; } public int? PlannedPercent { get; set; } public bool HasBaseline { get; set; } public GanttFlag Flag { get; set; } = GanttFlag.NotSet; }
 public sealed class MaterialShortageRow { public string Name { get; set; } = ""; public int Count { get; set; } public long TaskId { get; set; } }
 
 /// <summary>V2-14-5 (T6): 4 KPI trên cùng S7. KPI 1/2/4 theo bộ lọc Dự án;
@@ -75,6 +75,10 @@ public sealed class DashboardData
 {
     public DateTime ComputedAtUtc { get; set; }
     public bool IsEmpty { get; set; }
+    /// <summary>F7 (việc 104): có dự án nào không — tách trạng thái trống S7 (chưa có
+    /// dự án → "Tạo dự án đầu tiên"; đã có dự án nhưng chưa có việc → "+ Tạo việc đầu tiên").
+    /// IsEmpty chỉ tính theo Tasks == 0 nên không phân biệt được 2 trạng thái.</summary>
+    public bool HasProjects { get; set; }
     public bool HasActiveSampleBatch { get; set; }
     public List<StatusCount> ByStatus { get; set; } = new();
     public int OpenTotal { get; set; }
@@ -226,6 +230,7 @@ public sealed class DashboardService
         {
             ComputedAtUtc = DateTime.UtcNow,
             IsEmpty = CountTable("Tasks") == 0,
+            HasProjects = CountTable("Projects") > 0,
             HasActiveSampleBatch = CountWhere("SampleBatches", "Status = 0") > 0,
         };
 
@@ -309,6 +314,18 @@ public sealed class DashboardService
         // Mỗi dự án có việc trong phạm vi+lọc: Percent = Hoàn thành*100/tổng việc
         // (không tính Hủy), 0 khi tổng = 0; OverdueCount = việc còn mở quá hạn của dự án;
         // xếp Percent tăng dần, rồi tên dự án.
+        // V2-15 T9 (§D2): thêm % kế hoạch cấp dự án (1 hàm dùng chung
+        // GanttService.PlannedPercentForRange — min PlannedStart / max PlannedEnd
+        // từ ProjectBaselines) + cờ Trễ > 10pp (GanttService.FlagOf). Chưa chốt
+        // baseline → PlannedPercent null, Flag NotSet.
+        var plannedByProject = new Dictionary<long, (DateOnly? Start, DateOnly End)>();
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT ProjectId, MIN(PlannedStart), MAX(PlannedEnd) FROM ProjectBaselines GROUP BY ProjectId;";
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                plannedByProject[r.GetInt64(0)] = (r.IsDBNull(1) ? null : DateOnly.Parse(r.GetString(1)), DateOnly.Parse(r.GetString(2)));
+        }
         data.ByProject = tasks
             .GroupBy(t => t.ProjectId)
             .Select(g =>
@@ -316,13 +333,19 @@ public sealed class DashboardService
                 var list = g.ToList();
                 var denom = list.Count(t => t.Status != WorkTaskStatus.Huy);
                 var done = list.Count(t => t.Status == WorkTaskStatus.HoanThanh);
+                var percent = denom == 0 ? 0 : (int)Math.Round(100.0 * done / denom);
+                var hasBaseline = plannedByProject.TryGetValue(g.Key, out var range);
+                var planned = hasBaseline ? GanttService.PlannedPercent(range.Start, range.End, today) : (int?)null;
                 return new ProjectProgress
                 {
                     ProjectId = g.Key,
                     ProjectName = ProjectName(g.Key),
-                    Percent = denom == 0 ? 0 : (int)Math.Round(100.0 * done / denom),
+                    Percent = percent,
                     OverdueCount = list.Count(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)
                         && t.DueDate < today),
+                    PlannedPercent = planned,
+                    HasBaseline = hasBaseline,
+                    Flag = planned is null ? GanttFlag.NotSet : GanttService.FlagOf(percent, planned.Value),
                 };
             })
             .OrderBy(p => p.Percent).ThenBy(p => p.ProjectName, StringComparer.Ordinal)

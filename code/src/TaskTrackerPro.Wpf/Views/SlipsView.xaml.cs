@@ -17,9 +17,34 @@ public partial class SlipsView : UserControl, IRefreshable
     private bool IsManager => Svc.CurrentUser.Role == Role.QuanLy;
     private bool _reloading;
 
+    // V2-15 T6 (J1): ô lọc dựng trong code (không còn trong XAML) để dùng mẫu hàng lọc
+    // chung ViewHelper.FilterRow (§A6) — ô tìm 220px · dropdown 200px · nút
+    // "Xóa bộ lọc" TextButton cuối hàng · số kết quả 13px TextSub.
+    private readonly ComboBox TypeFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly ComboBox MaterialFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly ComboBox TaskFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly ComboBox RangeFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly TextBox SearchBox = new() { Width = ViewHelper.FilterSearchWidth };
+    private readonly TextBlock _resultCountText = new();
+
     public SlipsView()
     {
         InitializeComponent();
+        TypeFilter.SelectionChanged += Filter_Changed;
+        MaterialFilter.SelectionChanged += Filter_Changed;
+        TaskFilter.SelectionChanged += Filter_Changed;
+        RangeFilter.SelectionChanged += Filter_Changed;
+        SearchBox.TextChanged += Filter_Changed;
+        var clearButton = new Button { Content = "Xóa bộ lọc" };
+        clearButton.Click += ClearFilter_Click;
+        FilterRowHost.Content = ViewHelper.FilterRow(new UIElement[]
+        {
+            ViewHelper.FilterLabel("Loại:"), TypeFilter,
+            ViewHelper.FilterLabel("Vật tư:"), MaterialFilter,
+            ViewHelper.FilterLabel("Việc:"), TaskFilter,
+            ViewHelper.FilterLabel("Khoảng ngày:"), RangeFilter,
+            ViewHelper.FilterLabel("Tìm mã:"), SearchBox,
+        }, clearButton, _resultCountText);
         TypeFilter.Items.Add(new ComboBoxItem { Content = "Tất cả", Tag = null });
         TypeFilter.Items.Add(new ComboBoxItem { Content = "Nhập", Tag = SlipType.Nhap });
         TypeFilter.Items.Add(new ComboBoxItem { Content = "Xuất", Tag = SlipType.Xuat });
@@ -67,12 +92,19 @@ public partial class SlipsView : UserControl, IRefreshable
             Search = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text,
         };
         var rows = Inv.ListSlips(filter);
+        _resultCountText.Text = $"{rows.Count} phiếu";
         ListPanel.Children.Clear();
         if (rows.Count == 0)
         {
             var noFilter = filter.Type is null && filter.MaterialId is null && filter.TaskId is null
                 && filter.From is null && string.IsNullOrWhiteSpace(SearchBox.Text);
-            EmptyText.Text = noFilter ? "Chưa có phiếu nào." : "Không có phiếu nào theo bộ lọc hiện tại.";
+            // V2-15 T6 (§C S9): chưa có phiếu → "Chưa có phiếu kho nào." + nút Tạo phiếu;
+            // lọc không khớp → "Không tìm thấy phiếu nào khớp bộ lọc." + nút Xóa bộ lọc.
+            // (Sửa sau code-review vòng việc 98: đúng chữ spec — trước đây "Chưa có phiếu nào.")
+            EmptyText.Text = noFilter ? "Chưa có phiếu kho nào." : "Không tìm thấy phiếu nào khớp bộ lọc.";
+            // Nút Tạo phiếu chỉ Quản lý thấy (như đầu Refresh); lọc không khớp thì ẩn.
+            EmptyCreateButton.Visibility = noFilter && IsManager ? Visibility.Visible : Visibility.Collapsed;
+            EmptyClearButton.Visibility = noFilter ? Visibility.Collapsed : Visibility.Visible;
             EmptyPanel.Visibility = Visibility.Visible;
         }
         else
@@ -86,7 +118,9 @@ public partial class SlipsView : UserControl, IRefreshable
 
     private static Grid BuildHeaderRow()
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        // V2-15 T6 (J2): hàng tiêu đề cùng lề ngang 16px như hàng dữ liệu (hàng dữ liệu
+        // nằm trong Border Padding 16) — cùng mẫu S8.
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 4) };
         AddColumns(grid);
         grid.Children.Add(Cell("Mã phiếu", 0, bold: true));
         grid.Children.Add(Cell("Loại", 1, bold: true));

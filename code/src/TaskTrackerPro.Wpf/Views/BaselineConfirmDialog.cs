@@ -1,6 +1,7 @@
 // Hộp xác nhận cập nhật baseline (N10, V2-13): MessageBox không đổi được nhãn nút
-// nên dùng Window nhỏ riêng theo mẫu MaterialDialog — [Hủy] [Chốt lại], focus mặc
-// định ở Hủy, Esc = Hủy (nhờ IsCancel).
+// nên dùng Window nhỏ riêng theo mẫu MaterialDialog — J11 (V2-15): nút chính
+// trước, nút phụ/hủy sau: [Chốt lại] [Hủy]. Focus mặc định ở Hủy, Esc = Hủy
+// (nhờ IsCancel).
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -23,11 +24,11 @@ public sealed class BaselineConfirmDialog : Window
             TextWrapping = TextWrapping.Wrap
         });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 0) };
+        var confirm = ViewHelper.ActionButton("Chốt lại", () => DialogResult = true, primary: true);
+        buttons.Children.Add(confirm);
         var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], IsCancel = true };
         cancel.Click += (_, _) => DialogResult = false;
-        var confirm = ViewHelper.ActionButton("Chốt lại", () => DialogResult = true, primary: true);
         buttons.Children.Add(cancel);
-        buttons.Children.Add(confirm);
         stack.Children.Add(buttons);
         Content = stack;
         // Focus mặc định ở Hủy (Esc = Hủy nhờ IsCancel).

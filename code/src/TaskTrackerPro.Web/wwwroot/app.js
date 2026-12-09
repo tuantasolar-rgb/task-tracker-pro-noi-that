@@ -143,7 +143,7 @@ function showDetail(t) {
       <label>Tên vật tư</label><input type="text" id="matName">
       <label>Số lượng</label><input type="number" id="matQty" value="1" min="1">
       <button class="secondary" id="reportShortage">Báo thiếu vật tư</button>
-      ${note ? `<p class="meta" style="color:#06B6D4">${esc(note)}</p>` : ''}</div>
+      ${note ? `<p class="meta" style="color:#0E7490">${esc(note)}</p>` : ''}</div>
     ${t.statusId === 2 || t.statusId === 3 ? `<div class="task-card"><h3>Nghiệm thu</h3>
       ${t.approvals.map(a => `<p class="meta">${a.approved ? 'Duyệt' : 'Trả lại sửa'}: ${esc(a.by)}, ${esc(a.at)}${a.reason ? ', ' + esc(a.reason) : ''}</p>`).join('') || '<p class="muted">Chưa có quyết định.</p>'}
       ${t.hasAcceptance && isManager() ? '<button class="secondary" id="acceptancePdfBtn">Tải biên bản nghiệm thu (PDF)</button>' : ''}</div>` : ''}
@@ -796,7 +796,10 @@ async function loadGantt() {
       ? 'Đã chốt baseline: thanh viền tím là kế hoạch, thanh cyan là thực tế.'
       : 'Chưa chốt baseline: chốt kế hoạch trên app desktop để so sánh.';
     $('#ganttList').innerHTML = d.rows.map(r => {
-      const flagStyle = r.flagId === 1 ? ' style="color:#EF4444;font-weight:700"' : (r.flagId === 2 ? ' style="color:#06B6D4"' : '');
+      // Sửa sau code-review (vòng việc 98, spec §3.8): màu chữ cờ BĐ5 dùng sắc tối
+      // cùng hue, đạt ≥ 4,5:1 trên nền trắng — đỏ #B91C1C 6,47:1, cyan #0E7490 5,36:1
+      // (màu tô cũ #EF4444 3,76:1 / #06B6D4 2,43:1 làm chữ đều dưới chuẩn).
+      const flagStyle = r.flagId === 1 ? ' style="color:#B91C1C;font-weight:700"' : (r.flagId === 2 ? ' style="color:#0E7490"' : '');
       return `<div class="task-card"><h3>${esc(r.title)}</h3>
       <p class="sub">${esc(r.code)}, ${esc(r.stage)}, ${esc(r.assignee)}, Hạn ${esc(r.dueDate)}</p>
       <p class="meta">Kế hoạch: ${r.baselineStart ? esc(r.baselineStart) + ' → ' + esc(r.baselineEnd) : 'chưa chốt'}</p>

@@ -3,114 +3,292 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
   <Application.Resources>
-    <!-- Bảng màu công ty — THIET-KE-UI mục 2.1. Tím chỉ nút chính, cyan chỉ tiến độ. -->
-    <SolidColorBrush x:Key="AppBg" Color="#0F1117"/>
-    <SolidColorBrush x:Key="CardBg" Color="#1E222D"/>
-    <SolidColorBrush x:Key="CardBorder" Color="#2A2F3F"/>
-    <SolidColorBrush x:Key="TextMain" Color="#F2F4F8"/>
-    <SolidColorBrush x:Key="TextSub" Color="#C6CBD8"/>
-    <SolidColorBrush x:Key="Primary" Color="#7C3AED"/>
-    <SolidColorBrush x:Key="Cyan" Color="#06B6D4"/>
-    <SolidColorBrush x:Key="Red" Color="#EF4444"/>
-    <!-- RedText: CHỈ dùng cho chữ đỏ (polish S7 H-1): #F87171 trên nền thẻ #1E222D đạt
-         5,74:1 (≥ 4,5:1); #EF4444 làm chữ chỉ đạt 4,22:1. Red giữ nguyên cho tô cột. -->
-    <SolidColorBrush x:Key="RedText" Color="#F87171"/>
-    <SolidColorBrush x:Key="Yellow" Color="#F59E0B"/>
-    <SolidColorBrush x:Key="Green" Color="#22C55E"/>
+    <ResourceDictionary>
+      <!-- Hệ thống thiết kế v3 (§A1, Q1): token nằm trong Themes/LightTheme.xaml
+           (mặc định Sáng) / Themes/DarkTheme.xaml. App.xaml.cs đổi merged
+           dictionary này khi khởi động theo setting Theme (không chuyển live).
+           Style dùng DynamicResource nên token đổi theo đúng dictionary đã nạp. -->
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Themes/LightTheme.xaml"/>
+      </ResourceDictionary.MergedDictionaries>
 
-    <!-- P-5 (V1.2): focus nhìn thấy được — viền tím 2px trên mọi nút/ô nhập/thẻ bấm được.
-         Thứ tự tab mặc định = thứ tự nhìn thấy (không đặt TabIndex lộn xộn ở đâu trong app). -->
-    <Style x:Key="PurpleFocusVisual" TargetType="Control">
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate>
-            <Rectangle Margin="-2" Stroke="{StaticResource Primary}" StrokeThickness="2" SnapsToDevicePixels="True"/>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
+      <!-- P-5 (V1.2): focus nhìn thấy được — viền tím 2px trên mọi nút/ô nhập/thẻ bấm được.
+           Thứ tự tab mặc định = thứ tự nhìn thấy (không đặt TabIndex lộn xộn ở đâu trong app). -->
+      <Style x:Key="PurpleFocusVisual" TargetType="Control">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate>
+              <Rectangle Margin="-2" Stroke="{DynamicResource Primary}" StrokeThickness="2" SnapsToDevicePixels="True"/>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
 
-    <Style TargetType="Window">
-      <Setter Property="Background" Value="{StaticResource AppBg}"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="FontFamily" Value="Segoe UI"/>
-      <Setter Property="FontSize" Value="15"/>
-    </Style>
-    <Style TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="FontFamily" Value="Segoe UI"/>
-    </Style>
-    <Style TargetType="TextBox">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="Background" Value="{StaticResource CardBg}"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="Padding" Value="12,0"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <Style TargetType="ComboBox">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="Background" Value="{StaticResource CardBg}"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <Style TargetType="DatePicker">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="Background" Value="{StaticResource CardBg}"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <!-- Nút chính duy nhất mỗi màn: tím, cao 48px, chữ 16px đậm. -->
-    <Style x:Key="PrimaryButton" TargetType="Button">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="MinWidth" Value="140"/>
-      <Setter Property="Background" Value="{StaticResource Primary}"/>
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="20,0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <Style x:Key="SecondaryButton" TargetType="Button">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="MinWidth" Value="120"/>
-      <Setter Property="Background" Value="{StaticResource CardBg}"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorder}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="16,0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <Style x:Key="DangerTextButton" TargetType="Button">
-      <Setter Property="Height" Value="48"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{StaticResource Red}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="16,0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
-    <Style x:Key="NavButton" TargetType="Button">
-      <Setter Property="Height" Value="52"/>
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
-      <Setter Property="FontSize" Value="16"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-      <Setter Property="Padding" Value="16,0"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
-    </Style>
+      <!-- §A2: nút bo góc 8px — template chung cho mọi style nút. -->
+      <ControlTemplate x:Key="RoundedButtonTemplate" TargetType="Button">
+        <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True">
+            <Setter TargetName="Border" Property="Opacity" Value="0.85"/>
+          </Trigger>
+          <Trigger Property="IsPressed" Value="True">
+            <Setter TargetName="Border" Property="Opacity" Value="0.75"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+
+      <!-- §A2: ô nhập bo góc 8px. -->
+      <ControlTemplate x:Key="RoundedTextBoxTemplate" TargetType="TextBox">
+        <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
+          <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsFocused" Value="True">
+            <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Primary}"/>
+            <Setter TargetName="Border" Property="BorderThickness" Value="2"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+
+      <!-- §A2: dropdown bo góc 8px (kể cả chế độ IsEditable — SlipEditView dùng). -->
+      <ControlTemplate x:Key="RoundedComboBoxTemplate" TargetType="ComboBox">
+        <Grid>
+          <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True"/>
+          <ContentPresenter x:Name="ContentSite" Content="{TemplateBinding SelectionBoxItem}"
+                            ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                            Margin="12,0,36,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <TextBox x:Name="PART_EditableTextBox" Margin="4,0,36,0" VerticalAlignment="Center"
+                   Background="Transparent" BorderBrush="Transparent" BorderThickness="0"
+                   Visibility="Hidden" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+          <ToggleButton x:Name="ToggleButton" Focusable="False" HorizontalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                        IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                        ClickMode="Press">
+            <ToggleButton.Template>
+              <ControlTemplate TargetType="ToggleButton">
+                <Border Background="Transparent">
+                  <Path Data="M 0 0 L 8 0 L 4 5 Z" Fill="{DynamicResource TextSub}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                </Border>
+              </ControlTemplate>
+            </ToggleButton.Template>
+          </ToggleButton>
+          <Popup x:Name="Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                 IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                 PopupAnimation="Slide">
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CardBorder}"
+                    BorderThickness="1" CornerRadius="8" MinWidth="{TemplateBinding ActualWidth}"
+                    MaxHeight="{TemplateBinding MaxDropDownHeight}" SnapsToDevicePixels="True">
+              <ScrollViewer>
+                <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsEditable" Value="True">
+            <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+            <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+            <!-- Chế độ gõ: nút mở dropdown chỉ chiếm vùng mũi tên, không chặn bấm vào ô gõ. -->
+            <Setter TargetName="ToggleButton" Property="HorizontalAlignment" Value="Right"/>
+            <Setter TargetName="ToggleButton" Property="Width" Value="32"/>
+          </Trigger>
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+
+      <!-- §A2: DatePicker bo góc 8px. -->
+      <ControlTemplate x:Key="RoundedDatePickerTemplate" TargetType="DatePicker">
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" SnapsToDevicePixels="True">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <DatePickerTextBox x:Name="PART_TextBox" Background="Transparent" BorderBrush="Transparent"
+                               BorderThickness="0" Padding="12,0,0,0" VerticalContentAlignment="Center"/>
+            <Button x:Name="PART_Button" Grid.Column="1" Focusable="False" Width="36" Cursor="Hand"
+                    Background="Transparent" BorderThickness="0">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Border Background="Transparent">
+                    <Path Data="M 2 5 L 2 20 L 20 20 L 20 5 Z M 2 9 L 20 9 M 6 2 L 6 6 M 16 2 L 16 6"
+                          Stroke="{DynamicResource TextSub}" StrokeThickness="1.5"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                </ControlTemplate>
+              </Button.Template>
+            </Button>
+            <Popup x:Name="PART_Popup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+              <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource CardBorder}"
+                      BorderThickness="1" CornerRadius="8" SnapsToDevicePixels="True">
+                <Calendar x:Name="PART_Calendar" Background="Transparent" BorderThickness="0"/>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+
+      <Style TargetType="Window">
+        <Setter Property="Background" Value="{DynamicResource AppBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <!-- §A3: body 14px (sàn chữ mặc định toàn app). -->
+        <Setter Property="FontSize" Value="14"/>
+      </Style>
+      <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+      </Style>
+      <!-- §A3: thang chữ — style đặt tên, các màn dùng khi cần (không áp ngầm). -->
+      <Style x:Key="ScreenTitleText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+      </Style>
+      <Style x:Key="CardTitleText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+      </Style>
+      <Style x:Key="MetaText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSub}"/>
+      </Style>
+      <Style x:Key="KpiNumber" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+      </Style>
+      <Style x:Key="BigNumber" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="36"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+      </Style>
+
+      <Style TargetType="TextBox">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template" Value="{StaticResource RoundedTextBoxTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <Style TargetType="ComboBox">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Template" Value="{StaticResource RoundedComboBoxTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <Style TargetType="DatePicker">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Template" Value="{StaticResource RoundedDatePickerTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+
+      <!-- Nút chính duy nhất mỗi màn: tím, cao 48px, chữ 14px đậm (§A5). -->
+      <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="MinWidth" Value="140"/>
+        <Setter Property="Background" Value="{DynamicResource Primary}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="24,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <Style x:Key="SecondaryButton" TargetType="Button">
+        <Setter Property="Height" Value="48"/>
+        <Setter Property="MinWidth" Value="120"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="24,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <!-- §A5: nút inline trong thẻ/dòng — cao 32px, chữ 14px, lề ngang 12px.
+           Không tính là nút chính (quy tắc "tối đa 1 nút chính mỗi màn" giữ nguyên). -->
+      <Style x:Key="CompactButton" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <!-- §A5: hành động chữ trong dòng — cao 32px, chữ 14px tím, lề ngang 8px. -->
+      <Style x:Key="TextButton" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryText}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <!-- §A5: CHỈ cho xóa/hủy dữ liệu — không dùng cho hành động trung tính. -->
+      <Style x:Key="DangerTextButton" TargetType="Button">
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource RedText}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template" Value="{StaticResource RoundedButtonTemplate}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+      <!-- §B3: nút nav cao 44px, chữ 14px (sidebar 12 mục + 5 tiêu đề nhóm vừa màn 720px). -->
+      <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Padding" Value="16,0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PurpleFocusVisual}"/>
+      </Style>
+    </ResourceDictionary>
   </Application.Resources>
 </Application>

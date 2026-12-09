@@ -54,7 +54,7 @@ public partial class GanttView : UserControl, IRefreshable
         var hasBaseline = Gantt.HasBaseline(projectId);
         BaselineNote.Text = hasBaseline
             ? "Đã chốt baseline — thanh viền tím là kế hoạch, thanh cyan là thực tế."
-            : "Chưa chốt baseline — bấm Chốt kế hoạch để so sánh.";
+            : "Chưa chốt kế hoạch — bấm 'Chốt kế hoạch' để chụp baseline.";
         if (rows.Count == 0)
         {
             Body.Children.Add(new TextBlock { Text = "Dự án chưa có việc nào.", FontSize = 16, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
@@ -82,7 +82,7 @@ public partial class GanttView : UserControl, IRefreshable
             var label = new TextBlock
             {
                 Text = rangeStart.AddDays(w * 7).ToString("dd/MM"),
-                FontSize = 12,
+                FontSize = 13,
                 Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"]
             };
             Canvas.SetLeft(label, w * PxPerWeek + 2);
@@ -118,8 +118,10 @@ public partial class GanttView : UserControl, IRefreshable
                 FontWeight = row.Flag == GanttFlag.Late ? FontWeights.Bold : FontWeights.Normal,
                 Foreground = row.Flag switch
                 {
-                    GanttFlag.Late => (SolidColorBrush)Application.Current.Resources["Red"],
-                    GanttFlag.Ahead => (SolidColorBrush)Application.Current.Resources["Cyan"],
+                    // J3b: cờ "Trễ" dùng RedText theo theme (§A1), không dùng Red #EF4444 làm chữ.
+                    GanttFlag.Late => (SolidColorBrush)Application.Current.Resources["RedText"],
+                    // V2-15 T13: cờ "Vượt" dùng CyanText (§A1 — không dùng màu tô Cyan làm chữ).
+                    GanttFlag.Ahead => (SolidColorBrush)Application.Current.Resources["CyanText"],
                     _ => (SolidColorBrush)Application.Current.Resources["TextSub"]
                 }
             });

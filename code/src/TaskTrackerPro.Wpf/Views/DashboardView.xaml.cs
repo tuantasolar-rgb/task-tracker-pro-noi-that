@@ -48,17 +48,68 @@ public partial class DashboardView : UserControl, IRefreshable
 
     private static readonly OxyColor Cyan = OxyColor.FromRgb(0x06, 0xB6, 0xD4);
     private static readonly OxyColor Red = OxyColor.FromRgb(0xEF, 0x44, 0x44);
-    private static readonly OxyColor AxisText = OxyColor.FromRgb(0xC6, 0xCB, 0xD8);
     private static readonly OxyColor GridLine = OxyColor.FromRgb(0x2A, 0x2F, 0x3F);
+
+    // Sửa sau code-review (vòng việc 98, §A1): màu chữ trục theo theme — theme sáng
+    // dùng token TextMain #0F172A (≥ 4,5:1 trên nền sáng; hardcode cũ #C6CBD8 chỉ
+    // 1,62:1); theme tối giữ #C6CBD8 (TextSub tối, đủ tương phản trên nền tối).
+    // Nhận biết theme sáng bằng nền thẻ trắng (cùng mẫu ChipText ở S11/S14/S8);
+    // không có Application thì về màu tối (mặc định).
+    private static OxyColor AxisTextColor()
+    {
+        var app = Application.Current;
+        if (app is not null)
+        {
+            try
+            {
+                if (app.Resources["CardBg"] is SolidColorBrush card
+                    && card.Color.R == 0xFF && card.Color.G == 0xFF && card.Color.B == 0xFF
+                    && app.Resources["TextMain"] is SolidColorBrush main)
+                    return OxyColor.FromRgb(main.Color.R, main.Color.G, main.Color.B);
+            }
+            catch { /* về màu tối bên dưới */ }
+        }
+        return OxyColor.FromRgb(0xC6, 0xCB, 0xD8);
+    }
 
     // M-6: viền lúc nhấn = màu viền khi hover (#3A415A). Nền lúc nhấn lấy từ resource AppBg.
     private static readonly SolidColorBrush PressedBorderBrush =
         new(Color.FromRgb(0x3A, 0x41, 0x5A));
 
+    // V2-15 T6 (C1): ô lọc dựng trong code (không còn trong XAML) để dùng mẫu hàng lọc
+    // chung ViewHelper.FilterRow (§A6) — dropdown 200px · Từ/Đến 150px · nút
+    // "Xóa bộ lọc" TextButton cuối hàng · số kết quả 13px TextSub.
+    private readonly ComboBox ProjectFilter = new() { Width = ViewHelper.FilterComboWidth, TabIndex = 2 };
+    private readonly ComboBox UserFilter = new() { Width = ViewHelper.FilterComboWidth, TabIndex = 3 };
+    private readonly ComboBox RangeFilter = new() { Width = ViewHelper.FilterComboWidth, TabIndex = 4 };
+    private readonly DatePicker FromPicker = new() { Width = ViewHelper.FilterDateWidth, TabIndex = 5 };
+    private readonly DatePicker ToPicker = new() { Width = ViewHelper.FilterDateWidth, TabIndex = 6 };
+    private readonly StackPanel FromWrap = new() { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
+    private readonly StackPanel ToWrap = new() { Orientation = Orientation.Horizontal, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _resultCountText = new();
+
     public DashboardView()
     {
         InitializeComponent();
         SizeChanged += (_, e) => ApplyResponsiveLayout(e.NewSize.Width);
+        ProjectFilter.SelectionChanged += Filter_Changed;
+        UserFilter.SelectionChanged += Filter_Changed;
+        RangeFilter.SelectionChanged += Range_Changed;
+        FromPicker.SelectedDateChanged += Filter_Changed;
+        ToPicker.SelectedDateChanged += Filter_Changed;
+        FromWrap.Children.Add(new TextBlock { Text = "Từ:", VerticalAlignment = System.Windows.VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        FromWrap.Children.Add(FromPicker);
+        ToWrap.Children.Add(new TextBlock { Text = "Đến:", VerticalAlignment = System.Windows.VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+        ToWrap.Children.Add(ToPicker);
+        var clearButton = new Button { Content = "Xóa bộ lọc", TabIndex = 7 };
+        clearButton.Click += ClearFilter_Click;
+        FilterRowHost.Content = ViewHelper.FilterRow(new UIElement[]
+        {
+            ViewHelper.FilterLabel("Dự án:"), ProjectFilter,
+            ViewHelper.FilterLabel("Người làm:"), UserFilter,
+            ViewHelper.FilterLabel("Khoảng ngày:"), RangeFilter,
+            FromWrap, ToWrap,
+        }, clearButton, _resultCountText);
         ProjectFilter.Items.Add(new ComboBoxItem { Content = "Tất cả dự án", Tag = null });
         UserFilter.Items.Add(new ComboBoxItem { Content = "Tất cả người làm", Tag = null });
         RangeFilter.Items.Add(new ComboBoxItem { Content = "Tuần này", Tag = DashboardDateRange.ThisWeek });
@@ -129,7 +180,14 @@ public partial class DashboardView : UserControl, IRefreshable
         StatusLine.Text = d is null
             ? "Không tải được dữ liệu."
             : $"Dữ liệu tính tới {d.ComputedAtUtc.ToLocalTime():HH:mm} hôm nay · Đã lưu trên máy";
-        CreateFirstButton.Visibility = d is { IsEmpty: true } ? Visibility.Visible : Visibility.Collapsed;
+        // V2-15 T6 (C1): số kết quả ở cuối hàng lọc (§A6) — tổng việc trong phạm vi lọc.
+        _resultCountText.Text = d is null ? "" : $"{d.ByStatus.Sum(s => s.Count)} việc";
+        // F7 (việc 104): tách 2 trạng thái trống — chưa có dự án → EmptyText + nút
+        // "Tạo dự án đầu tiên"; đã có dự án nhưng chưa có việc → "+ Tạo việc đầu tiên".
+        var isEmpty = d is { IsEmpty: true };
+        EmptyPanel.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = isEmpty && d is { HasProjects: false } ? Visibility.Visible : Visibility.Collapsed;
+        CreateFirstButton.Content = isEmpty && d is { HasProjects: false } ? "Tạo dự án đầu tiên" : "+ Tạo việc đầu tiên";
 
         RenderChart1(d);
         RenderChart2(d);
@@ -158,7 +216,7 @@ public partial class DashboardView : UserControl, IRefreshable
         }
         var k = _kpis;
         var red = (SolidColorBrush)Application.Current.Resources["RedText"];
-        var green = (SolidColorBrush)Application.Current.Resources["Green"];
+        var green = (SolidColorBrush)Application.Current.Resources["GreenText"];
         var sub = (SolidColorBrush)Application.Current.Resources["TextSub"];
         // KPI 1: "0đ" đúng chữ spec khi chưa có hợp đồng; có doanh thu thì dùng MoneyFormat
         // của app (như S14: "11.000.000 đ").
@@ -258,7 +316,9 @@ public partial class DashboardView : UserControl, IRefreshable
     {
         if (_loadFailed) return "Không tải được dữ liệu — Thử lại";
         if (_data is { IsEmpty: true }) return "Chưa có việc nào để thống kê.";
-        if (!hasRows) return "Không có dữ liệu theo bộ lọc hiện tại.";
+        // V2-15 T6 (§C S7): từng biểu đồ trống → đúng câu này, 13px TextSub (XAML),
+        // không để khung trống.
+        if (!hasRows) return "Không có dữ liệu trong khoảng đã chọn.";
         return null;
     }
 
@@ -333,7 +393,7 @@ public partial class DashboardView : UserControl, IRefreshable
             Text = d!.WaitingTotal.ToString(),
             FontSize = 36,
             FontWeight = FontWeights.Bold,
-            Foreground = (SolidColorBrush)Application.Current.Resources["Yellow"],
+            Foreground = (SolidColorBrush)Application.Current.Resources["YellowText"],
             Margin = new Thickness(0, 0, 0, 4)
         });
         WaitingPanel.Children.Add(new TextBlock
@@ -359,7 +419,7 @@ public partial class DashboardView : UserControl, IRefreshable
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = w.TooLong
-                    ? (SolidColorBrush)Application.Current.Resources["Yellow"]
+                    ? (SolidColorBrush)Application.Current.Resources["YellowText"]
                     : (SolidColorBrush)Application.Current.Resources["TextSub"]
             };
             var line = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -375,12 +435,13 @@ public partial class DashboardView : UserControl, IRefreshable
                 Cursor = Cursors.Hand,
                 ToolTip = "Bấm để xem chi tiết",
                 Background = Brushes.Transparent,
-                // H-2: dòng nhận focus bàn phím — TabIndex 14–18, theo thứ tự đọc sau thẻ BĐ4.
+                // H-2: dòng nhận focus bàn phím — TabIndex 17–21, theo thứ tự đọc sau thẻ BĐ4
+                // (V2-15 T6: dời từ 14–18 vì KPI nay chiếm 9–12, Card1–Card4 chiếm 13–16).
                 // (Border không có thuộc tính TabIndex riêng — dùng attached property.)
                 Focusable = true,
                 FocusVisualStyle = (Style)Application.Current.Resources["PurpleFocusVisual"]
             };
-            KeyboardNavigation.SetTabIndex(row, 14 + rowIndex);
+            KeyboardNavigation.SetTabIndex(row, 17 + rowIndex);
             var taskId = w.TaskId;
             row.MouseLeftButtonUp += (_, _) => DrillDownWaiting(taskId);
             row.KeyDown += (_, e) =>
@@ -411,6 +472,9 @@ public partial class DashboardView : UserControl, IRefreshable
             var head = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
             var pct = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold };
             pct.Inlines.Add(new Run($"{p.Percent}%"));
+            if (p.HasBaseline && p.PlannedPercent is not null)
+                pct.Inlines.Add(new Run($" · KH {p.PlannedPercent}%")
+                { Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], FontSize = 13, FontWeight = FontWeights.Normal });
             if (p.OverdueCount > 0)
                 pct.Inlines.Add(new Run($" · Quá hạn {p.OverdueCount}")
                 // H-1: chữ đỏ dùng RedText #F87171 (5,74:1 trên nền thẻ); Red #EF4444
@@ -418,30 +482,65 @@ public partial class DashboardView : UserControl, IRefreshable
                 { Foreground = (SolidColorBrush)Application.Current.Resources["RedText"] });
             DockPanel.SetDock(pct, Dock.Right);
             head.Children.Add(pct);
-            head.Children.Add(new TextBlock { Text = p.ProjectName, FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
-            var bar = new ProgressBar
-            {
-                Height = 10,
-                Value = p.Percent,
-                Maximum = 100,
-                Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"],
-                Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
-                BorderThickness = new Thickness(0)
-            };
+            var name = new TextBlock { FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
+            name.Inlines.Add(new Run(p.ProjectName));
+            // V2-15 T9 (§D2): cờ "Trễ" khi thực tế thấp hơn kế hoạch trên 10pp.
+            if (p.Flag == GanttFlag.Late)
+                name.Inlines.Add(new Run(" · Trễ")
+                { Foreground = (SolidColorBrush)Application.Current.Resources["RedText"] });
+            head.Children.Add(name);
             var line = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
             line.Children.Add(head);
-            line.Children.Add(bar);
+            if (p.HasBaseline && p.PlannedPercent is not null)
+            {
+                // V2-15 T9 (§D2): 2 thanh/dự án — kế hoạch (xám, viền 1px) trên,
+                // thực tế (cyan) dưới.
+                line.Children.Add(new ProgressBar
+                {
+                    Height = 10,
+                    Value = p.PlannedPercent.Value,
+                    Maximum = 100,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                    Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                    BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                    BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 0, 0, 4)
+                });
+                line.Children.Add(new ProgressBar
+                {
+                    Height = 10,
+                    Value = p.Percent,
+                    Maximum = 100,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"],
+                    Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                    BorderThickness = new Thickness(0)
+                });
+            }
+            else
+            {
+                line.Children.Add(new ProgressBar
+                {
+                    Height = 10,
+                    Value = p.Percent,
+                    Maximum = 100,
+                    Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"],
+                    Background = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+                    BorderThickness = new Thickness(0)
+                });
+                line.Children.Add(new TextBlock { Text = "Chưa chốt kế hoạch.", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 0) });
+            }
             var row = new Border
             {
                 Child = line,
                 Cursor = Cursors.Hand,
                 ToolTip = "Bấm để xem chi tiết",
                 Background = Brushes.Transparent,
-                // H-2: dòng nhận focus bàn phím — TabIndex 20–24, theo thứ tự đọc sau thẻ BĐ5.
+                // H-2: dòng nhận focus bàn phím — TabIndex 23–27, theo thứ tự đọc sau thẻ BĐ5
+                // (V2-15 T6: dời từ 20–24 vì KPI nay chiếm 9–12, Card1–Card5 chiếm 13–22).
                 Focusable = true,
                 FocusVisualStyle = (Style)Application.Current.Resources["PurpleFocusVisual"]
             };
-            KeyboardNavigation.SetTabIndex(row, 20 + rowIndex);
+            KeyboardNavigation.SetTabIndex(row, 23 + rowIndex);
             var projectId = p.ProjectId;
             row.MouseLeftButtonUp += (_, _) => DrillDownProject(projectId);
             row.KeyDown += (_, e) =>
@@ -450,6 +549,16 @@ public partial class DashboardView : UserControl, IRefreshable
             };
             ProjectPanel.Children.Add(row);
             rowIndex++;
+        }
+        // V2-15 T9 (§D2): chú giải dưới biểu đồ — kế hoạch xám, thực tế cyan.
+        if (rows.Count > 0)
+        {
+            var legend = new TextBlock { FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 0) };
+            legend.Inlines.Add(new Run("■ ") { Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] });
+            legend.Inlines.Add(new Run("Kế hoạch  "));
+            legend.Inlines.Add(new Run("■ ") { Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"] });
+            legend.Inlines.Add(new Run("Thực tế"));
+            ProjectPanel.Children.Add(legend);
         }
     }
 
@@ -490,7 +599,7 @@ public partial class DashboardView : UserControl, IRefreshable
 
     private static PlotModel BuildBarModel(List<int> values, List<string> labels, OxyColor fill, bool forPrint)
     {
-        var text = forPrint ? OxyColors.Black : AxisText;
+        var text = forPrint ? OxyColors.Black : AxisTextColor();
         var grid = forPrint ? OxyColor.FromRgb(0xDD, 0xDD, 0xDD) : GridLine;
         var model = new PlotModel
         {
@@ -524,7 +633,7 @@ public partial class DashboardView : UserControl, IRefreshable
 
     private static PlotModel BuildColumnModel(List<int> values, List<string> labels, bool forPrint)
     {
-        var text = forPrint ? OxyColors.Black : AxisText;
+        var text = forPrint ? OxyColors.Black : AxisTextColor();
         var grid = forPrint ? OxyColor.FromRgb(0xDD, 0xDD, 0xDD) : GridLine;
         var model = new PlotModel
         {
@@ -777,7 +886,9 @@ public partial class DashboardView : UserControl, IRefreshable
     }
 
     // ---------- Hàng lọc ----------
-    private void Filter_Changed(object sender, RoutedEventArgs e)
+    // V2-15 T6: sender nullable (object?) để gán được cho SelectionChangedEventHandler
+    // (CS8622: EventHandler<T> khai sender object?) khi móc trong code thay vì XAML.
+    private void Filter_Changed(object? sender, RoutedEventArgs e)
     {
         if (_reloading) return;
         if (IsLoaded) Refresh();
@@ -808,7 +919,13 @@ public partial class DashboardView : UserControl, IRefreshable
 
     private void Retry_Click(object sender, RoutedEventArgs e) => Refresh(); // Tải lại cả màn (xem ghi chú đầu file).
 
-    private void CreateFirst_Click(object sender, RoutedEventArgs e) => AppState.Main.Show("Edit");
+    // F7 (việc 104): chưa có dự án → mở S4 (nơi đã có "+ Tạo dự án"); đã có dự án
+    // nhưng chưa có việc → mở form tạo việc (lúc này form hoàn thành được vì đã có dự án).
+    private void CreateFirst_Click(object sender, RoutedEventArgs e)
+    {
+        if (_data is { IsEmpty: true, HasProjects: false }) AppState.Main.Show("Projects");
+        else AppState.Main.Show("Edit");
+    }
 
     // ---------- VIỆC 4: Xuất báo cáo (in/PDF) ----------
     private async void Export_Click(object sender, RoutedEventArgs e)
@@ -835,7 +952,7 @@ public partial class DashboardView : UserControl, IRefreshable
                 ("2. Quá hạn theo người", _model2, _overdueRows.Select(p => new[] { p.UserName, p.Count.ToString() }).ToArray(), new[] { "Người làm", "Số việc quá hạn" }),
                 ("3. Hoàn thành mỗi tuần", _model3, _weekRows.Select(w => new[] { $"Tuần từ {w.WeekStart:dd/MM/yyyy}", w.Count.ToString() }).ToArray(), new[] { "Tuần", "Số việc hoàn thành" }),
                 ("4. Việc chờ nghiệm thu", null, d.WaitingTop.Take(5).Select(w => new[] { w.Title, w.ProjectName, $"{w.DaysWaiting} ngày" }).ToArray(), new[] { "Việc", "Dự án", "Chờ" }),
-                ("5. Tiến độ theo dự án", null, d.ByProject.Select(p => new[] { p.ProjectName, $"{p.Percent}%", p.OverdueCount.ToString() }).ToArray(), new[] { "Dự án", "Tiến độ", "Quá hạn" }),
+                ("5. Tiến độ theo dự án", null, d.ByProject.Select(p => new[] { p.ProjectName, $"{p.Percent}%", p.PlannedPercent is null ? "Chưa chốt" : $"{p.PlannedPercent}%", p.OverdueCount.ToString() }).ToArray(), new[] { "Dự án", "Thực tế", "Kế hoạch", "Quá hạn" }),
                 ("6. Vật tư báo thiếu", _model6, _shortageRows.Select(s => new[] { s.Name, s.Count.ToString() }).ToArray(), new[] { "Vật tư", "Số đề xuất thiếu" }),
             };
             for (var i = 0; i < charts.Length; i++)

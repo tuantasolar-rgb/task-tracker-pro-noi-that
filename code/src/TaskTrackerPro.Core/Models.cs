@@ -172,7 +172,10 @@ public sealed class WorkTask
     public long? SampleBatchId { get; set; }
     public bool IsSample => SampleBatchId.HasValue;
 
-    // Trường tính toán (không lưu DB)
+    // Trường tính toán (không lưu DB).
+    // V2-15 (§D4): ChecklistTotal / ChecklistDone KHÔNG còn là số bước —
+    // chúng là Σ trọng số và Σ (đã tick × trọng số). ChecklistPercent giữ
+    // nguyên công thức Done/Total nên tự nhận công thức có trọng số.
     public int ChecklistTotal { get; set; }
     public int ChecklistDone { get; set; }
     public int PhotoCount { get; set; }
@@ -194,6 +197,9 @@ public sealed class ChecklistItem
     public bool IsDone { get; set; }
     public DateTime? DoneAtUtc { get; set; }
     public long? DoneById { get; set; }
+    /// <summary>V2-15 (§D4): trọng số bước checklist, 1–5, mặc định 1.
+    /// % tiến độ = Σ(đã tick × trọng số) / Σ(trọng số).</summary>
+    public int Weight { get; set; } = 1;
     /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Kế thừa từ việc cha.</summary>
     public long? SampleBatchId { get; set; }
     public bool IsSample => SampleBatchId.HasValue;
@@ -264,6 +270,25 @@ public sealed class SampleBatch
     public bool IsActive => Status == SampleBatchStatus.Active;
 }
 
+/// <summary>V2-15 (§D1): loại thông báo trong app. RelatedId suy ra từ Kind:
+/// Overdue/PendingAcceptance → Task, QuoteExpiring → Quote,
+/// StockCritical → Material, BackupReminder → không có (null).</summary>
+public enum NotificationKind { Overdue = 0, PendingAcceptance = 1, QuoteExpiring = 2, StockCritical = 3, BackupReminder = 4 }
+
+/// <summary>V2-15 (§D1): 1 thông báo trong app (chuông ở thanh trên).
+/// Giữ tối đa 100 thông báo/tài khoản, cũ hơn tự xóa (NotificationService.Prune).</summary>
+public sealed class Notification
+{
+    public long Id { get; set; }
+    public NotificationKind Kind { get; set; }
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public long? RelatedId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public bool IsRead { get; set; }
+    public long UserId { get; set; }
+}
+
 public sealed class AuditLog
 {
     public long Id { get; set; }
@@ -291,6 +316,10 @@ public sealed class AppSettings
     public string CompanyName { get; set; } = "";
     public string CompanyAddress { get; set; } = "";
     public string CompanyContact { get; set; } = "";
+    /// <summary>V2-15 (§D5): ngưỡng tải Workload — số việc đang làm tối đa/ngày/người.
+    /// Mặc định 3, đổi được trong S6 (nhóm "Chung", key WorkloadDailyThreshold).
+    /// Vượt ngưỡng → ô vàng, vượt 1,5× ngưỡng → ô đỏ (Workload.LevelOf).</summary>
+    public int WorkloadDailyThreshold { get; set; } = Workload.DefaultDailyThreshold;
     public bool HasCompanyInfo => !string.IsNullOrWhiteSpace(CompanyName);
 }
 

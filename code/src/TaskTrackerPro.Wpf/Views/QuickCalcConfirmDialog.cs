@@ -1,7 +1,7 @@
 // Hộp xác nhận tạo phiếu XK từ máy tính BOM (S13, V2-14-4): liệt kê phiếu sẽ tạo
 // (vật tư × số lượng × việc gắn) + số vật tư thiếu sẽ vào Cần mua + cảnh báo % chung
-// (nếu đã nhập) — [Hủy] [Tạo phiếu], focus mặc định ở Hủy, Esc = Hủy (nhờ IsCancel,
-// như BaselineConfirmDialog N10).
+// (nếu đã nhập) — J11 (V2-15): nút chính trước, nút phụ/hủy sau: [Tạo phiếu] [Hủy].
+// Focus mặc định ở Hủy, Esc = Hủy (nhờ IsCancel, như BaselineConfirmDialog N10).
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -57,16 +57,16 @@ public sealed class QuickCalcConfirmDialog : Window
             {
                 Text = $"Áp dụng {commonWastePercent.Value:0.##}% hao hụt cho tất cả dòng BOM của báo giá này rồi mới tạo phiếu.",
                 FontSize = 14,
-                Foreground = (SolidColorBrush)Application.Current.Resources["Yellow"],
+                Foreground = (SolidColorBrush)Application.Current.Resources["YellowText"],
                 Margin = new Thickness(0, 12, 0, 0),
                 TextWrapping = TextWrapping.Wrap,
             });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 24, 0, 0) };
+        var confirm = ViewHelper.ActionButton("Tạo phiếu", () => DialogResult = true, primary: true);
+        buttons.Children.Add(confirm);
         var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], IsCancel = true };
         cancel.Click += (_, _) => DialogResult = false;
-        var confirm = ViewHelper.ActionButton("Tạo phiếu", () => DialogResult = true, primary: true);
         buttons.Children.Add(cancel);
-        buttons.Children.Add(confirm);
         stack.Children.Add(buttons);
         Content = stack;
         FocusManager.SetFocusedElement(this, cancel);

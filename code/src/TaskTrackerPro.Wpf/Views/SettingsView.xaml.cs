@@ -1,4 +1,5 @@
-// S6 — Cài đặt & Sao lưu: chung / người dùng & quyền / cầu nối P3 (chưa nối) / sao lưu.
+// S6 — Cài đặt & Sao lưu: chung / giao diện (theme) / thông tin công ty /
+// người dùng & quyền / dữ liệu mẫu / sao lưu. P3 đã xóa (J14, V2-15 T5).
 // Không có cửa hàng, gói Pro, đăng nhập cloud, đồng bộ cloud ở V1.
 
 using System.IO;
@@ -43,9 +44,57 @@ public partial class SettingsView : UserControl, IRefreshable
         general.Children.Add(Info($"Ảnh nén tối đa: {s.MaxPhotoBytes / 1024} KB/ảnh (đã chốt ~500KB–1MB). Cảnh báo tổng ảnh/dự án khi vượt {s.ProjectPhotoWarnBytes / 1024 / 1024} MB."));
         general.Children.Add(Info($"Nhắc sao lưu khi chưa sao lưu {s.BackupWarnDays} ngày. Lần sao lưu cuối: " +
             (s.LastBackupAtUtc is null ? "chưa sao lưu lần nào" : s.LastBackupAtUtc.Value.ToString("dd/MM/yyyy HH:mm") + " UTC")));
+        // V2-15 (T5, §B2): thông tin Web thợ chuyển từ sidebar vào S6 (chỉ đọc).
+        // F5 (việc 104): đúng chữ spec — "Web thợ (LAN): http://localhost:8080 — đang chạy/dừng"
+        // theo trạng thái thật của listener (WebApi.IsRunning).
+        general.Children.Add(new TextBlock { Text = $"Web thợ (LAN): http://localhost:8080 — {(AppState.Web.IsRunning ? "đang chạy" : "dừng")}", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap });
+        // V2-15 T10 (§D5): ngưỡng tải Workload (S2) — nhóm "Chung" (quyết Giám đốc).
+        // Mặc định 3 việc/ngày; ô vượt ngưỡng nền vàng, vượt 1,5× ngưỡng nền đỏ.
+        general.Children.Add(Info("Ngưỡng tải Workload (S2): số việc đang làm tối đa mỗi ngày của 1 người."));
+        var thresholdRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        var thresholdBox = new TextBox { Text = s.WorkloadDailyThreshold.ToString(), Width = 80, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        thresholdRow.Children.Add(thresholdBox);
+        thresholdRow.Children.Add(new TextBlock { Text = "việc/ngày", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+        thresholdRow.Children.Add(ViewHelper.ActionButton("Lưu ngưỡng tải", () => ViewHelper.Run(() =>
+        {
+            if (!int.TryParse(thresholdBox.Text.Trim(), out var v) || v < 1 || v > 99)
+                throw new RuleException("Ngưỡng tải phải là số nguyên từ 1 đến 99.");
+            s.WorkloadDailyThreshold = v;
+            svc.SaveSettings(s);
+            AppState.MarkSaved();
+            MessageBox.Show($"Đã lưu ngưỡng tải: {v} việc/ngày.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+            Refresh();
+        })));
+        general.Children.Add(thresholdRow);
         Body.Children.Add(Card(general));
 
-        // 1b. V2: Thông tin công ty — in đầu báo giá/hợp đồng khi xuất PDF.
+        // 1b. V2-15 (T5): Giao diện — chọn theme Sáng/Tối (Q1: mặc định Sáng,
+        // áp dụng khi khởi động lại app) + 2 thẻ xem trước nhỏ (1 sáng + 1 tối).
+        var uiGroup = new StackPanel();
+        uiGroup.Children.Add(GroupTitle("Giao diện"));
+        var themeNow = ThemeSettings.GetTheme(AppState.Db);
+        var lightRadio = new RadioButton { Content = "Sáng", FontSize = 14, GroupName = "Theme", Margin = new Thickness(0, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
+        var darkRadio = new RadioButton { Content = "Tối", FontSize = 14, GroupName = "Theme", VerticalAlignment = VerticalAlignment.Center };
+        lightRadio.IsChecked = themeNow == ThemeSettings.Light;
+        darkRadio.IsChecked = themeNow == ThemeSettings.Dark;
+        lightRadio.Checked += (_, _) => { ThemeSettings.SetTheme(AppState.Db, ThemeSettings.Light); AppState.MarkSaved(); };
+        darkRadio.Checked += (_, _) => { ThemeSettings.SetTheme(AppState.Db, ThemeSettings.Dark); AppState.MarkSaved(); };
+        var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        themeRow.Children.Add(lightRadio);
+        themeRow.Children.Add(darkRadio);
+        uiGroup.Children.Add(themeRow);
+        uiGroup.Children.Add(new TextBlock { Text = "Đổi theme áp dụng khi khởi động lại app.", FontSize = 13, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap });
+        var previews = new StackPanel { Orientation = Orientation.Horizontal };
+        var lightPreview = ThemePreviewCard("Sáng", isDark: false);
+        var darkPreview = ThemePreviewCard("Tối", isDark: true);
+        lightPreview.MouseLeftButtonUp += (_, _) => lightRadio.IsChecked = true;
+        darkPreview.MouseLeftButtonUp += (_, _) => darkRadio.IsChecked = true;
+        previews.Children.Add(lightPreview);
+        previews.Children.Add(darkPreview);
+        uiGroup.Children.Add(previews);
+        Body.Children.Add(Card(uiGroup));
+
+        // 1c. V2: Thông tin công ty — in đầu báo giá/hợp đồng khi xuất PDF.
         // Trống thì PDF hiện "Chưa nhập thông tin công ty — vào Cài đặt", không tự bịa.
         var company = new StackPanel();
         company.Children.Add(GroupTitle("Thông tin công ty"));
@@ -91,40 +140,11 @@ public partial class SettingsView : UserControl, IRefreshable
         users.Children.Add(addRow);
         Body.Children.Add(Card(users));
 
-        // 3. Cầu nối ERP cũ (P3) — chưa nối ở V1, ghi rõ, không hiện như đã nối.
-        var bridge = new StackPanel();
-        bridge.Children.Add(GroupTitle("Cầu nối ERP cũ (P3)"));
-        bridge.Children.Add(Info("Trạng thái: Chưa nối — dùng độc lập. V1 chỉ xuất / nhập việc theo định dạng chung, không đồng bộ 2 chiều."));
-        var bridgeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        bridgeRow.Children.Add(ViewHelper.ActionButton("Xuất việc (JSON cầu nối)", () =>
-        {
-            var dlg = new SaveFileDialog { Filter = "JSON (*.json)|*.json", FileName = "tasktracker-bridge-export.json" };
-            if (dlg.ShowDialog() != true) return;
-            var (items, _) = svc.ListTasks(new TaskFilter { PageSize = 1000 });
-            BridgeExport.ExportTasks(svc, items, dlg.FileName);
-            MessageBox.Show("Đã xuất " + items.Count + " việc ra:\n" + dlg.FileName, "Cầu nối P3", MessageBoxButton.OK, MessageBoxImage.Information);
-        }));
-        // F4: nhập việc từ file JSON cầu nối (trước đây chỉ có xuất).
-        bridgeRow.Children.Add(ViewHelper.ActionButton("Nhập việc (JSON cầu nối)", () =>
-        {
-            var dlg = new OpenFileDialog { Filter = "JSON cầu nối (*.json)|*.json" };
-            if (dlg.ShowDialog() != true) return;
-            ViewHelper.Run(() =>
-            {
-                var (imported, skipped) = BridgeExport.ImportTasks(svc, dlg.FileName);
-                AppState.MarkSaved();
-                MessageBox.Show($"Đã nhập {imported} việc, bỏ qua {skipped} việc (đã có mã hoặc thiếu dữ liệu).", "Cầu nối P3", MessageBoxButton.OK, MessageBoxImage.Information);
-                AppState.Main.RefreshAll();
-            });
-        }));
-        bridge.Children.Add(bridgeRow);
-        Body.Children.Add(Card(bridge));
-
-        // 4. V1.1: Dữ liệu mẫu — chỉ Admin (Quản lý) thấy. Tạo/xóa duy nhất trên desktop WPF.
+        // 3. V1.1: Dữ liệu mẫu — chỉ Admin (Quản lý) thấy. Tạo/xóa duy nhất trên desktop WPF.
         if (svc.CurrentUser.Role == Role.QuanLy)
             Body.Children.Add(BuildSampleGroup());
 
-        // 5. Sao lưu / khôi phục
+        // 4. Sao lưu / khôi phục
         var backup = new StackPanel();
         backup.Children.Add(GroupTitle("Sao lưu / Khôi phục"));
         backup.Children.Add(Info("Sao lưu copy file DB + ghi rõ ngày giờ. Khôi phục sẽ GHI ĐÈ dữ liệu hiện tại — hỏi xác nhận trước."));
@@ -200,7 +220,7 @@ public partial class SettingsView : UserControl, IRefreshable
             body.Children.Add(new TextBlock
             {
                 Text = $"Đợt {batch.Code} · tạo lúc {batch.CreatedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm} · người tạo: {svc.UserName(batch.CreatedById)} · {batch.RootCount} bản ghi · Đang bật",
-                FontSize = 15,
+                FontSize = 14,
                 Margin = new Thickness(0, 0, 0, 4),
                 TextWrapping = TextWrapping.Wrap
             });
@@ -210,18 +230,13 @@ public partial class SettingsView : UserControl, IRefreshable
                 "Vật tư: 4 (Đề xuất 2 · Đã duyệt 1 · Thiếu 1)", "Ảnh mẫu: 9 (Trước 3 · Trong 3 · Sau 3)",
                 "Checklist: ~36 (3 bước/việc)", "Nghiệm thu: 4 (Duyệt 3 · Trả lại rồi gửi lại 1)"
             }));
+            // J3g (V2-15 T5): nút xóa chỉ dùng DangerTextButton (đỏ chỉ cho xóa/hủy).
             var deleteBtn = new Button
             {
                 Content = "Xóa toàn bộ dữ liệu mẫu",
                 Height = 48,
                 Margin = new Thickness(0, 8, 0, 0),
-                Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
-                Foreground = (SolidColorBrush)Application.Current.Resources["Red"],
-                BorderBrush = (SolidColorBrush)Application.Current.Resources["Red"],
-                BorderThickness = new Thickness(1),
-                FontSize = 15,
-                FontWeight = FontWeights.Bold,
-                Cursor = System.Windows.Input.Cursors.Hand
+                Style = (Style)Application.Current.Resources["DangerTextButton"]
             };
             deleteBtn.Click += (_, _) => DeleteSample_Click(batch);
             body.Children.Add(deleteBtn);
@@ -235,9 +250,9 @@ public partial class SettingsView : UserControl, IRefreshable
     private static StackPanel CountsTable(string title, IEnumerable<string> rows)
     {
         var table = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        table.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+        table.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
         foreach (var r in rows)
-            table.Children.Add(new TextBlock { Text = "• " + r, FontSize = 15, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 2), TextWrapping = TextWrapping.Wrap });
+            table.Children.Add(new TextBlock { Text = "• " + r, FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 2), TextWrapping = TextWrapping.Wrap });
         return table;
     }
 
@@ -320,8 +335,37 @@ public partial class SettingsView : UserControl, IRefreshable
         });
     }
 
+    /// <summary>V2-15 (T5): 1 thẻ xem trước theme — màu ghi cứng theo theme được xem trước
+    /// (không dùng resource theme hiện tại, để thẻ Tối vẫn tối khi app đang Sáng).</summary>
+    private static Border ThemePreviewCard(string name, bool isDark)
+    {
+        var titleColor = new SolidColorBrush(isDark ? Color.FromRgb(0xF9, 0xFA, 0xFB) : Color.FromRgb(0x11, 0x18, 0x27));
+        var subColor = new SolidColorBrush(isDark ? Color.FromRgb(0x9C, 0xA3, 0xAF) : Color.FromRgb(0x6B, 0x72, 0x80));
+        return new Border
+        {
+            Background = new SolidColorBrush(isDark ? Color.FromRgb(0x1E, 0x22, 0x2D) : Colors.White),
+            BorderBrush = new SolidColorBrush(isDark ? Color.FromRgb(0x37, 0x41, 0x51) : Color.FromRgb(0xD1, 0xD5, 0xDB)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12),
+            Margin = new Thickness(0, 0, 12, 0),
+            Width = 220,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = titleColor },
+                    new TextBlock { Text = "Lắp tủ bếp — TT-000001", FontSize = 14, Foreground = titleColor, Margin = new Thickness(0, 8, 0, 2), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = "Hạn 12/12/2026 · Checklist 75%", FontSize = 13, Foreground = subColor, TextWrapping = TextWrapping.Wrap }
+                }
+            }
+        };
+    }
+
     private static TextBlock GroupTitle(string t) => new() { Text = t, FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) };
-    private static TextBlock Info(string t) => new() { Text = t, FontSize = 15, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
+    // J6 (V2-15 T5): chữ thường 15px → 14px.
+    private static TextBlock Info(string t) => new() { Text = t, FontSize = 14, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"] };
 
     private static Border Card(StackPanel inner) => new()
     {

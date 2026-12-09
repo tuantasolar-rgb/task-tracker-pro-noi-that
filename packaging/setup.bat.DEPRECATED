@@ -1,0 +1,237 @@
+REM ============================================================
+REM NGUNG DUNG — DUONG BUILD-TREN-MAY CU DA LOI (NU1301).
+REM Bo cai moi build tren GitHub Actions + Inno Setup, xem
+REM packaging/TaskTrackerPro.iss va .github/workflows/build-installer.yml.
+REM File nay chi giu de doi chieu. KHONG chay, KHONG ship lai.
+REM ============================================================
+@echo off
+REM Task Tracker Pro Noi that - Setup v1.0.0
+REM Duoc goi tu bo cai dat CaiDat-TaskTrackerPro-v1.0.0.exe
+REM Build tren may Windows: dotnet publish WPF ve thu muc cai.
+REM File nay phai luu dang CRLF. Khong dung khoi ngoac don trong :log.
+setlocal EnableDelayedExpansion
+set "LOG=%TEMP%\ttpro_install.log"
+echo [%date% %time%] Bat dau cai dat > "%LOG%"
+title Task Tracker Pro - Dang cai dat...
+
+call :log "============================================================"
+call :log "  TASK TRACKER PRO NOI THAT - Cai dat tu dong"
+call :log "  Phien ban 1.0.0 - WPF + SQLite + Web tho cong 8080"
+call :log "============================================================"
+call :log ""
+
+REM Cat backslash cuoi cua %~dp0 ngay dau, neu khong moi duong dan truyen cho
+REM chuong trinh ngoai se bi bien thanh ky tu quote le
+set "SRCDIR=%~dp0"
+if "%SRCDIR:~-1%"=="\" set "SRCDIR=%SRCDIR:~0,-1%"
+set "APPDIR=%USERPROFILE%\TaskTrackerPro"
+set "VER="
+if exist "%SRCDIR%\version.txt" set /p VER=<"%SRCDIR%\version.txt"
+if "%VER%"=="" set "VER=1.0.0"
+
+REM ---------- 0. Kiem tra goi cai dat giai nen day du ----------
+if not exist "%SRCDIR%\code\TaskTrackerPro.sln" goto :missing_sln
+if not exist "%SRCDIR%\code\src\TaskTrackerPro.Wpf\TaskTrackerPro.Wpf.csproj" goto :missing_csproj
+if not exist "%SRCDIR%\code\src\TaskTrackerPro.Wpf\app.ico" goto :missing_icon
+if not exist "%SRCDIR%\TaskTrackerPro.bat" goto :missing_bat
+if not exist "%SRCDIR%\uninstall.bat" goto :missing_uninst
+if not exist "%SRCDIR%\create_shortcuts.ps1" goto :missing_ps1
+if not exist "%SRCDIR%\nuget\microsoft.data.sqlite.8.0.11.nupkg" goto :missing_nuget
+call :log "[OK] Goi cai dat day du."
+goto :check_winget
+:missing_sln
+call :log "[LOI] Goi cai dat thieu file code\TaskTrackerPro.sln."
+goto :fail_missing
+:missing_csproj
+call :log "[LOI] Goi cai dat thieu file WPF csproj."
+goto :fail_missing
+:missing_icon
+call :log "[LOI] Goi cai dat thieu file app.ico."
+goto :fail_missing
+:missing_bat
+call :log "[LOI] Goi cai dat thieu file TaskTrackerPro.bat."
+goto :fail_missing
+:missing_uninst
+call :log "[LOI] Goi cai dat thieu file uninstall.bat."
+goto :fail_missing
+:missing_ps1
+call :log "[LOI] Goi cai dat thieu file create_shortcuts.ps1."
+goto :fail_missing
+:missing_nuget
+call :log "[LOI] Goi cai dat thieu goi NuGet sqlite."
+goto :fail_missing
+:fail_missing
+call :log "Hay tai lai file CaiDat-TaskTrackerPro-v1.0.0.exe."
+call :log "Thu muc giai nen:"
+call :log %SRCDIR%
+goto :fail
+
+REM ---------- 1. winget + .NET 8 SDK ----------
+:check_winget
+where winget >nul 2>nul
+if %errorlevel% neq 0 goto :no_winget
+call :log "[OK] Da co winget."
+goto :check_sdk
+:no_winget
+call :log "[LOI] May chua co winget."
+call :log "Hay mo Microsoft Store, tim App Installer, cai dat xong chay lai."
+goto :fail
+:check_sdk
+where dotnet >nul 2>nul
+if %errorlevel% neq 0 goto :install_sdk
+dotnet --list-sdks 2>nul | findstr /r "^8\." >nul
+if %errorlevel% equ 0 goto :sdk_ok
+goto :install_sdk
+:install_sdk
+call :log "[1/5] Dang cai .NET 8 SDK, co the mat vai phut..."
+call :log "Can mang. Neu hoi quyen admin thi bam Yes."
+winget install -e --id Microsoft.DotNet.SDK.8 --silent --accept-package-agreements --accept-source-agreements >> "%LOG%" 2>&1
+if %errorlevel% neq 0 goto :sdk_fail
+set "PATH=%PATH%;C:\Program Files\dotnet"
+for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul ^| findstr "REG_"') do set "PATH=!PATH!;%%b"
+where dotnet >nul 2>nul
+if %errorlevel% neq 0 goto :sdk_fail
+dotnet --list-sdks 2>nul | findstr /r "^8\." >nul
+if %errorlevel% neq 0 goto :sdk_fail
+goto :sdk_ok
+:sdk_fail
+call :log "[LOI] Cai .NET 8 SDK that bai. Xem log chi tiet."
+call :log "Thu cai tay: winget install Microsoft.DotNet.SDK.8"
+goto :fail
+:sdk_ok
+call :log "[OK] .NET 8 SDK da san sang."
+
+REM ---------- 2. Tat app cu neu dang chay ----------
+:stop_old
+tasklist /FI "IMAGENAME eq TaskTrackerPro.exe" /NH 2>nul | findstr /i /c:"TaskTrackerPro.exe" >nul
+if %errorlevel% neq 0 goto :publish
+call :log "Phat hien app dang chay - se tat de cai de."
+taskkill /F /IM TaskTrackerPro.exe >> "%LOG%" 2>&1
+timeout /t 5 /nobreak >nul
+tasklist /FI "IMAGENAME eq TaskTrackerPro.exe" /NH 2>nul | findstr /i /c:"TaskTrackerPro.exe" >nul
+if %errorlevel% equ 0 goto :still_running
+call :log "[OK] Da tat app cu."
+goto :publish
+:still_running
+call :log "[LOI] Khong tat duoc app dang chay."
+call :log "Hay tat Task Tracker Pro roi chay lai bo cai dat."
+call :log "Neu khong thay cua so app, mo Task Manager, tim TaskTrackerPro.exe roi End task."
+goto :fail
+
+REM ---------- 3. Build tren may: dotnet publish ----------
+:publish
+call :log "[2/5] Dang build ung dung, co the mat vai phut..."
+if exist "%APPDIR%\app.new" rmdir /s /q "%APPDIR%\app.new" >> "%LOG%" 2>&1
+if not exist "%APPDIR%" mkdir "%APPDIR%" >> "%LOG%" 2>&1
+dotnet publish "%SRCDIR%\code\src\TaskTrackerPro.Wpf\TaskTrackerPro.Wpf.csproj" -c Release -r win-x64 --self-contained true --source "%SRCDIR%\nuget" --source https://api.nuget.org/v3/index.json -o "%APPDIR%\app.new" >> "%LOG%" 2>&1
+if %errorlevel% neq 0 goto :publish_fail
+if not exist "%APPDIR%\app.new\TaskTrackerPro.exe" goto :publish_fail
+call :log "[OK] Build xong."
+goto :swap
+:publish_fail
+call :log "[LOI] Build that bai. Xem log chi tiet."
+call :log "Kiem tra mang roi chay lai. Neu van loi, gui file log cho doi ho tro."
+goto :fail
+
+REM ---------- 4. Doi thu muc app, co rollback ----------
+:swap
+if exist "%APPDIR%\app.old" rmdir /s /q "%APPDIR%\app.old" >> "%LOG%" 2>&1
+if not exist "%APPDIR%\app" goto :do_rename_new
+ren "%APPDIR%\app" "app.old" >> "%LOG%" 2>&1
+if %errorlevel% neq 0 goto :swap_fail
+:do_rename_new
+ren "%APPDIR%\app.new" "app" >> "%LOG%" 2>&1
+if %errorlevel% neq 0 goto :swap_fail
+call :log "[OK] Da chep vao thu muc cai dat."
+goto :copy_helpers
+:swap_fail
+call :log "[LOI] Khong doi duoc thu muc app. Co the app cu van dang chay."
+if exist "%APPDIR%\app.old" ren "%APPDIR%\app.old" "app" >> "%LOG%" 2>&1
+goto :fail
+
+REM ---------- 5. Chep file chay, file go cai dat, huong dan ----------
+:copy_helpers
+copy /y "%SRCDIR%\TaskTrackerPro.bat" "%APPDIR%\TaskTrackerPro.bat" >> "%LOG%" 2>&1
+copy /y "%SRCDIR%\uninstall.bat" "%APPDIR%\uninstall.bat" >> "%LOG%" 2>&1
+copy /y "%SRCDIR%\HUONG-DAN.md" "%APPDIR%\HUONG-DAN.md" >> "%LOG%" 2>&1
+call :log "[OK] Da chep file chay va file go cai dat."
+goto :selfcheck
+
+REM ---------- 6. Tu kiem tra ban vua build ----------
+:selfcheck
+call :log "[3/5] Dang tu kiem tra ban vua build..."
+if exist "%TEMP%\ttpro_selfcheck.log" del "%TEMP%\ttpro_selfcheck.log" >> "%LOG%" 2>&1
+"%APPDIR%\app\TaskTrackerPro.exe" --selfcheck >> "%LOG%" 2>&1
+set "SC=%errorlevel%"
+if not "%SC%"=="0" goto :selfcheck_rollback
+findstr /c:"SELFCHECK OK" "%TEMP%\ttpro_selfcheck.log" >nul
+if %errorlevel% neq 0 goto :selfcheck_rollback
+call :log "[OK] Tu kiem tra dat: mo duoc DB, Web 8080 mo duoc."
+if exist "%APPDIR%\app.old" rmdir /s /q "%APPDIR%\app.old" >> "%LOG%" 2>&1
+goto :shortcuts
+:selfcheck_rollback
+call :log "[LOI] Tu kiem tra that bai. Dang khoi phuc ban cu..."
+if exist "%APPDIR%\app" rmdir /s /q "%APPDIR%\app" >> "%LOG%" 2>&1
+if exist "%APPDIR%\app.old" ren "%APPDIR%\app.old" "app" >> "%LOG%" 2>&1
+call :log "Cai dat that bai o buoc tu kiem tra. Ban cu da duoc khoi phuc neu co."
+goto :fail
+
+REM ---------- 7. Shortcut Desktop + Start Menu ----------
+:shortcuts
+call :log "[4/5] Dang tao shortcut..."
+if not exist "%SRCDIR%\create_shortcuts.ps1" goto :no_ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SRCDIR%\create_shortcuts.ps1" -AppDir "%APPDIR%" > "%TEMP%\ttpro_shortcuts.txt" 2>&1
+set "PSCODE=%errorlevel%"
+echo PowerShell exit code: %PSCODE% >> "%LOG%"
+type "%TEMP%\ttpro_shortcuts.txt" >> "%LOG%" 2>&1
+type "%TEMP%\ttpro_shortcuts.txt"
+goto :reg_uninstall
+:no_ps1
+call :log "[CANH BAO] Thieu file create_shortcuts.ps1, bo qua tao shortcut."
+goto :reg_uninstall
+
+REM ---------- 8. Dang ky go cai dat ----------
+:reg_uninstall
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskTrackerPro" /v DisplayName /t REG_SZ /d "Task Tracker Pro" /f >> "%LOG%" 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskTrackerPro" /v DisplayVersion /t REG_SZ /d "%VER%" /f >> "%LOG%" 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskTrackerPro" /v Publisher /t REG_SZ /d "Task Tracker Pro" /f >> "%LOG%" 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskTrackerPro" /v InstallLocation /t REG_SZ /d "%APPDIR%" /f >> "%LOG%" 2>&1
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\TaskTrackerPro" /v UninstallString /t REG_SZ /d "%APPDIR%\uninstall.bat" /f >> "%LOG%" 2>&1
+call :log "[OK] Da dang ky go cai dat."
+goto :launch
+
+REM ---------- 9. Tu mo app ----------
+:launch
+call :log "[5/5] Dang mo Task Tracker Pro..."
+call :log ""
+call :log "============================================================"
+call :log "  CAI DAT HOAN TAT - Task Tracker Pro 1.0.0"
+call :log "  Thu muc cai dat:"
+call :log "%APPDIR%"
+call :log "  Du lieu:"
+call :log "%LOCALAPPDATA%\TaskTrackerPro"
+call :log "  Web tho: http://localhost:8080"
+call :log "============================================================"
+start "" "%APPDIR%\app\TaskTrackerPro.exe"
+call :log "Neu app khong tu mo, nhan dup Task Tracker Pro.bat."
+call :log "Log cai dat chi tiet:"
+call :log "%LOG%"
+pause
+exit /b 0
+
+:fail
+call :log ""
+call :log "CAI DAT THAT BAI. Xem log chi tiet:"
+call :log "%LOG%"
+pause
+exit /b 1
+
+:log
+if "%~1"=="" goto :logempty
+echo %*
+echo %* >> "%LOG%"
+exit /b
+:logempty
+echo.
+echo. >> "%LOG%"
+exit /b

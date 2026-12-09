@@ -38,31 +38,88 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
         }
         var project = svc.GetProject(_projectId.Value)!;
         var stats = svc.GetProjectStats(_projectId.Value);
+        // V2-15 (T5, U-S4-1): dòng phụ ngữ cảnh cho 4 thẻ số (13px TextSub, §C S4).
+        var (tasks, _) = svc.ListTasks(new TaskFilter { ProjectId = _projectId.Value, PageSize = 1000 });
+        // Sửa sau code-review (vòng việc 98, §C S4): mẫu số của % thực tế theo BĐ5 —
+        // tổng việc KHÔNG tính Hủy (cùng mẫu số với stats.Percent).
+        var denom = tasks.Count(t => t.Status != WorkTaskStatus.Huy);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var overdueTasks = tasks.Where(t => t.IsOverdue).ToList();
+        var waitingTasks = tasks.Where(t => t.Status == WorkTaskStatus.ChoNghiemThu).ToList();
+        // "Mã dưới định mức": đếm dòng vật tư trạng thái Thiếu trong toàn dự án.
+        var shortageCodes = tasks.Sum(t => svc.ListMaterials(t.Id).Count(m => m.Status == MaterialStatus.Thieu));
+        var weekStart = TaskService.WeekStart(today);
+        var weekTasks = tasks.Count(t => t.DueDate >= weekStart && t.DueDate <= weekStart.AddDays(6));
+        var overdueSub = stats.Overdue > 0
+            ? $"Việc quá hạn lâu nhất {overdueTasks.Max(t => today.DayNumber - t.DueDate.DayNumber)} ngày"
+            : "Không có việc quá hạn";
+        // "Chờ lâu nhất": chưa lưu thời điểm gửi nghiệm thu nên tính theo hạn —
+        // số ngày đã quá hạn của việc chờ lâu nhất (0 nếu chưa quá hạn).
+        var waitingSub = stats.Waiting > 0
+            ? $"Chờ lâu nhất {waitingTasks.Max(t => Math.Max(0, today.DayNumber - t.DueDate.DayNumber))} ngày"
+            : "Không có việc chờ nghiệm thu";
+        var shortageSub = stats.MaterialShortage > 0 ? $"{shortageCodes} mã dưới định mức" : "Không có vật tư thiếu";
+        var doneWeekSub = $"Trong {weekTasks} việc của tuần";
         // V1.1: chip MẪU cạnh tên dự án mẫu.
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
         titleRow.Children.Add(new TextBlock { Text = project.Name, FontSize = 20, FontWeight = FontWeights.Bold });
         if (project.IsSample) titleRow.Children.Add(ViewHelper.SampleChip());
         Body.Children.Add(titleRow);
-        Body.Children.Add(new TextBlock { Text = $"Khách hàng: {project.Customer} · Địa chỉ: {project.Address} · Người phụ trách: {project.Manager}", FontSize = 15, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap });
-        Body.Children.Add(new ProgressBar { Height = 6, Value = stats.Percent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 4) });
-        Body.Children.Add(new TextBlock { Text = $"Tiến độ tổng: {stats.Percent}% ({stats.Done}/{stats.Total} việc hoàn thành)", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 16) });
+        Body.Children.Add(new TextBlock { Text = $"Khách hàng: {project.Customer} · Địa chỉ: {project.Address} · Người phụ trách: {project.Manager}", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 4, 0, 12), TextWrapping = TextWrapping.Wrap });
+        // V2-15 T9 (§D2, U-S4-1): thanh tiến độ tổng có vạch kế hoạch (cùng hàm %
+        // kế hoạch dùng chung với BĐ5 — GanttService.ProjectPlannedPercent) +
+        // dòng "% kế hoạch" 13px TextSub + cờ "Trễ" khi thực tế thấp hơn kế hoạch
+        // trên 10pp. Vạch đặt bằng 2 cột star (kế hoạch / còn lại) nên không cần
+        // đo chiều rộng thật của thanh.
+        var planned = AppState.Gantt.ProjectPlannedPercent(_projectId.Value);
+        var barGrid = new Grid { Height = 14, Margin = new Thickness(0, 0, 0, 4) };
+        var totalBar = new ProgressBar { Height = 10, VerticalAlignment = VerticalAlignment.Center, Value = stats.Percent, Maximum = 100, Foreground = (SolidColorBrush)Application.Current.Resources["Cyan"], Background = (SolidColorBrush)Application.Current.Resources["CardBorder"], BorderThickness = new Thickness(0) };
+        barGrid.Children.Add(totalBar);
+        if (planned is not null)
+        {
+            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(planned.Value, GridUnitType.Star) });
+            barGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100 - planned.Value, GridUnitType.Star) });
+            Grid.SetColumnSpan(totalBar, 2);
+            var marker = new Border { Width = 2, Height = 14, Background = (SolidColorBrush)Application.Current.Resources["TextMain"], HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(marker, 0);
+            barGrid.Children.Add(marker);
+        }
+        Body.Children.Add(barGrid);
+        var progressLine = new TextBlock { FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 16) };
+        progressLine.Inlines.Add(new Run($"Tiến độ tổng: {stats.Percent}% ({stats.Done}/{denom} việc hoàn thành)"));
+        if (planned is null)
+        {
+            progressLine.Inlines.Add(new Run(" · Chưa chốt kế hoạch.") { FontSize = 13 });
+        }
+        else
+        {
+            progressLine.Inlines.Add(new Run($" · Kế hoạch {planned.Value}%") { FontSize = 13 });
+            if (GanttService.FlagOf(stats.Percent, planned.Value) == GanttFlag.Late)
+                progressLine.Inlines.Add(new Run(" · Trễ") { FontSize = 13, FontWeight = FontWeights.Bold, Foreground = (SolidColorBrush)Application.Current.Resources["RedText"] });
+        }
+        Body.Children.Add(progressLine);
 
         var grid = new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, 0, 16) };
-        grid.Children.Add(StatCard("Việc quá hạn", stats.Overdue.ToString(), (SolidColorBrush)Application.Current.Resources["Red"]));
-        grid.Children.Add(StatCard("Chờ nghiệm thu", stats.Waiting.ToString(), (SolidColorBrush)Application.Current.Resources["Yellow"]));
-        grid.Children.Add(StatCard("Vật tư thiếu", stats.MaterialShortage.ToString(), (SolidColorBrush)Application.Current.Resources["Yellow"]));
-        grid.Children.Add(StatCard("Hoàn thành tuần này", stats.DoneThisWeek.ToString(), (SolidColorBrush)Application.Current.Resources["Green"]));
+        grid.Children.Add(StatCard("Việc quá hạn", stats.Overdue.ToString(), (SolidColorBrush)Application.Current.Resources["RedText"], overdueSub));
+        grid.Children.Add(StatCard("Chờ nghiệm thu", stats.Waiting.ToString(), (SolidColorBrush)Application.Current.Resources["YellowText"], waitingSub));
+        grid.Children.Add(StatCard("Vật tư thiếu", stats.MaterialShortage.ToString(), (SolidColorBrush)Application.Current.Resources["YellowText"], shortageSub));
+        grid.Children.Add(StatCard("Hoàn thành tuần này", stats.DoneThisWeek.ToString(), (SolidColorBrush)Application.Current.Resources["GreenText"], doneWeekSub));
         Body.Children.Add(grid);
 
-        var (tasks, _) = svc.ListTasks(new TaskFilter { ProjectId = _projectId.Value, PageSize = 1000 });
-        var stuck = tasks.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy))
-            .OrderBy(t => t.DueDate).Take(10).ToList();
-        Body.Children.Add(new TextBlock { Text = "Việc đang tắc (10 việc đầu):", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
-        foreach (var t in stuck)
-            Body.Children.Add(ViewHelper.TaskRow(t, svc, onOpen: x => AppState.Main.Show("Detail", x.Id)));
+        // V2-15 (T5): không việc → "Chưa có việc nào."; không việc quá hạn → ẩn khối.
+        if (tasks.Count == 0)
+        {
+            Body.Children.Add(new TextBlock { Text = "Chưa có việc nào.", FontSize = 14, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], Margin = new Thickness(0, 0, 0, 8) });
+        }
+        else if (overdueTasks.Count > 0)
+        {
+            Body.Children.Add(new TextBlock { Text = "Việc quá hạn (10 việc đầu):", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+            foreach (var t in overdueTasks.OrderBy(t => t.DueDate).Take(10))
+                Body.Children.Add(ViewHelper.TaskRow(t, svc, onOpen: x => AppState.Main.Show("Detail", x.Id)));
+        }
     }
 
-    private static Border StatCard(string label, string value, SolidColorBrush color) => new()
+    private static Border StatCard(string label, string value, SolidColorBrush color, string sub) => new()
     {
         Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
         BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
@@ -75,7 +132,8 @@ public partial class ProjectOverviewView : UserControl, IRefreshable
             Children =
             {
                 new TextBlock { Text = label, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center },
-                new TextBlock { Text = value, Foreground = color, FontSize = 36, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center }
+                new TextBlock { Text = value, Foreground = color, FontSize = 36, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center },
+                new TextBlock { Text = sub, Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"], FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }
             }
         }
     };

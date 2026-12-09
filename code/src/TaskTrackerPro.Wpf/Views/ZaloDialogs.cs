@@ -4,6 +4,7 @@
 // (do ZaloService.CreateGroup làm trong 1 transaction).
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using TaskTrackerPro.Core;
 
@@ -281,11 +282,104 @@ public sealed class EditTemplateDialog : Window
     }
 }
 
-/// <summary>Hộp soạn báo cáo tiến độ (S16, V2-14-2, T4): chọn nhóm (ComboBox,
-/// mặc định nhóm đang mở) + ô nội dung ĐÃ ĐIỀN SẴN báo cáo sinh từ việc thật của
-/// công trình đó. Đổi nhóm thì điền lại nội dung theo nhóm mới. "Lưu vào nhóm"
-/// lưu tin vào khung chat (Kind = Báo cáo tiến độ, State = Đã soạn) + 1 dòng
-/// ReminderLog rồi đóng hộp; Hub hiện dòng xanh "Đã soạn báo cáo vào nhóm…".</summary>
+/// <summary>Hộp xem trước báo cáo tiến độ (S16, V2-15, T11 — D3): khung giả điện
+/// thoại rộng 320px + bong bóng chứa ĐÚNG nội dung báo cáo (13px) + tên người gửi.
+/// Nút theo J11 (§A5): nút chính trước — [Sao chép để gửi] sao chép nội dung vào
+/// clipboard rồi đóng (trả true để hộp soạn lưu Draft); [Sửa lại] quay về hộp soạn,
+/// giữ nguyên nội dung. Focus mặc định ở "Sửa lại", Esc = Sửa lại (mẫu J11 như
+/// BaselineConfirmDialog).</summary>
+public sealed class PreviewReportDialog : Window
+{
+    private readonly string _text;
+
+    public PreviewReportDialog(string senderName, string text)
+    {
+        _text = text;
+        Title = "Xem trước báo cáo";
+        Width = 420; Height = 640; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = (SolidColorBrush)Application.Current.Resources["AppBg"];
+        var stack = new StackPanel { Margin = new Thickness(24) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = "Khách sẽ nhận đúng tin nhắn này trong Zalo — kiểm tra rồi sao chép để gửi.",
+            FontSize = 13,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 16),
+        });
+        // Khung giả điện thoại 320px.
+        var phoneBody = new StackPanel();
+        phoneBody.Children.Add(new TextBlock
+        {
+            Text = senderName,
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Margin = new Thickness(0, 0, 0, 8),
+        });
+        phoneBody.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(0x7C, 0x3A, 0xED)),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12),
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 13,
+                Foreground = Brushes.White,
+                TextWrapping = TextWrapping.Wrap,
+            },
+        });
+        stack.Children.Add(new Border
+        {
+            Width = 320,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Background = (SolidColorBrush)Application.Current.Resources["CardBg"],
+            BorderBrush = (SolidColorBrush)Application.Current.Resources["CardBorder"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(24),
+            Padding = new Thickness(16),
+            Child = phoneBody,
+        });
+        stack.Children.Add(new TextBlock
+        {
+            Text = "Sau khi sao chép, tin được lưu vào khung chat dạng Đã soạn — bấm \"Đánh dấu đã gửi\" sau khi đã gửi bằng Zalo.",
+            FontSize = 13,
+            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 16, 0, 16),
+        });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        // J11: nút chính trước, nút phụ sau.
+        buttons.Children.Add(ViewHelper.ActionButton("Sao chép để gửi", Copy, primary: true));
+        var edit = new Button { Content = "Sửa lại", Style = (Style)Application.Current.Resources["SecondaryButton"], IsCancel = true };
+        edit.Click += (_, _) => DialogResult = false;
+        buttons.Children.Add(edit);
+        stack.Children.Add(buttons);
+        Content = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        FocusManager.SetFocusedElement(this, edit);
+    }
+
+    private void Copy()
+    {
+        try
+        {
+            Clipboard.SetText(_text);
+            DialogResult = true;
+        }
+        catch
+        {
+            MessageBox.Show("Không sao chép được — thử lại.", "Xem trước báo cáo", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+}
+
+/// <summary>Hộp soạn báo cáo tiến độ (S16, V2-14-2, T4; luồng D3 sửa ở V2-15,
+/// T11): chọn nhóm (ComboBox, mặc định nhóm đang mở) + ô nội dung ĐÃ ĐIỀN SẴN báo
+/// cáo sinh từ việc thật của công trình đó. Đổi nhóm thì điền lại nội dung theo
+/// nhóm mới. "Xem trước" mở hộp xem trước thay cho lưu thẳng; chỉ sau khi bấm
+/// [Sao chép để gửi] trong hộp xem trước thì tin mới được lưu vào khung chat
+/// (Kind = Báo cáo tiến độ, State = Đã soạn) + 1 dòng ReminderLog rồi đóng hộp;
+/// [Sửa lại] quay về hộp soạn với nội dung giữ nguyên.</summary>
 public sealed class ProgressReportDialog : Window
 {
     public long? SavedGroupId { get; private set; }
@@ -319,12 +413,13 @@ public sealed class ProgressReportDialog : Window
         };
         stack.Children.Add(_textBox);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        // D3 (V2-15) + J11: nút chính trước — [Xem trước] mở hộp xem trước thay cho lưu thẳng.
+        var preview = ViewHelper.ActionButton("Xem trước", Preview, primary: true);
+        preview.IsDefault = true;
+        buttons.Children.Add(preview);
         var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], IsCancel = true };
         cancel.Click += (_, _) => DialogResult = false;
         buttons.Children.Add(cancel);
-        var save = ViewHelper.ActionButton("Lưu vào nhóm", Save, primary: true);
-        save.IsDefault = true;
-        buttons.Children.Add(save);
         stack.Children.Add(buttons);
         Content = stack;
         Refill();
@@ -340,15 +435,26 @@ public sealed class ProgressReportDialog : Window
         _textBox.Text = id is null ? "" : AppState.Zalo.BuildProgressReport(id.Value);
     }
 
-    private void Save()
+    /// <summary>D3: mở hộp xem trước với nội dung đang soạn. [Sao chép để gửi]
+    /// trong hộp xem trước → sao chép xong mới lưu tin vào khung chat dạng Draft
+    /// (để "Đánh dấu đã gửi" có đối tượng) rồi đóng hộp soạn. [Sửa lại] → ở lại
+    /// hộp soạn, nội dung giữ nguyên.</summary>
+    private void Preview()
     {
         var id = SelectedGroupId;
         if (id is null) return;
-        ViewHelper.Run(() =>
+        if (string.IsNullOrWhiteSpace(_textBox.Text))
         {
-            AppState.Zalo.SaveProgressReport(id.Value, _textBox.Text);
-            SavedGroupId = id;
-            DialogResult = true;
-        });
+            MessageBox.Show("Nội dung báo cáo không được để trống.", "Soạn Báo Cáo Tiến Độ", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var dlg = new PreviewReportDialog(AppState.Tasks.CurrentUser.Name, _textBox.Text) { Owner = this };
+        if (dlg.ShowDialog() == true)
+            ViewHelper.Run(() =>
+            {
+                AppState.Zalo.SaveProgressReport(id.Value, _textBox.Text);
+                SavedGroupId = id;
+                DialogResult = true;
+            });
     }
 }

@@ -59,7 +59,7 @@ public sealed class SlipDetailDialog : Window
         stack.Children.Add(new TextBlock
         {
             Text = $"{label}: {value}",
-            FontSize = 15,
+            FontSize = 14,
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap
         });

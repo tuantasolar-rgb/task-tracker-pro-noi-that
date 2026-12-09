@@ -35,25 +35,16 @@
       <Button x:Name="PipelineModeButton" Content="Pipeline" Style="{StaticResource SecondaryButton}" Click="PipelineMode_Click"/>
     </StackPanel>
 
-    <!-- Hàng lọc 1 hàng: trạng thái · tìm theo mã/khách/công trình · khoảng ngày · Xóa bộ lọc -->
-    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
-      <TextBlock Text="Trạng thái:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="StatusFilter" Width="170" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Tìm:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <TextBox x:Name="SearchBox" Width="260" Margin="0,0,12,0" TextChanged="Filter_Changed"/>
-      <!-- N5 (V2-13): lọc khoảng ngày theo ngày báo giá — như FromPicker/ToPicker của S7 -->
-      <TextBlock Text="Từ ngày:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <DatePicker x:Name="FromPicker" Width="150" Margin="0,0,12,0" SelectedDateChanged="Filter_Changed"/>
-      <TextBlock Text="Đến ngày:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <DatePicker x:Name="ToPicker" Width="150" Margin="0,0,12,0" SelectedDateChanged="Filter_Changed"/>
-      <Button Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" Click="ClearFilter_Click"/>
-    </StackPanel>
+    <!-- Hàng lọc: mẫu chung §A6 (ViewHelper.FilterRow) — dựng trong code-behind,
+         ô tìm 220px · dropdown 200px · DatePicker 150px · nút "Xóa bộ lọc" TextButton. -->
+    <ContentControl x:Name="FilterRowHost" Grid.Row="3" Margin="0,0,0,8"/>
 
     <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
       <StackPanel>
         <!-- Trạng thái trống -->
         <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,24,0,0">
           <TextBlock x:Name="EmptyText" Text="Chưa có báo giá nào." FontSize="16" Foreground="{StaticResource TextSub}"/>
+          <Button x:Name="EmptyCreateButton" Content="+ Tạo báo giá" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" Click="Create_Click"/>
           <Button x:Name="EmptyClearButton" Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" Click="ClearFilter_Click"/>
         </StackPanel>
         <StackPanel x:Name="ContentPanel"/>

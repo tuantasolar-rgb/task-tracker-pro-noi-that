@@ -22,19 +22,37 @@ public partial class InventoryView : UserControl, IRefreshable
     private long? _checkTaskId;
     private bool _needsCollapsed;
 
+    // V2-15 T2: ô lọc dựng trong code (không còn trong XAML) để dùng mẫu hàng lọc
+    // chung ViewHelper.FilterRow (§A6) — ô tìm 220px · dropdown 200px.
+    private readonly TextBox _searchBox = new() { Width = ViewHelper.FilterSearchWidth };
+    private readonly ComboBox _groupFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly ComboBox _statusFilter = new() { Width = ViewHelper.FilterComboWidth };
+    private readonly TextBlock _resultCountText = new();
+
     public InventoryView()
     {
         InitializeComponent();
-        GroupFilter.Items.Add(new ComboBoxItem { Content = "Tất cả nhóm", Tag = null });
+        _searchBox.TextChanged += Filter_Changed;
+        _groupFilter.SelectionChanged += Filter_Changed;
+        _statusFilter.SelectionChanged += Filter_Changed;
+        var clearButton = new Button { Content = "Xóa bộ lọc" };
+        clearButton.Click += ClearFilter_Click;
+        FilterRowHost.Content = ViewHelper.FilterRow(new UIElement[]
+        {
+            ViewHelper.FilterLabel("Tìm:"), _searchBox,
+            ViewHelper.FilterLabel("Nhóm:"), _groupFilter,
+            ViewHelper.FilterLabel("Trạng thái:"), _statusFilter,
+        }, clearButton, _resultCountText);
+        _groupFilter.Items.Add(new ComboBoxItem { Content = "Tất cả nhóm", Tag = null });
         foreach (MaterialGroup g in Enum.GetValues<MaterialGroup>())
-            GroupFilter.Items.Add(new ComboBoxItem { Content = MaterialGroupNames.NameOf(g), Tag = g });
-        StatusFilter.Items.Add(new ComboBoxItem { Content = "Tất cả trạng thái", Tag = null });
-        StatusFilter.Items.Add(new ComboBoxItem { Content = "Tồn thấp", Tag = StockStatus.TonThap });
-        StatusFilter.Items.Add(new ComboBoxItem { Content = "Nguy cấp", Tag = StockStatus.NguyCap });
-        StatusFilter.Items.Add(new ComboBoxItem { Content = "Hết hàng", Tag = StockStatus.HetHang });
-        StatusFilter.Items.Add(new ComboBoxItem { Content = "Đủ", Tag = StockStatus.Du });
-        GroupFilter.SelectedIndex = 0;
-        StatusFilter.SelectedIndex = 0;
+            _groupFilter.Items.Add(new ComboBoxItem { Content = MaterialGroupNames.NameOf(g), Tag = g });
+        _statusFilter.Items.Add(new ComboBoxItem { Content = "Tất cả trạng thái", Tag = null });
+        _statusFilter.Items.Add(new ComboBoxItem { Content = "Tồn thấp", Tag = StockStatus.TonThap });
+        _statusFilter.Items.Add(new ComboBoxItem { Content = "Nguy cấp", Tag = StockStatus.NguyCap });
+        _statusFilter.Items.Add(new ComboBoxItem { Content = "Hết hàng", Tag = StockStatus.HetHang });
+        _statusFilter.Items.Add(new ComboBoxItem { Content = "Đủ", Tag = StockStatus.Du });
+        _groupFilter.SelectedIndex = 0;
+        _statusFilter.SelectedIndex = 0;
     }
 
     public void Refresh()
@@ -45,22 +63,23 @@ public partial class InventoryView : UserControl, IRefreshable
 
         var filter = new MaterialFilter
         {
-            Search = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text,
-            Group = (GroupFilter.SelectedItem as ComboBoxItem)?.Tag as MaterialGroup?,
-            Status = (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as StockStatus?,
+            Search = string.IsNullOrWhiteSpace(_searchBox.Text) ? null : _searchBox.Text,
+            Group = (_groupFilter.SelectedItem as ComboBoxItem)?.Tag as MaterialGroup?,
+            Status = (_statusFilter.SelectedItem as ComboBoxItem)?.Tag as StockStatus?,
         };
         var rows = Inv.ListMaterials(filter);
         var (total, low, criticalOrOut) = Inv.Summary();
         SummaryText.Text = $"{total} vật tư · {low} tồn thấp · {criticalOrOut} nguy cấp/hết hàng";
+        _resultCountText.Text = $"{rows.Count} vật tư";
 
         ListPanel.Children.Clear();
         if (rows.Count == 0)
         {
-            var noFilter = string.IsNullOrWhiteSpace(SearchBox.Text)
+            var noFilter = string.IsNullOrWhiteSpace(_searchBox.Text)
                 && filter.Group is null && filter.Status is null;
             if (total == 0 && noFilter)
             {
-                EmptyText.Text = "Chưa có vật tư nào trong kho.";
+                EmptyText.Text = "Chưa có vật tư nào.";
                 EmptyButtons.Visibility = IsManager ? Visibility.Visible : Visibility.Collapsed;
                 EmptyImportButton.Visibility = Visibility.Visible;
                 EmptyClearButton.Visibility = Visibility.Collapsed;
@@ -95,8 +114,23 @@ public partial class InventoryView : UserControl, IRefreshable
     private void RenderNeeds()
     {
         var needs = Inv.GetNeedsToBuy();
-        if (needs.Count == 0) { NeedsPanel.Visibility = Visibility.Collapsed; return; }
+        // Sửa sau code-review (vòng việc 98, §C S8): khối "Cần mua" KHÔNG ẩn hẳn
+        // khi trống — hiện câu đúng chữ spec để người dùng biết kho đã đủ.
         NeedsPanel.Visibility = Visibility.Visible;
+        NeedsToggle.Visibility = needs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        NeedsList.Children.Clear();
+        if (needs.Count == 0)
+        {
+            NeedsTitle.Text = "Cần mua";
+            NeedsList.Children.Add(new TextBlock
+            {
+                Text = "Không có mã nào cần mua.",
+                FontSize = 14,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+            return;
+        }
         NeedsTitle.Text = $"Cần mua ({needs.Count})";
         NeedsToggle.Content = _needsCollapsed ? "Mở rộng" : "Thu gọn";
         NeedsList.Children.Clear();
@@ -105,20 +139,24 @@ public partial class InventoryView : UserControl, IRefreshable
         {
             var tasks = string.Join(", ", n.Tasks.Select(t => t.Title));
             if (n.MoreTaskCount > 0) tasks += $" (+{n.MoreTaskCount} việc nữa)";
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            line.Children.Add(new TextBlock
+            // V2-15 T6 (J9): TextBlock đặt TRỰC TIẾP vào NeedsList — trước đây nằm trong
+            // StackPanel ngang nên được cấp chiều rộng vô hạn, TextWrapping không kích
+            // hoạt và dòng dài bị cắt phải.
+            NeedsList.Children.Add(new TextBlock
             {
                 Text = $"{n.Name} — thiếu {InventoryService.FormatQty(n.TotalQuantity)} {n.Unit} · {tasks}",
                 FontSize = 14,
-                TextWrapping = TextWrapping.Wrap
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 6)
             });
-            NeedsList.Children.Add(line);
         }
     }
 
     private static Grid BuildHeaderRow()
     {
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        // V2-15 T6 (J2): hàng tiêu đề cùng lề ngang 16px như hàng dữ liệu (hàng dữ liệu
+        // nằm trong Border Padding 16) — trước đây tiêu đề lệch ~16px khỏi ô dữ liệu.
+        var grid = new Grid { Margin = new Thickness(16, 0, 16, 4) };
         AddColumns(grid);
         grid.Children.Add(Cell("Mã", 0, bold: true));
         grid.Children.Add(Cell("Tên", 1, bold: true));
@@ -182,6 +220,36 @@ public partial class InventoryView : UserControl, IRefreshable
         return tb;
     }
 
+    // Sửa sau code-review (vòng việc 98, spec §3.1): chữ chip RIÊNG cho theme sáng —
+    // sắc tối hơn token *Text 1 nấc, đo được ≥ 4,5:1 trên nền chip alpha 0x33 (nền thẻ trắng):
+    // đỏ #B91C1C 4,99:1 · vàng #854D0E 5,89:1.
+    // (Màu gợi ý trong handoff — vàng #A16207 4,24:1 — KHÔNG đạt trên nền alpha 0x33
+    // nên đã đậm thêm 1 nấc; chỉ đỏ #B91C1C giữ nguyên gợi ý.)
+    // Token trong LightTheme/DarkTheme.xaml KHÔNG đổi (chờ Giám đốc chốt); theme tối giữ
+    // token *Text (đỏ 4,63:1 · vàng 5,05:1 trên nền alpha tối).
+    private static readonly Color ChipRedTextLight = Color.FromRgb(0xB9, 0x1C, 0x1C);
+    private static readonly Color ChipYellowTextLight = Color.FromRgb(0x85, 0x4D, 0x0E);
+
+    /// <summary>Chữ chip theo theme: sáng → sắc tối riêng ở trên (đủ 4,5:1 trên nền
+    /// chip alpha); tối → token *Text (đã đủ trên nền tối). Nhận biết theme sáng
+    /// bằng nền thẻ trắng; không có Application thì về màu sáng (mặc định).</summary>
+    private static SolidColorBrush ChipText(string tokenKey, Color lightColor)
+    {
+        var app = Application.Current;
+        if (app is not null)
+        {
+            try
+            {
+                if (app.Resources["CardBg"] is SolidColorBrush card
+                    && card.Color.R == 0xFF && card.Color.G == 0xFF && card.Color.B == 0xFF)
+                    return new SolidColorBrush(lightColor);
+                return (SolidColorBrush)app.Resources[tokenKey];
+            }
+            catch { /* về màu sáng bên dưới */ }
+        }
+        return new SolidColorBrush(lightColor);
+    }
+
     /// <summary>V1.3-5: vật tư đủ tồn KHÔNG gắn chip — chỉ cảnh báo mới gắn chip vàng/đỏ.</summary>
     private static UIElement StatusCell(StockStatus status, int col)
     {
@@ -192,6 +260,13 @@ public partial class InventoryView : UserControl, IRefreshable
             return none;
         }
         var color = status == StockStatus.TonThap ? 0xF59E0B : 0xEF4444;
+        // V2-15 T6 (J3d): chip trạng thái dùng màu CHỮ theo theme (§A1) — RedText cho
+        // Nguy cấp/Hết, YellowText cho Tồn thấp. Trước đây dùng màu tô (#F59E0B/#EF4444)
+        // làm chữ trên nền sáng (tương phản dưới 4,5:1). Màu tô chỉ còn dùng cho nền chip.
+        // Sửa sau code-review (vòng việc 98, §3.1): token *Text trên nền chip alpha
+        // 0x33 vẫn dưới 4,5:1 ở theme sáng (đỏ 3,72:1 · vàng 4,32:1) nên chữ chip
+        // dùng sắc tối riêng (ChipText).
+        var isDanger = status is StockStatus.NguyCap or StockStatus.HetHang;
         var chip = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x33, (byte)((color >> 16) & 0xFF), (byte)((color >> 8) & 0xFF), (byte)(color & 0xFF))),
@@ -204,7 +279,7 @@ public partial class InventoryView : UserControl, IRefreshable
                 Text = StockStatusNames.NameOf(status),
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromRgb((byte)((color >> 16) & 0xFF), (byte)((color >> 8) & 0xFF), (byte)(color & 0xFF)))
+                Foreground = ChipText(isDanger ? "RedText" : "YellowText", isDanger ? ChipRedTextLight : ChipYellowTextLight)
             }
         };
         Grid.SetColumn(chip, col);
@@ -242,9 +317,9 @@ public partial class InventoryView : UserControl, IRefreshable
     {
         _checkName = name;
         _checkTaskId = taskId;
-        SearchBox.Text = name;
-        GroupFilter.SelectedIndex = 0;
-        StatusFilter.SelectedIndex = 0;
+        _searchBox.Text = name;
+        _groupFilter.SelectedIndex = 0;
+        _statusFilter.SelectedIndex = 0;
         Refresh();
     }
 
@@ -255,9 +330,9 @@ public partial class InventoryView : UserControl, IRefreshable
 
     private void ClearFilter_Click(object sender, RoutedEventArgs e)
     {
-        SearchBox.Text = "";
-        GroupFilter.SelectedIndex = 0;
-        StatusFilter.SelectedIndex = 0;
+        _searchBox.Text = "";
+        _groupFilter.SelectedIndex = 0;
+        _statusFilter.SelectedIndex = 0;
         _checkName = null;
         _checkTaskId = null;
         Refresh();

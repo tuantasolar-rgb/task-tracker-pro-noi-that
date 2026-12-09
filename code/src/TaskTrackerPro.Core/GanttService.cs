@@ -92,6 +92,45 @@ public sealed class GanttService
         audit.ExecuteNonQuery();
     }
 
+    /// <summary>V2-15 T9 (§D2): % kế hoạch cấp DỰ ÁN — 1 hàm dùng chung cho BĐ5 (S7)
+    /// và S4, không tính 2 nơi. Khoảng kế hoạch dự án = min PlannedStart /
+    /// max PlannedEnd của các việc có baseline; null khi dự án chưa chốt
+    /// baseline nào. Start null (việc không có ngày bắt đầu) thì bỏ qua khi
+    /// lấy min — chỉ khi mọi baseline đều không có start thì start = null
+    /// (theo đúng quy ước PlannedPercent: chưa tới hạn thì 0%, qua hạn thì 100%).</summary>
+    public static int? PlannedPercentForRange(IEnumerable<(DateOnly? Start, DateOnly End)> baselines, DateOnly today)
+    {
+        var list = baselines.ToList();
+        if (list.Count == 0) return null;
+        DateOnly? start = null;
+        foreach (var b in list)
+            if (b.Start is not null && (start is null || b.Start.Value < start.Value))
+                start = b.Start;
+        var end = list.Max(b => b.End);
+        return PlannedPercent(start, end, today);
+    }
+
+    /// <summary>V2-15 T9 (§D2): khoảng kế hoạch của dự án (min PlannedStart /
+    /// max PlannedEnd từ bảng ProjectBaselines); null khi chưa có baseline.</summary>
+    public (DateOnly? Start, DateOnly End)? ProjectPlannedRange(long projectId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT MIN(PlannedStart), MAX(PlannedEnd) FROM ProjectBaselines WHERE ProjectId=$p;";
+        cmd.Parameters.AddWithValue("$p", projectId);
+        using var r = cmd.ExecuteReader();
+        if (!r.Read() || r.IsDBNull(1)) return null;
+        return (r.IsDBNull(0) ? null : DateOnly.Parse(r.GetString(0)), DateOnly.Parse(r.GetString(1)));
+    }
+
+    /// <summary>V2-15 T9 (§D2): % kế hoạch của dự án đến hôm nay; null khi
+    /// chưa chốt baseline. today = null thì lấy ngày UTC hôm nay.</summary>
+    public int? ProjectPlannedPercent(long projectId, DateOnly? today = null)
+    {
+        var range = ProjectPlannedRange(projectId);
+        if (range is null) return null;
+        return PlannedPercent(range.Value.Start, range.Value.End, today ?? DateOnly.FromDateTime(DateTime.UtcNow));
+    }
+
     /// <summary>% kế hoạch đến hôm nay cho 1 khoảng kế hoạch. 0% trước ngày bắt đầu,
     /// 100% sau ngày kết thúc, nội suy tuyến tính ở giữa (làm tròn xuống nguyên).</summary>
     public static int PlannedPercent(DateOnly? start, DateOnly end, DateOnly today)

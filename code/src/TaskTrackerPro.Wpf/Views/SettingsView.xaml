@@ -15,7 +15,7 @@
     <!-- P-1 (V1.2): mô tả 1 dòng dưới tiêu đề màn -->
     <TextBlock Grid.Row="1" Text="Cài đặt nhắc việc, sao lưu dữ liệu và dữ liệu mẫu." FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
     <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
-      <StackPanel x:Name="Body" MaxWidth="760" HorizontalAlignment="Left"/>
+      <StackPanel x:Name="Body" MaxWidth="760" HorizontalAlignment="Center"/>
     </ScrollViewer>
   </Grid>
 </UserControl>

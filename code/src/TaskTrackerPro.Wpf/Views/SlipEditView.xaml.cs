@@ -209,6 +209,13 @@ public partial class SlipEditView : UserControl, IRefreshable
             if (ex.Message.StartsWith("Tồn chỉ còn", StringComparison.Ordinal)) SaveButton.IsEnabled = false;
             return;
         }
+        catch (Exception)
+        {
+            // V2-15 T6 (§C S10): lỗi lưu ngoài luật → "Không lưu được." + GIỮ toàn bộ
+            // dữ liệu đã nhập (không xóa form, không chuyển màn).
+            ErrorText.Text = "Không lưu được.";
+            return;
+        }
         var mat = Inv.GetMaterial(materialId.Value)!;
         var newStock = Inv.CurrentStock(mat.Id);
         ResultText.Text = _type == SlipType.Nhap

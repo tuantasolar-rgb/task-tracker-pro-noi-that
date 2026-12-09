@@ -16,6 +16,13 @@ public sealed class RuleException : Exception
 /// <summary>V1.1: lọc dữ liệu mẫu trong S1. Mặc định All = hiện cả thật lẫn mẫu (đang test).</summary>
 public enum SampleFilter { All = 0, OnlySamples = 1, OnlyReal = 2 }
 
+/// <summary>V2-15 T10 (§D5): cột sắp xếp của chế độ Bảng (S1). Mặc định Hạn —
+/// trùng thứ tự mặc định cũ của ListTasks (Hạn tăng dần).
+/// F4 (việc 104): thêm Tiêu đề/Dự án/Người — đúng chữ spec §D5 (sắp xếp được
+/// mọi cột); Người sắp xếp theo TÊN HIỂN THỊ (join Users), không theo AssigneeId;
+/// Trạng thái giữ theo thứ tự pipeline (giá trị enum = thứ tự pipeline).</summary>
+public enum TaskSortColumn { DueDate = 0, Code = 1, Status = 2, Percent = 3, Title = 4, Project = 5, Assignee = 6 }
+
 public sealed class TaskFilter
 {
     public long? ProjectId { get; set; }
@@ -26,6 +33,13 @@ public sealed class TaskFilter
     public bool? WaitingApproval { get; set; }
     public bool? MaterialShortage { get; set; }
     public string? Search { get; set; }
+    /// <summary>V2-15 T10 (§D5): lọc việc hạn đúng 1 ngày — bấm ô Workload (S2)
+    /// mở S1 đã lọc theo người + ngày đó. Null = không lọc.</summary>
+    public DateOnly? DueDate { get; set; }
+    /// <summary>V2-15 T10 (§D5): sắp xếp chế độ Bảng (S1) — bấm tiêu đề cột.
+    /// Mặc định Hạn tăng dần (giữ thứ tự cũ).</summary>
+    public TaskSortColumn SortBy { get; set; } = TaskSortColumn.DueDate;
+    public bool SortDescending { get; set; }
     public SampleFilter Sample { get; set; } = SampleFilter.All;
     /// <summary>V1.2 (drill-down BĐ3): lọc theo ngày hoàn thành (date(CompletedAtUtc)).
     /// Việc chưa hoàn thành (CompletedAtUtc NULL) tự loại. Null = không lọc.</summary>
@@ -352,20 +366,46 @@ public sealed class TaskService
         Audit(taskId, "sửa việc", $"{task.Code} — {title.Trim()}");
     }
 
+    /// <summary>V2-15 T10 (§D5): đổi ưu tiên của 1 việc — dùng cho kéo-thả Eisenhower (S1).
+    /// Chỉ người giao / quản lý (cùng quyền sửa việc — RequireCanEdit). Đã đúng ưu tiên
+    /// thì không ghi gì (không spam AuditLog khi kéo thẻ sang ô cùng ưu tiên, VD Q1→Q2).</summary>
+    public void UpdatePriority(long taskId, Priority priority)
+    {
+        var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
+        if (task.Priority == priority) return;
+        RequireCanEdit(task);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE Tasks SET Priority=$p, UpdatedAtUtc=$now WHERE Id=$id;";
+        cmd.Parameters.AddWithValue("$p", (int)priority);
+        cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        cmd.Parameters.AddWithValue("$id", taskId);
+        cmd.ExecuteNonQuery();
+        Audit(taskId, "đổi ưu tiên", $"{task.Code}: {PriorityNames.NameOf(task.Priority)} → {PriorityNames.NameOf(priority)}");
+    }
+
+    /// <summary>V2-15 (§D4, sửa sau code-review vòng việc 98, N-1): 2 mảnh SQL dùng
+    /// chung cho % checklist có trọng số — tổng trọng số và tổng trọng số đã tick.
+    /// Dùng ở cả 3 chỗ: SELECT trong GetTask, hằng TaskSelect, ORDER BY
+    /// (PercentOrderExpr). Cả 3 cùng ngữ cảnh (bảng Tasks bí danh t, ChecklistItems
+    /// bí danh c) nên biểu thức giống hệt nhau, an toàn khi dùng chung.</summary>
+    private const string ChecklistTotalExpr =
+        "(SELECT COALESCE(SUM(c.Weight), 0) FROM ChecklistItems c WHERE c.TaskId = t.Id)";
+    private const string ChecklistDoneExpr =
+        "(SELECT COALESCE(SUM(CASE WHEN c.IsDone = 1 THEN c.Weight ELSE 0 END), 0) FROM ChecklistItems c WHERE c.TaskId = t.Id)";
+
     public WorkTask? GetTask(long id)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,
-                t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,
-                t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,
-                (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
-                (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
-                (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
-                EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),
-                t.SampleBatchId
-            FROM Tasks t WHERE t.Id = $id;
-            """;
+        cmd.CommandText =
+            "SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,\n" +
+            "    t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,\n" +
+            "    t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,\n" +
+            "    " + ChecklistTotalExpr + ",\n" +
+            "    " + ChecklistDoneExpr + ",\n" +
+            "    (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),\n" +
+            "    EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),\n" +
+            "    t.SampleBatchId\n" +
+            "FROM Tasks t WHERE t.Id = $id;";
         cmd.Parameters.AddWithValue("$id", id);
         using var r = cmd.ExecuteReader();
         if (!r.Read()) return null;
@@ -398,17 +438,22 @@ public sealed class TaskService
         SampleBatchId = r.IsDBNull(21) ? null : r.GetInt64(21)
     };
 
-    private const string TaskSelect = """
-        SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,
-            t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,
-            t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,
-            (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id),
-            (SELECT COUNT(*) FROM ChecklistItems c WHERE c.TaskId = t.Id AND c.IsDone = 1),
-            (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),
-            EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),
-            t.SampleBatchId
-        FROM Tasks t
-        """;
+    private const string TaskSelect =
+        "SELECT t.Id, t.Code, t.Title, t.Description, t.ProjectId, t.Location, t.Stage,\n" +
+        "    t.AssignerId, t.AssigneeId, t.SupporterId, t.Priority, t.Status,\n" +
+        "    t.StartDate, t.DueDate, t.CreatedAtUtc, t.UpdatedAtUtc, t.CompletedAtUtc,\n" +
+        "    " + ChecklistTotalExpr + ",\n" +
+        "    " + ChecklistDoneExpr + ",\n" +
+        "    (SELECT COUNT(*) FROM Photos p WHERE p.TaskId = t.Id),\n" +
+        "    EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3),\n" +
+        "    t.SampleBatchId\n" +
+        "FROM Tasks t\n";
+
+    /// <summary>V2-15 T10 (§D5): biểu thức % checklist có trọng số (§D4) để ORDER BY
+    /// khi sắp xếp theo cột % ở chế độ Bảng: 100 × Σ(đã tick × trọng số) / Σ(trọng
+    /// số), 0 khi chưa có bước nào (khớp WorkTask.ChecklistPercent).</summary>
+    private const string PercentOrderExpr =
+        "COALESCE(" + ChecklistDoneExpr + " * 100.0 / NULLIF(" + ChecklistTotalExpr + ", 0), 0)";
 
     /// <summary>Danh sách việc có lọc + tìm + phân trang (7.1.8). Không tải vô hạn.</summary>
     public (List<WorkTask> Items, int Total) ListTasks(TaskFilter f)
@@ -422,6 +467,8 @@ public sealed class TaskService
         if (f.Overdue == true) { where.Add("t.Status NOT IN (3,4) AND t.DueDate < $today"); p.Add(("$today", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))); }
         if (f.WaitingApproval == true) { where.Add("t.Status = 2"); }
         if (f.MaterialShortage == true) { where.Add("EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)"); }
+        // V2-15 T10 (§D5): lọc hạn đúng ngày (bấm ô Workload → S1).
+        if (f.DueDate is not null) { where.Add("t.DueDate = $dd"); p.Add(("$dd", f.DueDate.Value.ToString("yyyy-MM-dd"))); }
         if (f.Sample == SampleFilter.OnlySamples) { where.Add("t.SampleBatchId IS NOT NULL"); }
         if (f.Sample == SampleFilter.OnlyReal) { where.Add("t.SampleBatchId IS NULL"); }
         if (!string.IsNullOrWhiteSpace(f.Search))
@@ -443,7 +490,23 @@ public sealed class TaskService
         var page = Math.Max(1, f.Page);
         var size = Math.Clamp(f.PageSize, 1, 200);
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = TaskSelect + w + " ORDER BY t.DueDate ASC, t.Id ASC LIMIT $lim OFFSET $off;";
+        // V2-15 T10 (§D5): sắp xếp chế độ Bảng (S1). Mặc định Hạn tăng dần — giữ
+        // đúng thứ tự cũ (DueDate ASC, Id ASC). % = ChecklistPercent có trọng số
+        // (§D4): 100 × Σ(đã tick × trọng số) / Σ(trọng số), 0 khi chưa có bước.
+        var dir = f.SortDescending ? "DESC" : "ASC";
+        var order = f.SortBy switch
+        {
+            TaskSortColumn.Code => $"t.Code {dir}, t.Id ASC",
+            TaskSortColumn.Status => $"t.Status {dir}, t.DueDate ASC, t.Id ASC",
+            TaskSortColumn.Percent => $"{PercentOrderExpr} {dir}, t.DueDate ASC, t.Id ASC",
+            // F4 (việc 104): Tiêu đề theo tên việc; Dự án theo tên dự án; Người theo
+            // TÊN HIỂN THỊ (join Users), không theo AssigneeId số.
+            TaskSortColumn.Title => $"t.Title {dir}, t.Id ASC",
+            TaskSortColumn.Project => $"(SELECT p.Name FROM Projects p WHERE p.Id = t.ProjectId) {dir}, t.Id ASC",
+            TaskSortColumn.Assignee => $"(SELECT u.Name FROM Users u WHERE u.Id = t.AssigneeId) {dir}, t.Id ASC",
+            _ => $"t.DueDate {dir}, t.Id ASC"
+        };
+        cmd.CommandText = TaskSelect + w + " ORDER BY " + order + " LIMIT $lim OFFSET $off;";
         foreach (var (k, v) in p) cmd.Parameters.AddWithValue(k, v);
         cmd.Parameters.AddWithValue("$lim", size);
         cmd.Parameters.AddWithValue("$off", (page - 1) * size);
@@ -588,7 +651,7 @@ public sealed class TaskService
     public List<ChecklistItem> ListChecklist(long taskId)
     {
         using var cmd = _db.Conn.CreateCommand();
-        cmd.CommandText = "SELECT Id, TaskId, Title, [Order], IsDone, DoneAtUtc, DoneById, SampleBatchId FROM ChecklistItems WHERE TaskId=$t ORDER BY [Order], Id;";
+        cmd.CommandText = "SELECT Id, TaskId, Title, [Order], IsDone, DoneAtUtc, DoneById, SampleBatchId, Weight FROM ChecklistItems WHERE TaskId=$t ORDER BY [Order], Id;";
         cmd.Parameters.AddWithValue("$t", taskId);
         using var r = cmd.ExecuteReader();
         var list = new List<ChecklistItem>();
@@ -601,27 +664,53 @@ public sealed class TaskService
             IsDone = r.GetInt32(4) == 1,
             DoneAtUtc = r.IsDBNull(5) ? null : DateTime.Parse(r.GetString(5)),
             DoneById = r.IsDBNull(6) ? null : r.GetInt64(6),
-            SampleBatchId = r.IsDBNull(7) ? null : r.GetInt64(7)
+            SampleBatchId = r.IsDBNull(7) ? null : r.GetInt64(7),
+            Weight = r.GetInt32(8)
         });
         return list;
     }
 
-    public ChecklistItem AddChecklistStep(long taskId, string title)
+    public ChecklistItem AddChecklistStep(long taskId, string title, int weight = 1)
     {
         if (string.IsNullOrWhiteSpace(title)) throw new RuleException("Tên bước không được để trống.");
         var task = GetTask(taskId) ?? throw new RuleException("Việc không tồn tại.");
         RequireCanContribute(task);
+        weight = Math.Clamp(weight, 1, 5);
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = "SELECT COALESCE(MAX([Order]), -1) + 1 FROM ChecklistItems WHERE TaskId=$t;";
         cmd.Parameters.AddWithValue("$t", taskId);
         var order = Convert.ToInt32(cmd.ExecuteScalar());
         using var ins = _db.Conn.CreateCommand();
-        ins.CommandText = "INSERT INTO ChecklistItems (TaskId, Title, [Order]) VALUES ($t, $ti, $o); SELECT last_insert_rowid();";
+        ins.CommandText = "INSERT INTO ChecklistItems (TaskId, Title, [Order], Weight) VALUES ($t, $ti, $o, $w); SELECT last_insert_rowid();";
         ins.Parameters.AddWithValue("$t", taskId);
         ins.Parameters.AddWithValue("$ti", title.Trim());
         ins.Parameters.AddWithValue("$o", order);
+        ins.Parameters.AddWithValue("$w", weight);
         var id = (long)ins.ExecuteScalar()!;
-        return new ChecklistItem { Id = id, TaskId = taskId, Title = title.Trim(), Order = order };
+        return new ChecklistItem { Id = id, TaskId = taskId, Title = title.Trim(), Order = order, Weight = weight };
+    }
+
+    /// <summary>V2-15 (§D4): đổi trọng số 1 bước checklist (chip "×N" ở S3, ticket T5).
+    /// Trọng số kẹp 1–5; ngoài khoảng thì kẹp, không ném lỗi.
+    /// Sửa sau code-review (vòng việc 98, C-1 CHẶN): thêm guard quyền như
+    /// SetChecklistDone — chỉ người làm / người hỗ trợ / người giao / quản lý
+    /// mới đổi được trọng số của việc đó.</summary>
+    public void SetChecklistWeight(long itemId, int weight)
+    {
+        long taskId;
+        using (var q = _db.Conn.CreateCommand())
+        {
+            q.CommandText = "SELECT TaskId FROM ChecklistItems WHERE Id = $id;";
+            q.Parameters.AddWithValue("$id", itemId);
+            var v = q.ExecuteScalar() ?? throw new RuleException("Bước checklist không tồn tại.");
+            taskId = (long)v;
+        }
+        RequireCanContribute(GetTask(taskId)!);
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE ChecklistItems SET Weight = $w WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$w", Math.Clamp(weight, 1, 5));
+        cmd.Parameters.AddWithValue("$id", itemId);
+        if (cmd.ExecuteNonQuery() == 0) throw new RuleException("Bước checklist không tồn tại.");
     }
 
     public void SetChecklistDone(long itemId, bool done)
@@ -946,6 +1035,11 @@ public sealed class TaskService
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var weekStart = WeekStart(today);
         var done = tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh);
+        // Sửa sau code-review (vòng việc 98, §C S4): Percent theo công thức BĐ5 —
+        // việc xong / tổng việc KHÔNG tính Hủy (trước đây chia cho tổng gồm cả Hủy
+        // nên dự án có việc Hủy có thể Trễ ở S4 mà không Trễ ở BĐ5; doc GetKpis
+        // cũng ghi đây là công thức chung). Total giữ nguyên = tổng mọi việc.
+        var denom = tasks.Count(t => t.Status != WorkTaskStatus.Huy);
         return new ProjectStats(
             tasks.Count, done,
             tasks.Count(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy) && t.DueDate < today),
@@ -953,7 +1047,7 @@ public sealed class TaskService
             tasks.Count(t => t.HasMaterialShortage),
             tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh && t.CompletedAtUtc.HasValue
                 && DateOnly.FromDateTime(t.CompletedAtUtc.Value) >= weekStart),
-            tasks.Count == 0 ? 0 : (int)Math.Round(100.0 * done / tasks.Count));
+            denom == 0 ? 0 : (int)Math.Round(100.0 * done / denom));
     }
 
     // ---------- Sao lưu / xuất danh sách ----------

@@ -1,5 +1,5 @@
 <!-- S16 — Zalo Hub (V2-14): nhóm Zalo từng công trình — soạn sẵn tin nhắn để tự gửi bằng Zalo.
-     Bố cục 3 cột 4/5/3: danh sách nhóm | khung chat (cao 560px) | thành viên + mẫu nhắc. -->
+     Bố cục 3 cột 4/5/3: danh sách nhóm | khung chat (co giãn, MinHeight 400) | thành viên + mẫu nhắc. -->
 <UserControl x:Class="TaskTrackerPro.Wpf.Views.ZaloView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -29,12 +29,14 @@
                    FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,4,0,0" TextWrapping="Wrap"/>
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-        <Button x:Name="CreateGroupTopButton" Content="+ Tạo Nhóm Zalo Dự Án Mới" Style="{StaticResource PrimaryButton}" Click="CreateGroup_Click"/>
-        <Button x:Name="ScanButton" Content="🔔 Quét &amp; Nhắc Việc Quá Hạn" Style="{StaticResource SecondaryButton}" Click="Scan_Click" ToolTip="Quét việc quá hạn rồi soạn nháp nhắc vào từng nhóm."/>
+        <Button x:Name="CreateGroupTopButton" Content="+ Tạo Nhóm Zalo Dự Án Mới" Style="{StaticResource SecondaryButton}" Click="CreateGroup_Click"/>
+        <Button x:Name="ScanButton" Content="Quét &amp; Nhắc Việc Quá Hạn" Style="{StaticResource SecondaryButton}" Click="Scan_Click" ToolTip="Quét việc quá hạn rồi soạn nháp nhắc vào từng nhóm."/>
       </StackPanel>
     </Grid>
 
-    <Grid x:Name="MainGrid" Grid.Row="2">
+    <!-- G1 (V2-15): MainGrid cuộn ngoài khi cửa sổ thấp hơn ~700px — S16 vừa màn 768px (§H-10). -->
+    <ScrollViewer x:Name="MainScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid x:Name="MainGrid">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="4*"/>
         <ColumnDefinition Width="5*"/>
@@ -55,10 +57,11 @@
         </StackPanel>
       </Border>
 
-      <!-- Giữa — khung chat 560px -->
-      <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="8,0,8,0" Height="560" VerticalAlignment="Top">
+      <!-- Giữa — khung chat co giãn theo chiều cao (G1: MinHeight 400, Stretch — bỏ cao cố định 560px). -->
+      <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1" CornerRadius="8" Margin="8,0,8,0" MinHeight="400" VerticalAlignment="Stretch">
         <Grid Margin="16">
           <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -71,19 +74,26 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock x:Name="ChatGroupName" Text="Chưa chọn nhóm" FontSize="16" FontWeight="Bold"/>
-              <!-- T4 (quyết 8): nút bật/tắt "Đưa nhóm vào Quét & Nhắc" — nhãn ghi rõ
-                   nghĩa, không dùng chữ "tự động". -->
-              <Button x:Name="ChatScanToggle" Content="" Style="{StaticResource SecondaryButton}" FontSize="13" Margin="0,8,0,0" HorizontalAlignment="Left" Click="ScanToggle_Click"/>
+              <!-- T4 (quyết 8) + G3 (V2-15): ToggleButton 32px "Bật quét &amp; nhắc" /
+                   "Đã bật quét &amp; nhắc" — nhãn ghi rõ nghĩa, không dùng chữ "tự động". -->
+              <ToggleButton x:Name="ChatScanToggle" Content="" Height="32" FontSize="13" Margin="0,8,0,0" HorizontalAlignment="Left" Click="ScanToggle_Click"/>
+              <!-- F2 (việc 104): dòng gợi ý khi nhóm chưa bật quét (13px TextSub, đúng chữ spec). -->
+              <TextBlock x:Name="ScanHint" Text="Bật 'Quét &amp; Nhắc' để hệ thống nhắc việc quá hạn của nhóm này." FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
             </StackPanel>
             <Button x:Name="ReportButton" Grid.Column="1" Content="Soạn Báo Cáo Tiến Độ" Style="{StaticResource PrimaryButton}" Click="Report_Click"/>
           </Grid>
           <!-- T4: dòng kết quả xanh sau quét / sau khi lưu báo cáo (quy tắc toast
                thành công của Giám đốc: dòng xanh trong mặt thao tác, lỗi → MessageBox). -->
-          <TextBlock x:Name="ToastLine" Grid.Row="1" FontSize="13" Foreground="{StaticResource Green}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
-          <ScrollViewer x:Name="MessagesScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="0,12,0,12">
+          <TextBlock x:Name="ToastLine" Grid.Row="1" FontSize="13" Foreground="{StaticResource GreenText}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+          <!-- U-S16-1 (V2-15): ô tìm trong khung chat — lọc tin nhắn theo chữ. -->
+          <Grid Grid.Row="2" Margin="0,12,0,0">
+            <TextBox x:Name="ChatSearchBox" Height="32" FontSize="13" TextChanged="ChatSearchBox_TextChanged"/>
+            <TextBlock x:Name="ChatSearchPlaceholder" Text="Tìm trong đoạn chat…" FontSize="13" Foreground="{StaticResource TextSub}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          </Grid>
+          <ScrollViewer x:Name="MessagesScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,12,0,12">
             <StackPanel x:Name="MessagesPanel"/>
           </ScrollViewer>
-          <Grid Grid.Row="3">
+          <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="Auto"/>
@@ -92,7 +102,7 @@
               <TextBox x:Name="InputBox" TextChanged="InputBox_TextChanged" KeyDown="InputBox_KeyDown"/>
               <TextBlock x:Name="InputPlaceholder" Text="Nhập tin nhắn để soạn sẵn vào nhóm..." FontSize="14" Foreground="{StaticResource TextSub}" Margin="8,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
             </Grid>
-            <Button x:Name="ComposeButton" Grid.Column="1" Content="Soạn tin" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" IsEnabled="False" Click="ComposeButton_Click"/>
+            <Button x:Name="ComposeButton" Grid.Column="1" Content="Soạn tin" Style="{StaticResource SecondaryButton}" Margin="12,0,0,0" IsEnabled="False" Click="ComposeButton_Click"/>
           </Grid>
         </Grid>
       </Border>
@@ -106,7 +116,12 @@
               <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="MemberTitle" Text="Thành viên Nhóm (0)" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
-            <Button x:Name="AddMemberButton" Grid.Column="1" Content="+ Thêm" Style="{StaticResource SecondaryButton}" Click="AddMember_Click"/>
+            <Button x:Name="AddMemberButton" Grid.Column="1" Content="+ Thêm" Style="{StaticResource CompactButton}" Click="AddMember_Click"/>
+          </Grid>
+          <!-- U-S16-1 (V2-15): ô lọc thành viên — tìm theo tên. -->
+          <Grid Margin="0,12,0,0">
+            <TextBox x:Name="MemberSearchBox" Height="32" FontSize="13" TextChanged="MemberSearchBox_TextChanged"/>
+            <TextBlock x:Name="MemberSearchPlaceholder" Text="Lọc thành viên theo tên…" FontSize="13" Foreground="{StaticResource TextSub}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
           </Grid>
           <StackPanel x:Name="MembersPanel" Margin="0,12,0,0"/>
           <TextBlock Text="Mẫu Nhắc việc Nhanh (1 chạm)" FontSize="16" FontWeight="Bold" Margin="0,24,0,0"/>
@@ -114,6 +129,7 @@
         </StackPanel>
       </Border>
     </Grid>
+    </ScrollViewer>
 
     <!-- T7: trạng thái lỗi tải (chuẩn nhà: giữ tiêu đề màn, hiện lỗi thật, nút "Thử lại"
          tải lại cả màn). Hiện thay toàn bộ nội dung Hub khi tải nhóm/tin lỗi. -->

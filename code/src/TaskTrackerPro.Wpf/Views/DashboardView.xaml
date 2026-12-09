@@ -44,38 +44,32 @@
         <TextBlock Text="Dashboard" FontSize="22" FontWeight="Bold"/>
         <TextBlock Text="Tổng quan tiến độ toàn bộ dự án — xem rồi bấm biểu đồ để xuống chi tiết."
                    FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
+        <!-- V2-15 T6 (§B4): dòng mô tả vai trò màn — 13px TextSub. -->
+        <TextBlock Text="Dashboard: tổng quan hôm nay, việc quá hạn, vật tư thiếu."
+                   FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
       </StackPanel>
       <Button Content="Xuất báo cáo (in/PDF)" Style="{StaticResource PrimaryButton}" TabIndex="1"
               HorizontalAlignment="Right" Click="Export_Click"/>
     </DockPanel>
 
-    <!-- Hàng lọc 1 hàng: đổi 1 ô là tải lại cả 6 biểu đồ ngay, không có nút Áp dụng -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,8">
-      <TextBlock Text="Dự án:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="ProjectFilter" Width="200" Margin="0,0,12,0" TabIndex="2" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Người làm:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="UserFilter" Width="170" Margin="0,0,12,0" TabIndex="3" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Khoảng ngày:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="RangeFilter" Width="150" Margin="0,0,12,0" TabIndex="4" SelectionChanged="Range_Changed"/>
-      <StackPanel x:Name="FromWrap" Orientation="Horizontal" Visibility="Collapsed">
-        <TextBlock Text="Từ:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <DatePicker x:Name="FromPicker" Width="150" Margin="0,0,12,0" TabIndex="5" SelectedDateChanged="Filter_Changed"/>
-      </StackPanel>
-      <StackPanel x:Name="ToWrap" Orientation="Horizontal" Visibility="Collapsed">
-        <TextBlock Text="Đến:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <DatePicker x:Name="ToPicker" Width="150" Margin="0,0,12,0" TabIndex="6" SelectedDateChanged="Filter_Changed"/>
-      </StackPanel>
-      <Button Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" TabIndex="7" Click="ClearFilter_Click"/>
-    </StackPanel>
+    <!-- Hàng lọc: mẫu chung §A6 (ViewHelper.FilterRow) — dựng trong code-behind,
+         dropdown 200px · Từ/Đến 150px · nút "Xóa bộ lọc" TextButton cuối hàng,
+         số kết quả 13px TextSub. Đổi 1 ô là tải lại cả 6 biểu đồ ngay. -->
+    <ContentControl x:Name="FilterRowHost" Grid.Row="1" Margin="0,16,0,8"/>
 
     <!-- Dòng trạng thái nhỏ: giờ tính lúc Refresh, giờ địa phương -->
     <TextBlock x:Name="StatusLine" Grid.Row="2" Text="Dữ liệu tính tới --:-- hôm nay · Đã lưu trên máy"
                FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,0,0,12"/>
 
-    <!-- DB trống: toàn màn hiện 1 nút duy nhất (V1.2-5) -->
-    <Button x:Name="CreateFirstButton" Grid.Row="3" Content="+ Tạo việc đầu tiên"
-            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,0,0,12"
-            Visibility="Collapsed" TabIndex="8" Click="CreateFirst_Click"/>
+    <!-- DB trống: toàn màn hiện 1 nút duy nhất (V1.2-5).
+         F7 (việc 104): tách 2 trạng thái — chưa có dự án → EmptyText + "Tạo dự án đầu tiên";
+         đã có dự án nhưng chưa có việc → giữ "+ Tạo việc đầu tiên". -->
+    <StackPanel x:Name="EmptyPanel" Grid.Row="3" Visibility="Collapsed" Margin="0,0,0,12">
+      <TextBlock x:Name="EmptyText" Text="Chưa có dự án nào — tạo dự án đầu tiên để bắt đầu." FontSize="16" Foreground="{StaticResource TextSub}" Margin="0,0,0,12" Visibility="Collapsed"/>
+      <Button x:Name="CreateFirstButton" Content="+ Tạo việc đầu tiên"
+              Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left"
+              TabIndex="8" Click="CreateFirst_Click"/>
+    </StackPanel>
 
     <!-- Lưới 6 thẻ 2 cột × 3 hàng, mỗi thẻ cao ~260px, bo 8px, lề trong 16px, cách nhau 16px.
          Dưới ~900px chuyển 1 cột × 6 hàng (ApplyResponsiveLayout trong .cs). -->
@@ -116,7 +110,7 @@
 
           <!-- KPI 2: Nhóm Zalo đang hoạt động -->
           <Border x:Name="KpiCard2" Grid.Column="1" Style="{StaticResource ChartCard}"
-                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="10"
                   KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                   MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
             <StackPanel>
@@ -128,7 +122,7 @@
 
           <!-- KPI 3: Vật tư dưới định mức -->
           <Border x:Name="KpiCard3" Grid.Column="2" Style="{StaticResource ChartCard}"
-                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="11"
                   KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                   MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
             <StackPanel>
@@ -140,7 +134,7 @@
 
           <!-- KPI 4: Tiến độ thi công trung bình -->
           <Border x:Name="KpiCard4" Grid.Column="3" Style="{StaticResource ChartCard}"
-                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="12"
                   KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                   MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
             <StackPanel>
@@ -160,7 +154,7 @@
           </StackPanel>
         </Border>
 
-        <Grid x:Name="ChartGrid" Grid.Row="1">
+        <Grid x:Name="ChartGrid" Grid.Row="1" Margin="-8,0,-8,0">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="*"/>
@@ -173,7 +167,7 @@
 
         <!-- BĐ1: Việc mở theo trạng thái -->
         <Border x:Name="Card1" Grid.Row="0" Grid.Column="0" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="10"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="13"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -189,7 +183,7 @@
             <Grid Grid.Row="3">
               <oxy:PlotView x:Name="Plot1" Focusable="False" Background="Transparent" Cursor="Hand" ToolTip="Bấm để xem chi tiết" MouseLeftButtonUp="Plot_Click"/>
               <StackPanel x:Name="StatePanel1" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State1" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State1" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry1" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -198,7 +192,7 @@
 
         <!-- BĐ2: Quá hạn theo người -->
         <Border x:Name="Card2" Grid.Row="0" Grid.Column="1" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="11"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="14"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -214,7 +208,7 @@
             <Grid Grid.Row="3">
               <oxy:PlotView x:Name="Plot2" Focusable="False" Background="Transparent" Cursor="Hand" ToolTip="Bấm để xem chi tiết" MouseLeftButtonUp="Plot_Click"/>
               <StackPanel x:Name="StatePanel2" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State2" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State2" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry2" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -223,7 +217,7 @@
 
         <!-- BĐ3: Hoàn thành mỗi tuần -->
         <Border x:Name="Card3" Grid.Row="1" Grid.Column="0" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="12"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="15"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -239,7 +233,7 @@
             <Grid Grid.Row="3">
               <oxy:PlotView x:Name="Plot3" Focusable="False" Background="Transparent" Cursor="Hand" ToolTip="Bấm để xem chi tiết" MouseLeftButtonUp="Plot_Click"/>
               <StackPanel x:Name="StatePanel3" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State3" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State3" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry3" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -248,7 +242,7 @@
 
         <!-- BĐ4: Việc chờ nghiệm thu (số lớn + danh sách, không phải biểu đồ vẽ) -->
         <Border x:Name="Card4" Grid.Row="1" Grid.Column="1" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="13"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="16"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -266,7 +260,7 @@
                 <StackPanel x:Name="WaitingPanel"/>
               </ScrollViewer>
               <StackPanel x:Name="StatePanel4" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State4" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State4" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry4" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -275,7 +269,7 @@
 
         <!-- BĐ5: Tiến độ theo dự án (thanh tiến độ ngang từng dự án) -->
         <Border x:Name="Card5" Grid.Row="2" Grid.Column="0" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="19"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="22"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -293,7 +287,7 @@
                 <StackPanel x:Name="ProjectPanel"/>
               </ScrollViewer>
               <StackPanel x:Name="StatePanel5" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State5" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State5" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry5" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -302,7 +296,7 @@
 
         <!-- BĐ6: Vật tư báo thiếu -->
         <Border x:Name="Card6" Grid.Row="2" Grid.Column="1" Style="{StaticResource ChartCard}"
-                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="25"
+                Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="28"
                 KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
                 MouseLeftButtonUp="Card_MouseUp" MouseLeave="Card_MouseLeave">
           <Grid>
@@ -318,7 +312,7 @@
             <Grid Grid.Row="3">
               <oxy:PlotView x:Name="Plot6" Focusable="False" Background="Transparent" Cursor="Hand" ToolTip="Bấm để xem chi tiết" MouseLeftButtonUp="Plot_Click"/>
               <StackPanel x:Name="StatePanel6" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-                <TextBlock x:Name="State6" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="State6" FontSize="13" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap"/>
                 <Button x:Name="Retry6" Content="Thử lại" ToolTip="Tải lại toàn bộ Dashboard" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="Collapsed" Click="Retry_Click"/>
               </StackPanel>
             </Grid>
@@ -334,7 +328,7 @@
           <StackPanel>
             <DockPanel>
               <TextBlock Text="Nhật ký nhắc gần đây" FontSize="16" FontWeight="Bold"/>
-              <Button Content="Mở Zalo Hub →" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenZaloHub_Click"/>
+              <Button Content="Mở Zalo Hub →" Style="{StaticResource CompactButton}" HorizontalAlignment="Right" Click="OpenZaloHub_Click"/>
             </DockPanel>
             <StackPanel x:Name="LogPanel" Margin="0,8,0,0"/>
             <TextBlock x:Name="LogError" FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>

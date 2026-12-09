@@ -6,7 +6,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{StaticResource AppBg}">
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="24" MaxWidth="640" HorizontalAlignment="Left">
+    <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Center">
       <TextBlock Text="Tạo phiếu kho" FontSize="22" FontWeight="Bold"/>
       <TextBlock Text="1 phiếu = 1 vật tư. Phiếu đã lưu không sửa, không xóa — nhập sai thì tạo phiếu ngược điều chỉnh."
                  FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,16" TextWrapping="Wrap"/>
@@ -14,7 +14,7 @@
       <!-- Form tạo phiếu -->
       <StackPanel x:Name="FormPanel">
         <!-- Loại phiếu: 2 nút chọn -->
-        <TextBlock Text="Loại phiếu:" FontSize="14" Margin="0,0,0,4"/>
+        <TextBlock Text="Loại phiếu:" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,0,0,4"/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
           <Button x:Name="TypeInButton" Content="Nhập kho" Style="{StaticResource PrimaryButton}" Click="TypeIn_Click"/>
           <Button x:Name="TypeOutButton" Content="Xuất kho" Style="{StaticResource SecondaryButton}" Click="TypeOut_Click"/>
@@ -22,37 +22,37 @@
         <TextBlock x:Name="CodeText" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,8,0,0"/>
 
         <!-- Trường chung -->
-        <TextBlock Text="Vật tư (gõ mã/tên để tìm):" FontSize="14" Margin="0,16,0,4"/>
+        <TextBlock Text="Vật tư (gõ mã/tên để tìm):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
         <ComboBox x:Name="MaterialBox" IsEditable="True" SelectionChanged="Material_Changed"/>
         <TextBlock x:Name="StockText" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,4,0,0"/>
-        <TextBlock Text="Số lượng (bắt buộc &gt; 0, tối đa 2 thập phân):" FontSize="14" Margin="0,16,0,4"/>
+        <TextBlock Text="Số lượng (bắt buộc &gt; 0, tối đa 2 thập phân):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
         <TextBox x:Name="QtyBox" TextChanged="Qty_Changed"/>
-        <TextBlock Text="Ngày:" FontSize="14" Margin="0,16,0,4"/>
+        <TextBlock Text="Ngày:" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
         <DatePicker x:Name="DateBox"/>
 
         <!-- Riêng phiếu nhập -->
         <StackPanel x:Name="InPanel">
-          <TextBlock Text="Nhà cung cấp (không bắt buộc):" FontSize="14" Margin="0,16,0,4"/>
+          <TextBlock Text="Nhà cung cấp (không bắt buộc):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
           <TextBox x:Name="SupplierBox"/>
-          <TextBlock Text="Đơn giá nhập — VND, số nguyên (không bắt buộc):" FontSize="14" Margin="0,16,0,4"/>
+          <TextBlock Text="Đơn giá nhập — VND, số nguyên (không bắt buộc):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
           <TextBox x:Name="PriceBox"/>
         </StackPanel>
 
         <!-- Riêng phiếu xuất -->
         <StackPanel x:Name="OutPanel" Visibility="Collapsed">
-          <TextBlock Text="Việc thi công (chưa hoàn thành, chưa hủy — bắt buộc):" FontSize="14" Margin="0,16,0,4"/>
+          <TextBlock Text="Việc thi công (chưa hoàn thành, chưa hủy — bắt buộc):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
           <ComboBox x:Name="TaskBox"/>
-          <TextBlock Text="Người nhận (bắt buộc):" FontSize="14" Margin="0,16,0,4"/>
+          <TextBlock Text="Người nhận (bắt buộc):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
           <ComboBox x:Name="ReceiverBox"/>
         </StackPanel>
 
-        <TextBlock Text="Ghi chú (không bắt buộc):" FontSize="14" Margin="0,16,0,4"/>
-        <TextBox x:Name="NoteBox"/>
+        <TextBlock Text="Ghi chú (không bắt buộc):" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,16,0,4"/>
+        <TextBox x:Name="NoteBox" AcceptsReturn="True" Height="96" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
 
-        <!-- Lỗi đỏ đúng lỗi + nút lưu mờ khi xuất quá tồn -->
-        <TextBlock x:Name="ErrorText" FontSize="14" Foreground="{StaticResource Red}" Margin="0,16,0,0" TextWrapping="Wrap"/>
+        <!-- Nút lưu mờ khi xuất quá tồn; lỗi hiện dưới nút Lưu (RedText) -->
         <Button x:Name="SaveButton" Content="Lưu phiếu" Style="{StaticResource PrimaryButton}"
                 HorizontalAlignment="Left" Margin="0,16,0,0" Click="Save_Click"/>
+        <TextBlock x:Name="ErrorText" FontSize="14" Foreground="{StaticResource RedText}" Margin="0,16,0,0" TextWrapping="Wrap"/>
       </StackPanel>
 
       <!-- Lưu xong: tóm tắt 1 dòng + Xem kho / Tạo phiếu khác -->

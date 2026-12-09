@@ -28,8 +28,13 @@
 
     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
       <StackPanel>
+        <!-- F6 (việc 104): trạng thái lỗi tải theo mẫu §A7 — giữ tiêu đề, hiện lỗi thật + "Thử lại". -->
+        <StackPanel x:Name="LoadErrorPanel" Visibility="Collapsed" Margin="0,24,0,0" HorizontalAlignment="Center">
+          <TextBlock x:Name="LoadErrorText" FontSize="14" Foreground="{StaticResource TextSub}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="480"/>
+          <Button Content="Thử lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="Retry_Click"/>
+        </StackPanel>
         <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,24,0,0">
-          <TextBlock x:Name="EmptyText" Text="Chưa có hợp đồng nào — tạo từ báo giá đã duyệt ở S12." FontSize="16" Foreground="{StaticResource TextSub}"/>
+          <TextBlock x:Name="EmptyText" Text="Chưa có hợp đồng nào — tạo từ một báo giá đã duyệt." FontSize="16" Foreground="{StaticResource TextSub}"/>
         </StackPanel>
         <StackPanel x:Name="ListPanel"/>
         <!-- Chi tiết hợp đồng đã chọn (nhóm thu gọn như S3) -->

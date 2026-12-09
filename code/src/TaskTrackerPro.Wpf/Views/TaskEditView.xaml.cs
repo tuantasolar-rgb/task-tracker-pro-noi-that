@@ -24,6 +24,7 @@ public partial class TaskEditView : UserControl, IRefreshable
     private TextBox _descBox = new();
     private TextBox _stepsBox = new();
     private ComboBox _templateBox = new();
+    private TextBlock _saveError = new();
 
     public TaskEditView() => InitializeComponent();
 
@@ -102,9 +103,27 @@ public partial class TaskEditView : UserControl, IRefreshable
             TextWrapping = TextWrapping.Wrap
         };
         Form.Children.Add(note);
-        var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"], Margin = new Thickness(0, 16, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        // J13: nút Lưu/Hủy nằm CÙNG NHAU ở cuối form (cũ: Lưu ở đầu form, Hủy ở cuối).
+        // Thứ tự nút chính trước, nút phụ sau (cùng quy tắc J11).
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
+        var save = new Button { Content = "Lưu việc", Style = (Style)Application.Current.Resources["PrimaryButton"], Margin = new Thickness(0, 0, 12, 0) };
+        save.Click += Save_Click;
+        var cancel = new Button { Content = "Hủy", Style = (Style)Application.Current.Resources["SecondaryButton"] };
         cancel.Click += (_, _) => AppState.Main.Show("Today");
-        Form.Children.Add(cancel);
+        buttons.Children.Add(save);
+        buttons.Children.Add(cancel);
+        Form.Children.Add(buttons);
+        // §A7 (S5): lỗi lưu hiện đúng lỗi DƯỚI nút Lưu (RedText), giữ nguyên dữ liệu
+        // đã nhập — không xóa form, không hiện hộp thoại rồi mất dữ liệu.
+        _saveError = new TextBlock
+        {
+            FontSize = 14,
+            Foreground = (SolidColorBrush)Application.Current.Resources["RedText"],
+            Margin = new Thickness(0, 12, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        Form.Children.Add(_saveError);
     }
 
     private ComboBox FieldCombo(string label)
@@ -134,7 +153,10 @@ public partial class TaskEditView : UserControl, IRefreshable
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var svc = AppState.Tasks;
-        ViewHelper.Run(() =>
+        // §A7 (S5): lỗi lưu → "Không lưu được." + giữ nguyên dữ liệu đã nhập.
+        // Lỗi hiện dưới nút Lưu (RedText), KHÔNG dùng hộp thoại — form không bị xóa.
+        _saveError.Visibility = Visibility.Collapsed;
+        try
         {
             if (_projectBox.SelectedItem is not ComboBoxItem pj || pj.Tag is not long projectId)
                 throw new RuleException("Chọn dự án trước khi lưu.");
@@ -161,6 +183,16 @@ public partial class TaskEditView : UserControl, IRefreshable
                 AppState.MarkSaved();
                 AppState.Main.Show("Detail", _taskId.Value);
             }
-        });
+        }
+        catch (RuleException ex)
+        {
+            _saveError.Text = "Không lưu được. " + ex.Message;
+            _saveError.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            _saveError.Text = "Không lưu được. " + ex.Message;
+            _saveError.Visibility = Visibility.Visible;
+        }
     }
 }

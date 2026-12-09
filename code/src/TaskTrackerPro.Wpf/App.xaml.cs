@@ -28,6 +28,9 @@ public static class AppState
     public static GanttService Gantt = null!;
     /// <summary>V2-14: dịch vụ Zalo Hub (nhóm Zalo / tin soạn sẵn / mẫu nhắc / nhật ký nhắc).</summary>
     public static ZaloService Zalo = null!;
+    /// <summary>V2-15 T8 (§D1): trung tâm thông báo trong app + engine quét nhắc R1–R5.</summary>
+    public static NotificationService Notifications = null!;
+    public static NotificationEngine NotificationEngine = null!;
     public static DateTime LastSavedAt { get; set; } = DateTime.Now;
 
     public static void MarkSaved() => LastSavedAt = DateTime.Now;
@@ -42,6 +45,37 @@ public static class AppState
 public partial class App : Application
 {
     private bool _selfCheck;
+    private System.Windows.Threading.DispatcherTimer? _notifyTimer;
+
+    /// <summary>V2-15 T8 (§D1): quét nhắc R1–R5 mỗi 60 phút trong lúc app đang mở.
+    /// Sau mỗi lần quét, chuông top bar cập nhật lại badge (MainWindow đã mở rồi
+    /// thì AppState.Main khác null; chưa mở thì lần quét mở app đã tạo thông báo
+    /// và MainWindow tự đọc badge khi dựng).</summary>
+    private void StartNotificationTimer()
+    {
+        _notifyTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMinutes(60)
+        };
+        _notifyTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                AppState.NotificationEngine?.Run();
+                // Sửa sau code-review (vòng việc 98, N-2): lỗi từng quy tắc quét
+                // (NotificationEngine.LastErrors) ghi log thay vì nuốt lặng.
+                if (AppState.NotificationEngine is not null)
+                    foreach (var e in AppState.NotificationEngine.LastErrors)
+                        LogStartupError("Quét nhắc tự động định kỳ lỗi: " + e);
+                AppState.Main?.RefreshNotificationBell();
+            }
+            catch (Exception ex)
+            {
+                LogStartupError("Quét nhắc tự động định kỳ lỗi: " + FormatExceptionChain(ex));
+            }
+        };
+        _notifyTimer.Start();
+    }
 
     /// <summary>Ghi lỗi khởi động ra file log để chẩn đoán khi app chết im. Không bao giờ ném lỗi từ đây.</summary>
     public static void LogStartupError(string message)
@@ -129,12 +163,35 @@ public partial class App : Application
         base.OnStartup(e);
     }
 
+    /// <summary>V2-15 T2 (§A1, Q1): áp dụng theme đã lưu khi khởi động app
+    /// (không chuyển live). Mặc định Sáng; Tối là tùy chọn chọn trong S6 (T5).
+    /// Đổi merged dictionary TRƯỚC khi MainWindow dựng (StartupUri chạy sau
+    /// base.OnStartup) nên mọi StaticResource trong các màn đều đọc đúng theme.
+    /// Style trong App.xaml dùng DynamicResource nên cũng theo dictionary mới.</summary>
+    public static void ApplyTheme(string theme)
+    {
+        try
+        {
+            var name = theme == ThemeSettings.Dark ? "DarkTheme" : "LightTheme";
+            var dict = new ResourceDictionary { Source = new Uri($"Themes/{name}.xaml", UriKind.Relative) };
+            var merged = Current.Resources.MergedDictionaries;
+            if (merged.Count > 0) merged[0] = dict;
+            else merged.Add(dict);
+        }
+        catch (Exception ex)
+        {
+            // Theme lỗi thì app vẫn mở bằng theme Sáng mặc định đã nạp trong App.xaml.
+            LogStartupError("Không áp dụng được theme '" + theme + "': " + ex.Message);
+        }
+    }
+
     /// <summary>Khởi động thật của app (DB + Web thợ). Tách riêng để --selfcheck dùng chung đường code.</summary>
     private void StartApp()
     {
         AppPaths.Ensure();
         var db = new AppDb(AppPaths.DbPath);
         AppState.Db = db;
+        ApplyTheme(ThemeSettings.GetTheme(db));
         var users = new TaskService(db, new User { Id = 1, Name = "Quản lý", Role = Role.QuanLy }).ListUsers();
         // V1.1: mở app luôn với tài khoản Quản lý khi có (xem TaskService.PickDefaultUser:
         // ListUsers xếp theo Tên nên users.First() có thể là thợ — vd. "An" xếp trước
@@ -158,6 +215,23 @@ public partial class App : Application
         AppState.Contracts = new ContractService(db, AppState.Tasks, AppState.Quotes);
         AppState.Gantt = new GanttService(db, AppState.Tasks);
         AppState.Zalo = new ZaloService(db, AppState.Tasks);
+        // V2-15 T8 (§D1): trung tâm thông báo + engine quét nhắc R1–R5.
+        // Quét 1 lần ngay khi mở app, rồi mỗi 60 phút trong lúc app mở
+        // (timer ở StartNotificationTimer). Quét lỗi thì chỉ ghi log,
+        // không chặn mở app.
+        AppState.Notifications = new NotificationService(db);
+        AppState.NotificationEngine = new NotificationEngine(
+            AppState.Tasks, AppState.Quotes, AppState.Inventory, AppState.Notifications);
+        try
+        {
+            AppState.NotificationEngine.Run();
+            // Sửa sau code-review (vòng việc 98, N-2): lỗi từng quy tắc quét
+            // (NotificationEngine.LastErrors) ghi log thay vì nuốt lặng.
+            foreach (var e in AppState.NotificationEngine.LastErrors)
+                LogStartupError("Quét nhắc tự động lúc mở app lỗi: " + e);
+        }
+        catch (Exception ex) { LogStartupError("Quét nhắc tự động lúc mở app lỗi: " + FormatExceptionChain(ex)); }
+        StartNotificationTimer();
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
         // V1.2: truyền DashboardService vào WebApi — nếu không, endpoint /api/dashboard trả 503

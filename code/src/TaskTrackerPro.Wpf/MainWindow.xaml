@@ -1,7 +1,16 @@
 <Window x:Class="TaskTrackerPro.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Task Tracker Pro Nội thất" Height="800" Width="1280" WindowStartupLocation="CenterScreen">
+        Title="Task Tracker Pro" Height="720" Width="1280" MinWidth="1024" MinHeight="640" WindowStartupLocation="CenterScreen">
+  <Window.Resources>
+    <!-- V2-15 T3 (§B3): tiêu đề nhóm sidebar — 13px bold TextSub, lề trên 16px (nhóm đầu 8px), lề dưới 4px. -->
+    <Style x:Key="NavGroupHeader" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="{StaticResource TextSub}"/>
+      <Setter Property="Margin" Value="16,16,16,4"/>
+    </Style>
+  </Window.Resources>
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="56"/>
@@ -10,7 +19,8 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- Thanh trên 56px: tên app + tên màn, trạng thái lưu, người dùng hiện tại, 1 nút chính của màn -->
+    <!-- V2-15 T3 (§B2): top bar 56px — trái: tên màn + mô tả 1 dòng (13px TextSub);
+         phải theo thứ tự: [chỗ chuông — T8 thêm sau] → UserPicker 32px → nút Cài đặt (icon). -->
     <Border Grid.Row="0" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
       <Grid Margin="16,0">
         <Grid.ColumnDefinitions>
@@ -18,11 +28,54 @@
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
-        <TextBlock Text="Task Tracker Pro" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock x:Name="ScreenTitle" Grid.Column="1" Text="Việc hôm nay" FontSize="16" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="24,0,0,0"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="ScreenTitle" Text="Việc hôm nay" FontSize="16" FontWeight="Bold"/>
+          <TextBlock x:Name="ScreenDescription" Text="Việc của tôi hôm nay" FontSize="13" Foreground="{StaticResource TextSub}"/>
+        </StackPanel>
         <TextBlock x:Name="SaveStatus" Grid.Column="2" Text="Đã lưu trên máy" FontSize="13" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-        <ComboBox x:Name="UserPicker" Grid.Column="3" Width="180" VerticalAlignment="Center" SelectionChanged="UserPicker_SelectionChanged"/>
+        <!-- V2-15 T8 (§B2/§D1): chuông thông báo trong đúng Border T3 đã chừa —
+             icon chuông vector + badge số chưa đọc (nền đỏ, chữ trắng, 13px bold).
+             Bấm chuông → panel 360px, 5 thông báo mới nhất. -->
+        <Border x:Name="NotificationBellSlot" Grid.Column="3" Width="32" Height="32" Margin="0,0,8,0">
+          <Grid>
+            <Button x:Name="NotificationBellButton" Width="32" Height="32" Padding="0" VerticalAlignment="Center"
+                    Background="Transparent" BorderThickness="0" Click="NotificationBellButton_Click" ToolTip="Thông báo">
+              <Path Width="18" Height="18" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent"
+                    Data="M8,1.5 C5,1.5 3,3.5 3,6.5 C3,9 2,10.5 1.5,11.5 L14.5,11.5 C14,10.5 13,9 13,6.5 C13,3.5 11,1.5 8,1.5 Z M6.5,13.5 A1.5,1.5 0 0 0 9.5,13.5"/>
+            </Button>
+            <!-- Sửa sau code-review (vòng việc 98, spec §D1): nền badge #B91C1C thay
+                 Red #EF4444 — chữ trắng trên #B91C1C đạt 6,47:1 (trên #EF4444 chỉ 3,76:1).
+                 Điểm Giám đốc xác nhận lại màu khi duyệt (spec §D1 chỉ ghi "nền đỏ"). -->
+            <Border x:Name="NotificationBadge" Background="#B91C1C" CornerRadius="8" MinWidth="16" Height="16"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0" Visibility="Collapsed">
+              <TextBlock x:Name="NotificationBadgeText" Text="0" FontSize="13" FontWeight="Bold" Foreground="White"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0"/>
+            </Border>
+            <Popup x:Name="NotificationPopup" PlacementTarget="{Binding ElementName=NotificationBellButton}"
+                   Placement="Bottom" HorizontalOffset="-328" StaysOpen="False" AllowsTransparency="True">
+              <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="1"
+                      CornerRadius="12" Width="360" Padding="16">
+                <StackPanel>
+                  <Grid Margin="0,0,0,8">
+                    <TextBlock Text="Thông báo" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                    <Button x:Name="MarkAllReadButton" Content="Đánh dấu đã đọc tất cả" Style="{StaticResource TextButton}"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Click="MarkAllReadButton_Click"/>
+                  </Grid>
+                  <StackPanel x:Name="NotificationPanelItems"/>
+                  <TextBlock x:Name="NotificationEmptyText" Text="Chưa có thông báo nào." FontSize="14"
+                             Foreground="{StaticResource TextSub}" Visibility="Collapsed" Margin="0,4"/>
+                  <Button x:Name="ViewAllNotificationsButton" Content="Xem tất cả" Style="{StaticResource TextButton}"
+                          HorizontalAlignment="Left" Margin="0,8,0,0" Click="ViewAllNotificationsButton_Click"/>
+                </StackPanel>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+        <ComboBox x:Name="UserPicker" Grid.Column="4" Width="180" Height="32" VerticalAlignment="Center" Margin="0,0,8,0" SelectionChanged="UserPicker_SelectionChanged"/>
+        <Button x:Name="SettingsButton" Grid.Column="5" Content="⚙" FontSize="16" Style="{StaticResource CompactButton}" Width="32" Padding="0" VerticalAlignment="Center" Click="SettingsButton_Click" ToolTip="Cài đặt"/>
       </Grid>
     </Border>
 
@@ -39,28 +92,101 @@
         <ColumnDefinition Width="200"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <!-- Sidebar 200px, 12 mục theo luồng việc (V2: thêm Gantt sau Bảng tiến độ,
-           Báo giá + Hợp đồng sau Phiếu kho, trước Cài đặt; V2-14: Zalo Hub sau Hợp đồng;
-           S12/S13 không có trong sidebar) -->
+      <!-- V2-15 T3 (§B3): sidebar 200px, 12 mục giữ nguyên thứ tự, nhóm thành 5 nhóm có tiêu đề.
+           Nút nav 44px (style NavButton từ T2), chữ 14px, icon vector + nhãn.
+           ScrollViewer dọc riêng — không bao giờ cắt mục (dòng "Web thợ: localhost:8080"
+           đã xóa khỏi đây, chuyển vào S6 ở T5). S12/S13 không có trong sidebar. -->
       <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
-        <StackPanel Margin="0,12,0,0">
-          <Button x:Name="NavToday" Content="Việc hôm nay" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today"/>
-          <Button x:Name="NavDashboard" Content="Dashboard" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Dashboard"/>
-          <Button x:Name="NavKanban" Content="Bảng tiến độ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kanban"/>
-          <Button x:Name="NavGantt" Content="Gantt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Gantt"/>
-          <Button x:Name="NavList" Content="Danh sách việc" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="List"/>
-          <Button x:Name="NavProjects" Content="Dự án" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Projects"/>
-          <Button x:Name="NavInventory" Content="Kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Inventory"/>
-          <Button x:Name="NavSlips" Content="Phiếu kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Slips"/>
-          <Button x:Name="NavQuotes" Content="Báo giá" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Quotes"/>
-          <Button x:Name="NavContracts" Content="Hợp đồng" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Contracts"/>
-          <Button x:Name="NavZaloHub" Content="Zalo Hub" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="ZaloHub"/>
-          <Button x:Name="NavSettings" Content="Cài đặt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings"/>
-          <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource Yellow}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
-          <TextBlock Text="Web thợ: localhost:8080" Foreground="{StaticResource TextSub}" FontSize="13" Margin="16,12,16,0" TextWrapping="Wrap"/>
-        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Công việc" Style="{StaticResource NavGroupHeader}" Margin="16,8,16,4"/>
+            <Button x:Name="NavToday" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M2,3 H14 V14 H2 Z M2,6.5 H14 M5.5,1.5 V4.5 M10.5,1.5 V4.5"/>
+                <TextBlock Text="Việc hôm nay" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavDashboard" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Dashboard">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M1.5,1.5 H7 V7 H1.5 Z M9,1.5 H14.5 V7 H9 Z M1.5,9 H7 V14.5 H1.5 Z M9,9 H14.5 V14.5 H9 Z"/>
+                <TextBlock Text="Dashboard" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavKanban" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kanban">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M2,2.5 H5.5 V13.5 H2 Z M6.5,2.5 H9.5 V10.5 H6.5 Z M11,2.5 H14 V13.5 H11 Z"/>
+                <TextBlock Text="Bảng tiến độ" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavGantt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Gantt">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" Data="M2,4 H9 M2,8 H13 M2,12 H7"/>
+                <TextBlock Text="Gantt" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavList" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="List">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" Data="M5.5,4 H14 M5.5,8 H14 M5.5,12 H14 M1.5,4 H2.5 M1.5,8 H2.5 M1.5,12 H2.5"/>
+                <TextBlock Text="Danh sách việc" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavProjects" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Projects">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M1.5,4.5 H6 L8,6.5 H14.5 V13.5 H1.5 Z"/>
+                <TextBlock Text="Dự án" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Text="Kho" Style="{StaticResource NavGroupHeader}"/>
+            <Button x:Name="NavInventory" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Inventory">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M2,5 L8,2 L14,5 V13 H2 Z M2,5 L8,8 L14,5 M8,8 V13"/>
+                <TextBlock Text="Kho" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavSlips" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Slips">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M4,1.5 H10.5 L13.5,4.5 V14.5 H4 Z M10.5,1.5 V4.5 H13.5 M6.5,8 H11 M6.5,11 H11"/>
+                <TextBlock Text="Phiếu kho" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Text="Bán hàng" Style="{StaticResource NavGroupHeader}"/>
+            <Button x:Name="NavQuotes" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Quotes">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" Data="M2,2.5 H7.5 L13.5,8.5 L7.5,14.5 H2 Z M5,5.5 H6"/>
+                <TextBlock Text="Báo giá" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="NavContracts" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Contracts">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent" Data="M4,1.5 H12 V14.5 H4 Z M6,8 L7.5,9.5 L10,6.5"/>
+                <TextBlock Text="Hợp đồng" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Text="Zalo" Style="{StaticResource NavGroupHeader}"/>
+            <Button x:Name="NavZaloHub" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="ZaloHub">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M2,2.5 H14 V10.5 H8.5 L5.5,13.5 V10.5 H2 Z"/>
+                <TextBlock Text="Zalo Hub" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Text="Hệ thống" Style="{StaticResource NavGroupHeader}"/>
+            <Button x:Name="NavSettings" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings">
+              <StackPanel Orientation="Horizontal">
+                <Path Width="16" Height="16" VerticalAlignment="Center" Stroke="{StaticResource TextMain}" StrokeThickness="1.5" Fill="Transparent" Data="M8,3.5 A4.5,4.5 0 1 1 8,12.5 A4.5,4.5 0 1 1 8,3.5 Z M8,6.5 A1.5,1.5 0 1 1 8,9.5 A1.5,1.5 0 1 1 8,6.5 Z M8,1 V2.5 M8,13.5 V15 M1,8 H2.5 M13.5,8 H15"/>
+                <TextBlock Text="Cài đặt" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+            </Button>
+            <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource YellowText}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </ScrollViewer>
       </Border>
-      <ContentControl x:Name="MainContent" Grid.Column="1"/>
+      <!-- V2-15 T3 (§B1): mọi màn cuộn dọc bên trong — ScrollViewer ngoài này bảo đảm
+           không màn nào cắt nội dung ở kích thước tối thiểu 1024×640 (các màn giữ
+           ScrollViewer riêng của mình bên trong; cuộn ngang tắt ở đây, Kanban giữ
+           cuộn ngang riêng của nó). -->
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ContentControl x:Name="MainContent"/>
+      </ScrollViewer>
     </Grid>
 
     <!-- Thanh trạng thái dưới: chỉ hiện khi đang có tác vụ chạy -->

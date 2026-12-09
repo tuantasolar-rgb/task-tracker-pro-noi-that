@@ -28,7 +28,6 @@ public partial class BomView : UserControl, IRefreshable
     private double? _commonWaste;
     private string _quickCalcResultText = "";
     private TextBox? _commonWasteBox;
-    private TextBlock? _commonWastePlaceholder;
     private TextBlock? _quickCalcError;
     private StackPanel? _quickCalcPreview;
     private Button? _createSlipsButton;
@@ -43,6 +42,16 @@ public partial class BomView : UserControl, IRefreshable
     {
         _quoteId = quoteId;
         Body.Children.Clear();
+        // V2-15 T13 (§E): S13 chỉ Quản lý — Thợ mở bằng điều hướng trực tiếp cũng
+        // bị chặn (cùng mẫu S11/S14). Nút "Về soạn báo giá" cũng ẩn (S12 cũng chặn).
+        if (AppState.Tasks.CurrentUser.Role != Role.QuanLy)
+        {
+            TitleText.Text = "Định mức vật tư (BOM)";
+            SubText.Text = "Chỉ Quản lý mới xem được định mức vật tư.";
+            BackButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+        BackButton.Visibility = Visibility.Visible;
         if (quoteId is null)
         {
             TitleText.Text = "Định mức vật tư (BOM)";
@@ -79,7 +88,7 @@ public partial class BomView : UserControl, IRefreshable
                 itemHead.Children.Add(new TextBlock
                 {
                     Text = $"{it.Description} — {InventoryService.FormatQty(it.Quantity)} {it.Unit} · {MoneyFormat.Vnd(it.Amount)}",
-                    FontSize = 15,
+                    FontSize = 14,
                     FontWeight = FontWeights.Bold,
                     VerticalAlignment = VerticalAlignment.Center
                 });
@@ -155,10 +164,10 @@ public partial class BomView : UserControl, IRefreshable
             {
                 Text = $"{mat.Name} — cần {InventoryService.FormatQty(required)} {mat.Unit} · kho còn {InventoryService.FormatQty(stock)} {mat.Unit} · " +
                        (shortfall > 0 ? $"THIẾU {InventoryService.FormatQty(shortfall)} {mat.Unit}" : "Đủ"),
-                FontSize = 15,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = shortfall > 0
-                    ? (SolidColorBrush)Application.Current.Resources["Red"]
+                    ? (SolidColorBrush)Application.Current.Resources["RedText"]
                     : (SolidColorBrush)Application.Current.Resources["TextSub"]
             });
             if (shortfall > 0)
@@ -190,24 +199,13 @@ public partial class BomView : UserControl, IRefreshable
         });
         var inputRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         inputRow.Children.Add(new TextBlock { Text = "% hao hụt chung", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        var inputGrid = new Grid();
+        // F1: ô nhập KHÔNG có placeholder (placeholder cũ "Để trống = dùng % đã lưu"
+        // gây nhầm với giá trị thật) — chỉ giữ dòng giải thích bên dưới ô.
         _commonWasteBox = new TextBox { Name = "CommonWasteBox", Width = 120 };
         if (_commonWaste.HasValue)
             _commonWasteBox.Text = _commonWaste.Value.ToString("0.##", CultureInfo.InvariantCulture);
-        _commonWastePlaceholder = new TextBlock
-        {
-            Text = "Để trống = dùng % đã lưu",
-            FontSize = 13,
-            Foreground = (SolidColorBrush)Application.Current.Resources["TextSub"],
-            Margin = new Thickness(8, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-            Visibility = _commonWaste.HasValue ? Visibility.Collapsed : Visibility.Visible,
-        };
-        inputGrid.Children.Add(_commonWasteBox);
-        inputGrid.Children.Add(_commonWastePlaceholder);
         _commonWasteBox.TextChanged += CommonWasteBox_TextChanged;
-        inputRow.Children.Add(inputGrid);
+        inputRow.Children.Add(_commonWasteBox);
         inputRow.Children.Add(new TextBlock { Text = "%", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
         card.Children.Add(inputRow);
         card.Children.Add(new TextBlock
@@ -249,7 +247,7 @@ public partial class BomView : UserControl, IRefreshable
         _quickCalcResult = new TextBlock
         {
             FontSize = 14,
-            Foreground = (SolidColorBrush)Application.Current.Resources["Green"],
+            Foreground = (SolidColorBrush)Application.Current.Resources["GreenText"],
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0),
             Visibility = string.IsNullOrEmpty(_quickCalcResultText) ? Visibility.Collapsed : Visibility.Visible,
@@ -263,8 +261,6 @@ public partial class BomView : UserControl, IRefreshable
     private void CommonWasteBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_commonWasteBox is null || _detail is null) return;
-        if (_commonWastePlaceholder is not null)
-            _commonWastePlaceholder.Visibility = string.IsNullOrWhiteSpace(_commonWasteBox.Text) ? Visibility.Visible : Visibility.Collapsed;
         var text = _commonWasteBox.Text.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -329,9 +325,9 @@ public partial class BomView : UserControl, IRefreshable
             var remaining = estimated - Bom.AlreadyIssued(q.Id, mat.Id);
             string status;
             SolidColorBrush color;
-            if (remaining <= 0) { status = "Đã xuất đủ"; color = (SolidColorBrush)Application.Current.Resources["Green"]; }
+            if (remaining <= 0) { status = "Đã xuất đủ"; color = (SolidColorBrush)Application.Current.Resources["GreenText"]; }
             else if (shortfall > 0) { status = $"Thiếu {InventoryService.FormatQty(shortfall)}"; color = (SolidColorBrush)Application.Current.Resources["RedText"]; allIssued = false; }
-            else { status = "Đủ"; color = (SolidColorBrush)Application.Current.Resources["Green"]; allIssued = false; }
+            else { status = "Đủ"; color = (SolidColorBrush)Application.Current.Resources["GreenText"]; allIssued = false; }
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -467,7 +463,7 @@ public partial class BomView : UserControl, IRefreshable
     {
         var mat = Inv.GetMaterial(l.MaterialId);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        row.Children.Add(new TextBlock { Text = mat?.Name ?? $"Vật tư #{l.MaterialId}", FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Width = 220, TextWrapping = TextWrapping.Wrap });
+        row.Children.Add(new TextBlock { Text = mat?.Name ?? $"Vật tư #{l.MaterialId}", FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Width = 220, TextWrapping = TextWrapping.Wrap });
         var netBox = new TextBox { Text = l.NetQty.ToString("0.##", CultureInfo.InvariantCulture), Width = 80, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked, ToolTip = "Lượng tinh" };
         var wasteBox = new TextBox { Text = l.WastePercent.ToString("0.##", CultureInfo.InvariantCulture), Width = 60, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked, ToolTip = "% hao hụt (sửa được từng dòng)" };
         var unitBox = new TextBox { Text = l.Unit, Width = 60, Margin = new Thickness(0, 0, 8, 0), IsEnabled = !_locked };

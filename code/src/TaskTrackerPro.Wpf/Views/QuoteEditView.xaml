@@ -24,8 +24,11 @@
     <!-- Nút chính + nút phụ (xây bằng code theo trạng thái) -->
     <StackPanel x:Name="ButtonsPanel" Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,0"/>
 
-    <!-- Dòng "Đã lưu tự động lúc HH:MM" (chỉ khi còn Nháp) -->
-    <TextBlock x:Name="SavedText" Grid.Row="2" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,8,0,0"/>
+    <!-- Dòng "Đã lưu tự động lúc HH:MM" (chỉ khi còn Nháp) + dòng lỗi lưu nháp (F6, việc 104). -->
+    <StackPanel Grid.Row="2" Margin="0,8,0,0">
+      <TextBlock x:Name="SavedText" FontSize="14" Foreground="{StaticResource TextSub}"/>
+      <TextBlock x:Name="SaveErrorText" FontSize="13" Foreground="{StaticResource RedText}" TextWrapping="Wrap" Visibility="Collapsed"/>
+    </StackPanel>
 
     <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
       <StackPanel x:Name="Body"/>

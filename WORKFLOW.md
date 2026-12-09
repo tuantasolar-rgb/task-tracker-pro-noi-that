@@ -176,3 +176,18 @@ Lấy từ `ask-matt` (bản đồ luồng của repo). Không skill nào dướ
 
 - Sau 1 vòng chạy trọn bộ luồng (việc 88–91: grill 8 quyết → spec V2-14 đủ 7 mục con → 7 ticket Taskr có blocking edges, Giám đốc duyệt bản chẻ trước khi code → implement TDD 1 mạch lớn → code-review 2 trục → handoff bằng file), Kiểm thử độc lập đánh giá ở §6 báo cáo việc 91 (`test-team/BAO-CAO-KIEM-THU-V2-14-20261209.md`): luồng chạy đúng, cả 2 cổng (Giám đốc duyệt + Kiểm thử độc lập) đều chạy.
 - Giám đốc quyết bằng **MỘT quyết định duy nhất: GIỮ trọn bộ luồng (grill → spec → tickets → implement TDD → code-review → handoff) làm workflow kỹ thuật đứng cho công ty Nội thất**; không thử/bỏ từng skill lẻ nữa, không mở vòng đo lẻ nào thêm. `diagnosing-bugs` đã có trong luồng, dùng khi có bug/CI đỏ thật.
+
+## Quyết của Chủ tịch + Trợ lý (09/12/2026, 10:47) — THỐNG NHẤT công cụ build Windows: stub.exe + setup.bat
+
+- **Quyết:** công cụ duy nhất cho mọi phần mềm Windows là **stub.exe + setup.bat** (chuẩn nhà đã kiểm chứng — chạy được cả trên VM Linux lẫn GitHub Actions Windows; Inno Setup chỉ chạy trên Windows nên không build được trên VM). Xây kênh đã dùng chuẩn này.
+- **Nội thất hiện dùng:** Inno Setup 6 qua GitHub Actions (`.iss` + `iscc` + bước Verify silent install trong workflow `build-installer.yml`).
+- **Thời điểm chuyển:** việc 92 (đóng gói 2.1.0) đang kẹt CI thì **GIỮ NGUYÊN Inno cho xong vòng này, không phá vòng đang chạy**; chuyển đổi ở **vòng đóng gói tiếp theo sau 2.1.0** (đóng gói V2-15 / việc 98).
+- **Người làm:** Đội Code (đóng gói), Giám đốc giám sát. Không mở vòng nghiên cứu riêng — chuẩn stub + setup.bat đã có sẵn ở công ty Xây kênh, chỉ áp dụng sang.
+- **Phạm vi chuyển:** thay bước Inno (TaskTrackerPro.iss + iscc + Verify silent install) bằng stub + setup.bat theo chuẩn nhà; quy trình kiểm chứng bộ cài giữ nguyên (receipt, SHA256, đủ file, Kiểm thử độc lập kiểm chứng bộ cài trước khi trình Chủ tịch).
+
+## Quy tắc đứng của Chủ tịch (09/12/2026, 11:37) — Kiểm thử độc lập kết luận lỗi → Nghiên cứu so sánh/đánh giá trước khi giao sửa
+
+- **Quy tắc (áp dụng mọi công ty):** khi nội dung hay phần mềm bị Kiểm thử độc lập kết luận lỗi/không đạt, Giám đốc phải chuyển lại cho Phòng Nghiên cứu làm thêm bước so sánh, đánh giá — kiểm tính chân thực của nội dung, chức năng, nhiệm vụ, và so sánh với app đối thủ — rồi mới giao sửa.
+- **Nghiên cứu không đứng chờ:** lỗi kiểm thử chính là việc cụ thể của Nghiên cứu (nối với lệnh Chủ tịch 09/12 "nghiên cứu chỉ làm khi có việc cụ thể").
+- **Yêu cầu chất lượng:** kết quả nghiên cứu phải có thay đổi thực chất (so sánh thật, đánh giá thật, đề xuất thật), không đưa ý nghèo nàn, không thay đổi bản chất.
+- **Áp dụng ngay từ vòng đang chạy:** việc 92 (đóng gói 2.1.0) + việc 98 (Code V2-15) — lần tới Kiểm thử độc lập kết luận lỗi/không đạt ở vòng nào, Giám đốc giao Nghiên cứu làm bước so sánh/đánh giá trước rồi mới giao Code sửa. (CI đỏ không phải kết luận của Kiểm thử độc lập — vòng 92 đang kẹt CI thì Code sửa trực tiếp theo luồng diagnosing-bugs như đang làm.)

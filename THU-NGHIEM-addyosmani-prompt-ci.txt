@@ -1,0 +1,243 @@
+You are a senior DevOps engineer applying the skill below to review a real GitHub Actions workflow. Follow the skill exactly. Answer in Vietnamese. Use labeled text sections, no JSON.
+
+=== SKILL: ci-cd-and-automation (addyosmani/agent-skills, MIT) ===
+
+OVERVIEW: Automate quality gates so that no change reaches production without passing tests, lint, type checking, and build. CI/CD is the enforcement mechanism for every other skill. SHIFT LEFT: catch problems as early as possible (a bug caught in linting costs minutes; in production it costs hours). FASTER IS SAFER: smaller batches and more frequent releases reduce risk.
+
+WHEN TO USE: setting up a new project's CI pipeline; adding or modifying automated checks; configuring deployment pipelines; when a change should trigger automated verification; debugging CI failures.
+
+QUALITY GATE PIPELINE (every change goes through these gates before merge, in this order): LINT CHECK -> TYPE CHECK -> UNIT TESTS -> BUILD -> INTEGRATION (API/DB tests) -> E2E (optional) -> SECURITY AUDIT -> BUNDLE SIZE. "No gate can be skipped. If lint fails, fix lint — don't disable the rule. If a test fails, fix the code — don't skip the test."
+
+GITHUB ACTIONS CONFIGURATION (skill examples are Node.js: actions/setup-node, npm ci, eslint, tsc --noEmit, jest/vitest, npm audit. You MUST translate every example to this project's .NET stack: `dotnet format` for lint/format, `dotnet build` (warnings as errors where configured) for type/build check, `dotnet test` for unit tests, `dotnet list package --vulnerable` / `dotnet list package --outdated` for security audit. Do NOT propose npm/eslint/tsc/jest for this repo.)
+
+DATABASE INTEGRATION TESTS: use a service container with health checks, run migrations, use GitHub Secrets for credentials (never hardcode, even for CI-only test databases).
+
+E2E TESTS: build first, run Playwright tests, upload the report artifact on failure.
+
+FEEDING CI FAILURES BACK TO AGENTS: when CI fails, copy the failure output, feed it to the agent ("The CI pipeline failed with this error: [paste specific error]. Fix the issue and verify locally before pushing again."), agent fixes, pushes, CI runs again. Key patterns: lint failure -> run the fix command and commit; type error -> fix the type at the error location; test failure -> follow debugging; build error -> check config and dependencies.
+
+DEPLOYMENT STRATEGIES: Preview deployments for every PR (manual testing); Feature flags (decouple deployment from release; ship code without enabling it; roll back without redeploying; canary 1% -> 10% -> 100%; lifecycle: create -> enable for testing -> canary -> full rollout -> REMOVE the flag and dead code); Staged rollouts (staging auto -> manual verification -> production -> monitor 15 minutes -> errors = rollback, clean = done); Rollback plan (every deployment must be reversible; pass version through env, never interpolate into the script).
+
+ENVIRONMENT MANAGEMENT: .env.example committed (template); .env NOT committed; .env.test committed (no real secrets); CI secrets in GitHub Secrets; production secrets in the deployment platform. CI should never have production secrets.
+
+AUTOMATION BEYOND CI: Dependabot/Renovate (weekly, limit open PRs); Build Cop role (one person keeps CI green; when the build breaks, the Build Cop fixes or reverts — not the person whose change caused it); PR CHECKS (required reviews: at least 1 approval; required status checks: CI must pass before merge; branch protection: no force-pushes to main; auto-merge when checks pass and approved).
+
+CI OPTIMIZATION (apply in order of impact when the pipeline exceeds 10 minutes): cache dependencies (use the setup action cache option, not node_modules); run jobs in parallel (split lint, typecheck, test, build into separate parallel jobs); only run what changed (path filters, e.g. skip e2e for docs-only PRs); matrix builds (shard test suites); optimize the test suite (remove slow tests from the critical path, run on schedule instead); larger runners.
+
+COMMON RATIONALIZATIONS (do NOT accept): "CI is too slow" (optimize, don't skip). "This change is trivial, skip CI" (trivial changes break builds). "The test is flaky, just re-run" (fix the flakiness). "We'll add CI later" (projects without CI accumulate broken states). "Manual testing is enough" (manual testing doesn't scale and isn't repeatable).
+
+RED FLAGS: no CI pipeline; CI failures ignored or silenced; tests disabled in CI to make the pipeline pass; production deploys without staging verification; no rollback mechanism; secrets stored in code or CI config (not secrets manager); long CI times with no optimization effort.
+
+VERIFICATION (after setting up or modifying CI): all quality gates are present (lint, types, tests, build, audit); pipeline runs on every PR and push to main; failures block merge (branch protection configured); CI results feed back into the development loop; secrets are stored in the secrets manager, not in code; deployment has a rollback mechanism; pipeline runs in under 10 minutes for the test suite.
+
+=== PROJECT CONTEXT (ground truth, do not invent other facts) ===
+- App: Task Tracker Pro, WPF desktop (.NET 8, SDK 8.0.100 pinned by global.json) + Web, SQLite via raw ADO.NET, offline-first, free by default. Packaged with Inno Setup 6 into a Windows installer (.exe), released on GitHub Releases. The team works DIRECTLY on main (no pull requests in practice); the workflow triggers on push to main + workflow_dispatch. There is NO staging server and NO preview deployment target (the product is a desktop installer, not a web service). Releases are versioned manually (currently v2.0.0 hardcoded in the workflow).
+- Current CI: ONE workflow file, .github/workflows/build-installer.yml (full content below). It runs on windows-latest (free tier), .NET 8 SDK. Steps: checkout, setup .NET 8, restore app.ico from base64, SmokeTest (dotnet run), WpfSmokeTest (dotnet run, renders real views), dotnet publish win-x64 self-contained, SHA256 publish manifest, choco install Inno Setup 6, iscc build installer, VERIFY silent install on the runner (installs the .exe silently, checks every file hash against the manifest, checks Desktop/Start Menu shortcuts from the registry Shell Folders, checks the uninstall registry key {AppId}_is1, checks tasktracker.db still exists, launches the real app for 15 seconds and checks for a startup error log, then uninstalls silently and checks the install dir and shortcuts are gone and user data survived), then creates a GitHub release + BUILD-RECEIPT.md + SHA256SUMS.txt and commits the receipt back to the repo, uploads artifacts, and on failure writes BUILD-FAILED.md with a build-progress.txt marker file. Trigger paths-ignore: releases/** and **.md.
+- Test setup: tests are console apps (SmokeTest, DashboardWebProbe, WpfSmokeTest), run with `dotnet run`. There is NO xUnit test project and NO `dotnet test` step anywhere in CI.
+
+=== WORKFLOW FILE TO REVIEW (full content) ===
+```yaml
+name: Build installer
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'releases/**'
+      - '**.md'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+      - name: Mark progress
+        shell: powershell
+        run: |
+          'checkout-ok' | Out-File -FilePath build-progress.txt -Encoding utf8
+      - name: Restore app.ico from repo
+        shell: powershell
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content packaging/app.ico.b64 -Raw).Trim())
+          [IO.File]::WriteAllBytes('code/src/TaskTrackerPro.Wpf/app.ico', $bytes)
+          $magic = [IO.File]::ReadAllBytes('code/src/TaskTrackerPro.Wpf/app.ico')[0..3]
+          if (-not (($magic[0] -eq 0) -and ($magic[1] -eq 0) -and ($magic[2] -eq 1) -and ($magic[3] -eq 0))) { throw 'app.ico khong dung dinh dang ICO' }
+          'icon-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+      - name: SmokeTest (Windows)
+        run: dotnet run --project code/tests/SmokeTest -c Release --nologo
+      - name: WPF smoke test (Windows, co viec that)
+        run: dotnet run --project code/tests/WpfSmokeTest -c Release --nologo
+      - name: Mark publish start
+        shell: powershell
+        run: |
+          'smoketest-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+      - name: Publish WPF self-contained
+        run: dotnet publish code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj -c Release -r win-x64 --self-contained true -o publish --nologo
+      - name: Publish manifest (SHA256)
+        shell: powershell
+        run: |
+          'publish-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          $root = (Resolve-Path publish).Path
+          Get-ChildItem publish -Recurse -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            $rel = $_.FullName.Substring($root.Length + 1)
+            "$h  $rel"
+          } | Sort-Object | Out-File -FilePath publish-manifest.txt -Encoding utf8
+          $n = (Get-Content publish-manifest.txt).Count
+          Write-Output "publish files: $n"
+      - name: Install Inno Setup 6
+        shell: powershell
+        run: |
+          'manifest-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          choco install innosetup -y --no-progress
+          $iscc = Get-ChildItem 'C:\Program Files (x86)\Inno Setup 6\iscc.exe' -ErrorAction Stop
+          $iscc.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          'innosetup-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+      - name: Build installer (iscc)
+        shell: powershell
+        run: |
+          iscc packaging\TaskTrackerPro.iss
+          if (-not (Test-Path installer\CaiDat-TaskTrackerPro-v2.0.0.exe)) { throw 'Khong thay file installer sau khi iscc' }
+          'iscc-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+      - name: Verify silent install on runner
+        shell: powershell
+        run: |
+          $installDir = 'C:\ttpro-verify-install'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          $installer = (Resolve-Path installer\CaiDat-TaskTrackerPro-v2.0.0.exe -ErrorAction Stop).Path
+          $info = Get-Item $installer
+          Write-Output "Installer: $installer ($($info.Length) byte, SHA256 $((Get-FileHash $installer -Algorithm SHA256).Hash))"
+          if ($info.Length -eq 0) { throw 'File installer rong (0 byte)' }
+          $proc = Start-Process -FilePath $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`"", "/LOG=`"C:\ttpro-verify-install.log`"" -Wait -PassThru
+          Write-Output "Installer exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) { throw "Silent install exit code $($proc.ExitCode)" }
+          if (Test-Path 'C:\ttpro-verify-install.log') { Get-Content 'C:\ttpro-verify-install.log' -Tail 80 }
+          $selfcheckLog = Join-Path $env:TEMP 'ttpro_selfcheck.log'
+          if (Test-Path $selfcheckLog) {
+            Get-Content $selfcheckLog
+            if (-not (Select-String -Path $selfcheckLog -Pattern 'SELFCHECK OK' -Quiet)) { throw 'Selfcheck khong dat' }
+          } else { throw 'Khong thay file log selfcheck' }
+          $installedCount = if (Test-Path $installDir) { (Get-ChildItem $installDir -Recurse -File).Count } else { 0 }
+          Write-Output "Thu muc cai ${installDir}: $installedCount file"
+          $fail = 0
+          foreach ($line in Get-Content publish-manifest.txt) {
+            $parts = $line -split '  ', 2
+            if ($parts.Count -ne 2) { continue }
+            $installed = Join-Path $installDir "app\$($parts[1])"
+            if (-not (Test-Path $installed)) { Write-Output "MISSING: $($parts[1])"; $fail++; continue }
+            $h2 = (Get-FileHash $installed -Algorithm SHA256).Hash
+            if ($h2 -ne $parts[0]) { Write-Output "HASH MISMATCH: $($parts[1])"; $fail++ }
+          }
+          foreach ($f in @('TaskTrackerPro.bat', 'uninstall.bat', 'HUONG-DAN.md')) {
+            if (-not (Test-Path (Join-Path $installDir $f))) { Write-Output "MISSING helper: $f"; $fail++ }
+          }
+          $shellFolders = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+          if (-not (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk'))) { Write-Output 'MISSING Desktop shortcut'; $fail++ }
+          if (-not (Test-Path (Join-Path $shellFolders.'Start Menu' 'Programs\Task Tracker Pro\Task Tracker Pro.lnk'))) { Write-Output 'MISSING Start Menu shortcut'; $fail++ }
+          $un = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}_is1' -ErrorAction SilentlyContinue
+          if (-not $un) { Write-Output 'MISSING uninstall registry key'; $fail++ }
+          $dataDir = Join-Path $env:LOCALAPPDATA 'TaskTrackerPro'
+          $dataBefore = Test-Path (Join-Path $dataDir 'tasktracker.db')
+          if (-not $dataBefore) { Write-Output 'NOTE: selfcheck khong tao duoc tasktracker.db'; $fail++ }
+          $errLog = Join-Path $env:TEMP 'ttpro_startup_error.log'
+          if (Test-Path $errLog) { Remove-Item $errLog -Force }
+          $appExe = Join-Path $installDir 'app\TaskTrackerPro.exe'
+          $appProc = Start-Process -FilePath $appExe -PassThru
+          Start-Sleep -Seconds 15
+          if (Test-Path $errLog) { Get-Content $errLog; throw 'App that ghi log loi khoi dong trong 15 giay dau' }
+          if ($appProc.HasExited) { throw 'App that thoat trong 15 giay dau (crash khi mo)' }
+          Write-Output "App that dang chay sau 15 giay (PID $($appProc.Id)) - mo app OK."
+          try { Stop-Process -Id $appProc.Id -Force } catch { Write-Output 'Khong tat duoc app (da thoat?).' }
+          Start-Sleep -Seconds 3
+          & "$installDir\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          Start-Sleep -Seconds 5
+          if (Test-Path $installDir) { Write-Output 'UNINSTALL FAIL: install dir still exists'; $fail++ }
+          if (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk')) { Write-Output 'UNINSTALL FAIL: Desktop shortcut still exists'; $fail++ }
+          if ($dataBefore -and -not (Test-Path (Join-Path $dataDir 'tasktracker.db'))) { Write-Output 'UNINSTALL FAIL: du lieu bi xoa'; $fail++ }
+          if ($fail -gt 0) { throw "Install verification failed: $fail checks" }
+          'verify-ok' | Out-File -FilePath build-progress.txt -Encoding utf8 -Append
+          Write-Output 'INSTALL VERIFY OK'
+      - name: Installer hash + receipt + release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem installer\CaiDat-TaskTrackerPro-v2.0.0.exe -ErrorAction Stop
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $size = $exe.Length
+          $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $receipt = @"
+          Task Tracker Pro v2.0.0 — BUILD RECEIPT (GitHub Actions + Inno Setup)
+          Workflow run : $runUrl
+          Commit       : $env:GITHUB_SHA
+          Installer    : CaiDat-TaskTrackerPro-v2.0.0.exe
+          Size (byte)  : $size
+          SHA256       : $hash
+          Publish files: $((Get-Content publish-manifest.txt).Count)
+          Build theo   : dotnet publish win-x64 self-contained (.NET 8) + Inno Setup 6
+          "@
+          $receipt | Out-File -FilePath BUILD-RECEIPT.md -Encoding utf8
+          "$hash  CaiDat-TaskTrackerPro-v2.0.0.exe" | Out-File -FilePath SHA256SUMS.txt -Encoding utf8
+          try { gh release delete v2.0.0 -y 2>$null } catch { Write-Output 'Khong co release v2.0.0 cu de xoa.' }
+          try { git push origin :refs/tags/v2.0.0 2>$null } catch { Write-Output 'Khong co tag v2.0.0 cu de xoa.' }
+          gh release create v2.0.0 --title "Task Tracker Pro v2.0.0" --notes-file BUILD-RECEIPT.md installer\CaiDat-TaskTrackerPro-v2.0.0.exe SHA256SUMS.txt publish-manifest.txt
+      - name: Commit receipt to repo
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path releases/v2.0.0 | Out-Null
+          Copy-Item BUILD-RECEIPT.md releases/v2.0.0/BUILD-RECEIPT.md -Force
+          Copy-Item SHA256SUMS.txt releases/v2.0.0/SHA256SUMS.txt -Force
+          Copy-Item publish-manifest.txt releases/v2.0.0/publish-manifest.txt -Force
+          Copy-Item packaging/CHECKLIST.md releases/v2.0.0/CHECKLIST.md -Force
+          Copy-Item packaging/HUONG-DAN.md releases/v2.0.0/HUONG-DAN.md -Force
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add releases/v2.0.0/BUILD-RECEIPT.md releases/v2.0.0/SHA256SUMS.txt releases/v2.0.0/publish-manifest.txt releases/v2.0.0/CHECKLIST.md releases/v2.0.0/HUONG-DAN.md
+          git commit -m "Build v2.0.0: installer + receipt [skip ci]" --allow-empty
+          git push origin HEAD:main
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-v2.0.0
+          path: |
+            installer/CaiDat-TaskTrackerPro-v2.0.0.exe
+            SHA256SUMS.txt
+            publish-manifest.txt
+          if-no-files-found: error
+      - name: Failure receipt
+        if: failure()
+        shell: powershell
+        run: |
+          $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          $progress = if (Test-Path build-progress.txt) { Get-Content build-progress.txt -Raw } else { '(chua co buoc nao chay xong)' }
+          $body = @"
+          Task Tracker Pro v2.0.0 — BUILD FAILED
+          Workflow run : $runUrl
+          Commit       : $env:GITHUB_SHA
+          Buoc cuoi cung chay xong:
+          $progress
+          "@
+          New-Item -ItemType Directory -Force -Path releases/v2.0.0 | Out-Null
+          $body | Out-File -FilePath releases/v2.0.0/BUILD-FAILED.md -Encoding utf8
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add releases/v2.0.0/BUILD-FAILED.md
+          git commit -m "Build v2.0.0 FAILED [skip ci]" --allow-empty
+          git push origin HEAD:main
+```
+
+=== YOUR TASK ===
+Review this workflow against the skill's Quality Gate Pipeline and Verification checklist, in order:
+1. BANG CONG KIEM TRA: one row per skill gate (Lint, Type check, Unit tests, Build, Integration, E2E, Security audit, Bundle size, plus: runs on every PR and push to main, failures block merge, CI results feed back, secrets in secrets manager, rollback mechanism, under 10 minutes). For each: CO (present) / THIEU (missing) / MOT PHAN (partial), with the exact evidence from the workflow file (step name or its absence). Translate Node gates to .NET equivalents. Do NOT mark a gate as present just because a similar-looking step exists — e.g. SmokeTest run by `dotnet run` is NOT `dotnet test` on a test project; the installer hash check is NOT a security audit.
+2. DIEM MANH: what this workflow already does BETTER than the skill's generic template (the silent-install verification, the manifest hash check, the failure receipt, etc.). Be specific.
+3. DE XUAT CAI TIEN: a concrete improved workflow — give the full YAML of ONLY the changed/added parts (new jobs or steps), in .NET terms, keeping windows-latest, .NET 8, Inno Setup, and the existing verify step untouched. Rank the improvements by value (what to add first). Include: a fast quality-gate job (dotnet format check + dotnet build with warnings as errors + dotnet list package --vulnerable) that fails fast before the packaging job; caching; concurrency guard; timeout-minutes; and a `dotnet test` step ONLY IF you first state the prerequisite (an xUnit test project must exist — it does not yet). Say clearly which of your proposals need a prior change in the repo (e.g. adding an xUnit project, adding .editorconfig / format rules).
+4. KHONG AP DUNG DUOC: list the skill items that do NOT apply to this repo and why (PR-based flow vs direct-to-main, Vercel preview deploys, bundle size for a desktop installer, staging server, feature flags for a desktop app — judge each one honestly: some may still apply in a different form).
+5. TU KIEM: check your own review against the skill's Verification list — which items you could verify from the file alone, and which you could NOT verify (e.g. branch protection settings, actual pipeline runtime, whether failures really block merge — these live in GitHub repo settings, not in the YAML).
+
+OUTPUT FORMAT: Vietnamese prose with these exact labeled sections: BANG CONG KIEM TRA, DIEM MANH, DE XUAT CAI TIEN, KHONG AP DUNG DUOC, TU KIEM. Do not output JSON. Do not invent facts about the repo beyond the context above (if you are unsure whether something exists, say "chua xac minh duoc" instead of guessing).

@@ -74,7 +74,8 @@ public sealed class AppDb : IDisposable
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
                 Title TEXT NOT NULL, [Order] INTEGER NOT NULL DEFAULT 0,
-                IsDone INTEGER NOT NULL DEFAULT 0, DoneAtUtc TEXT, DoneById INTEGER REFERENCES Users(Id));
+                IsDone INTEGER NOT NULL DEFAULT 0, DoneAtUtc TEXT, DoneById INTEGER REFERENCES Users(Id),
+                Weight INTEGER NOT NULL DEFAULT 1);
             CREATE TABLE IF NOT EXISTS Photos (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 TaskId INTEGER NOT NULL REFERENCES Tasks(Id),
@@ -256,6 +257,16 @@ public sealed class AppDb : IDisposable
                 Summary TEXT NOT NULL DEFAULT '',
                 CreatedById INTEGER NOT NULL REFERENCES Users(Id), CreatedAtUtc TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS IX_ReminderLog_Group ON ReminderLog(GroupId);
+            -- V2-15 (§D1): trung tâm thông báo trong app. RelatedId nullable —
+            -- loại suy ra từ Kind (R1/R2→Task, R3→Quote, R4→Material, R5→không có).
+            CREATE TABLE IF NOT EXISTS Notifications (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Kind INTEGER NOT NULL, Title TEXT NOT NULL, Body TEXT NOT NULL DEFAULT '',
+                RelatedId INTEGER, CreatedAtUtc TEXT NOT NULL,
+                IsRead INTEGER NOT NULL DEFAULT 0,
+                UserId INTEGER NOT NULL REFERENCES Users(Id));
+            CREATE INDEX IF NOT EXISTS IX_Notifications_User ON Notifications(UserId);
+            CREATE INDEX IF NOT EXISTS IX_Notifications_UserUnread ON Notifications(UserId, IsRead);
             """;
         cmd.ExecuteNonQuery();
 
@@ -283,6 +294,16 @@ public sealed class AppDb : IDisposable
                 CREATE INDEX IF NOT EXISTS IX_Materials_Sample ON MaterialRequests(SampleBatchId);
                 """;
             idx.ExecuteNonQuery();
+        }
+
+        // V2-15 (§D4): cột Weight cho ChecklistItems (migrate tại chỗ, cùng mẫu
+        // EnsureColumn trên). DB cũ: hàng cũ tự nhận Weight = 1 (DEFAULT),
+        // % tính ra không đổi. DB mới: cột đã có trong CREATE TABLE nên no-op.
+        if (!ColumnExists("ChecklistItems", "Weight"))
+        {
+            using var add = _conn.CreateCommand();
+            add.CommandText = "ALTER TABLE ChecklistItems ADD COLUMN Weight INTEGER NOT NULL DEFAULT 1;";
+            add.ExecuteNonQuery();
         }
 
         // V2-14: cột QuoteId cho StockSlips (migrate tại chỗ, cùng mẫu EnsureColumn trên).
@@ -409,6 +430,10 @@ public sealed class AppDb : IDisposable
         CompanyName = GetSetting("CompanyName", ""),
         CompanyAddress = GetSetting("CompanyAddress", ""),
         CompanyContact = GetSetting("CompanyContact", ""),
+        // V2-15 T10 (§D5): ngưỡng tải Workload, mặc định 3; giá trị lạ/không số → 3,
+        // ngoài 1–99 kẹp về biên (ngưỡng 0 sẽ khiến mọi ô có việc đều đỏ).
+        WorkloadDailyThreshold = int.TryParse(GetSetting("WorkloadDailyThreshold", "3"), out var wt)
+            ? Math.Clamp(wt, 1, 99) : 3,
     };
 
     public void SaveSettings(AppSettings s)
@@ -422,6 +447,7 @@ public sealed class AppDb : IDisposable
         SetSetting("CompanyName", s.CompanyName);
         SetSetting("CompanyAddress", s.CompanyAddress);
         SetSetting("CompanyContact", s.CompanyContact);
+        SetSetting("WorkloadDailyThreshold", s.WorkloadDailyThreshold.ToString());
     }
 
     public void Dispose() => _conn.Dispose();

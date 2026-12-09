@@ -1,0 +1,59 @@
+You are a senior C# developer applying the skill below to a real feature. Follow the skill exactly. Answer in Vietnamese. Use labeled text sections, no JSON.
+
+=== SKILL: test-driven-development (addyosmani/agent-skills, MIT) ===
+
+OVERVIEW: Write a failing test before writing the code that makes it pass. For bug fixes, reproduce the bug with a test before attempting a fix. Tests are proof — "seems right" is not done.
+
+WHEN TO USE: implementing any new logic; fixing any bug (the Prove-It Pattern); modifying existing functionality; adding edge case handling; any change that could break existing behavior. WHEN NOT TO USE: pure configuration changes, documentation updates, static content changes with no behavioral impact.
+
+DISCOVER THE STACK FIRST (mandatory before the first test): discover how THIS repository tests and use its commands for every RED, GREEN and verification step: language and build system; checked-in wrappers (prefer repo scripts over global tools); test framework and configuration, and how it runs a single focused test vs the full suite; existing conventions (where tests live, file naming, patterns in neighboring tests); documented commands (README, CONTRIBUTING, CI workflows show the commands that actually gate merges). Run the repository's focused-test command during the loop and its full-suite command before completion. Never assume a default like `npm test`.
+
+THE TDD CYCLE: RED (write a test that fails; a test that passes immediately proves nothing) -> GREEN (write the MINIMUM code to make it pass; do not over-engineer) -> REFACTOR (clean up without changing behavior; run tests after every refactor step). Repeat.
+
+PROVE-IT PATTERN (bug fixes): do NOT start by fixing. Start by writing a test that reproduces the bug. Test FAILS (bug confirmed) -> implement the fix -> test PASSES -> run the full suite (no regressions).
+
+TEST PYRAMID: E2E tests ~5% (full user flows), Integration tests ~15% (component interactions, API boundaries), Unit tests ~80% (pure logic, isolated, milliseconds each). BEYONCE RULE: if you liked it, you should have put a test on it. TEST SIZES: Small = single process, no I/O, no network, no database, milliseconds. Medium = multi-process OK, localhost only, seconds. Large = multi-machine OK, external services allowed, minutes. Small tests must be the vast majority. DECISION GUIDE: pure logic with no side effects -> unit test (small); crosses a boundary (API, database, file system) -> integration test (medium); critical user flow end-to-end -> E2E test (large), limit to critical paths.
+
+WRITING GOOD TESTS:
+- Test STATE, not interactions: assert on the outcome, not on which methods were called internally.
+- DAMP over DRY in tests: each test reads like a specification, self-contained; duplication in tests is acceptable when it makes each test independently understandable.
+- Prefer REAL implementations over mocks. Preference order: real implementation > fake (in-memory dependency) > stub (canned data) > mock (interaction). Use mocks only when the real implementation is too slow, non-deterministic, or has side effects you cannot control.
+- Use Arrange-Act-Assert pattern.
+- One assertion per concept: each test verifies one behavior.
+- Name tests descriptively: test names must read like a specification.
+
+TEST ANTI-PATTERNS TO AVOID: testing implementation details; flaky tests (timing, order-dependent); testing framework code; snapshot abuse; no test isolation; mocking everything.
+
+COMMON RATIONALIZATIONS (do NOT accept them): "I'll write tests after the code works" (you won't; tests written after test implementation, not behavior). "This is too simple to test" (simple code gets complicated; the test documents expected behavior). "Tests slow me down" (they speed you up every time you change the code later). "I tested it manually" (manual testing doesn't persist). "The code is self-explanatory" (tests ARE the specification). "It's just a prototype" (prototypes become production code).
+
+RED FLAGS: writing code without tests; reaching for a default test command without checking what the repository uses; tests that pass on the first run; "all tests pass" but no tests were actually run; bug fixes without reproduction tests; tests that test framework behavior; test names that don't describe behavior; skipping tests to make the suite pass; running the same test command twice without an intervening code change.
+
+VERIFICATION (after completing any implementation): every new behavior has a corresponding test; the full suite passes, run with the repository's own test command; bug fixes include a reproduction test that failed before the fix; test names describe the behavior; no tests were skipped or disabled; coverage hasn't decreased (if tracked). Run each test command after a change that could affect the result; do not re-run on unchanged code.
+
+NOTE ON NON-TRANSFERABLE PARTS: this skill also has a "Browser Testing with DevTools" section (needs Chrome DevTools MCP) and a "use subagents for testing" section. You do NOT have DevTools MCP or subagents in this environment. Say so explicitly in your answer instead of pretending to use them. The skill examples are TypeScript; translate the workflow to C# / xUnit — do NOT copy TypeScript code.
+
+=== PROJECT CONTEXT (ground truth, do not invent other facts) ===
+- App: Task Tracker Pro, WPF desktop + Web, .NET 8 (SDK 8.0.100, global.json pins 8.0.100, rollForward latestFeature). Language C# 12. Database: SQLite via raw ADO.NET (Microsoft.Data.Sqlite). NO Entity Framework Core. Offline-first desktop, free by default, no paid keys.
+- Existing test setup (discovered): tests/ has THREE console apps, NOT xUnit projects: SmokeTest, DashboardWebProbe, WpfSmokeTest. They run with `dotnet run --project code/tests/SmokeTest -c Release` (and same for WpfSmokeTest). There is NO xUnit/NUnit/MSTest test project in this repo. CI runs SmokeTest + WpfSmokeTest on windows-latest.
+- Existing model (exact field names, from Models.cs): class WorkTask { string Code; string Title; long AssigneeId; WorkTaskStatus Status; DateOnly? StartDate; DateOnly DueDate; }. Enum WorkTaskStatus: Moi, DangLam, ChoNghiemThu, HoanThanh, Huy. Project class has DateOnly? StartDate, DateOnly? EndDate.
+- New code must NOT be written into the app in this trial. You only OUTPUT draft code as text. The trial code is a draft, never merged.
+
+=== FEATURE TO BUILD (small V1.2 feature, not yet implemented) ===
+"Warning on overlapping schedule when assigning work" (Vietnamese: canh bao trung lich khi giao viec).
+- Rule: when assigning a worker (AssigneeId) to a task with date range [StartDate ?? DueDate, DueDate], warn if the same worker already has ANOTHER task whose date range overlaps (inclusive date ranges: if one task ends 10/12 and another starts 10/12, they overlap on 10/12).
+- Ignore tasks with Status HoanThanh (completed) or Huy (cancelled) — they do not block the worker.
+- Ignore the task itself (same Code) when re-assigning.
+- A task with StartDate null occupies only its DueDate (single day).
+- Return the list of conflicting tasks (Code, Title, StartDate, DueDate) so the UI can warn. Pure function, no database, no I/O, no UI code.
+- Suggested shape (you may adjust names if you justify it): static class ScheduleConflictChecker with method FindConflicts(WorkTask newTask, IEnumerable<WorkTask> existingTasks).
+
+=== YOUR TASK ===
+Apply the TDD skill above to this feature, in order:
+1. DISCOVER THE STACK FIRST: state what this repo's real test setup is (from the context above) and what it implies for running tests (which command runs the focused test? which runs the full suite? Is there an xUnit project? If not, what must be created first for the RED step to run at all?).
+2. RED: write the failing xUnit tests FIRST (C# code, [Fact] and [Theory] where fitting, Arrange-Act-Assert, DAMP names in English, one assertion per concept). Cover: partial overlap, containment, exact same range, boundary-day touch (inclusive), single-day task (StartDate null), different worker (no conflict), completed task ignored, cancelled task ignored, self ignored. The tests must fail because ScheduleConflictChecker does not exist yet — say so.
+3. GREEN: write the MINIMUM C# implementation that makes those tests pass. Do not over-engineer.
+4. REFACTOR: state what you would clean up (if anything) and confirm tests still pass.
+5. SELF-CHECK: a checklist against the skill's Verification list + Red Flags list: which items hold, which do not, and why.
+6. NOT TRANSFERABLE: list the skill parts you could not apply in this environment (DevTools MCP, subagents, anything else) and why.
+
+OUTPUT FORMAT: Vietnamese prose with these exact labeled sections: PHAT HIEN STACK, RED, GREEN, REFACTOR, TU KIEM, KHONG AP DUNG DUOC. Include the C# test code and implementation code in full. Do not output JSON. Do not invent APIs, packages or files beyond what is stated here (only xUnit + the existing model). If a rule of the skill conflicts with this repo's reality, say so instead of silently ignoring the rule.

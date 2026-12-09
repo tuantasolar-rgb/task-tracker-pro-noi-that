@@ -28,16 +28,9 @@
     <!-- Dòng tóm tắt 1 dòng: "N vật tư · M tồn thấp · K nguy cấp/hết hàng" -->
     <TextBlock x:Name="SummaryText" Grid.Row="1" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,12,0,0"/>
 
-    <!-- Hàng lọc 1 hàng: tìm theo mã/tên · nhóm · trạng thái · Xóa bộ lọc -->
-    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,16,0,8">
-      <TextBlock Text="Tìm:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <TextBox x:Name="SearchBox" Width="260" Margin="0,0,12,0" TextChanged="Filter_Changed"/>
-      <TextBlock Text="Nhóm:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="GroupFilter" Width="150" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <TextBlock Text="Trạng thái:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="StatusFilter" Width="150" Margin="0,0,12,0" SelectionChanged="Filter_Changed"/>
-      <Button Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" Click="ClearFilter_Click"/>
-    </StackPanel>
+    <!-- Hàng lọc: mẫu chung §A6 (ViewHelper.FilterRow) — dựng trong code-behind,
+         ô tìm 220px · dropdown 200px · nút "Xóa bộ lọc" TextButton cuối hàng. -->
+    <ContentControl x:Name="FilterRowHost" Grid.Row="2" Margin="0,16,0,0"/>
 
     <!-- Nút phụ: chỉ Quản lý thấy (ẩn hẳn với thợ — V1.3-6) -->
     <StackPanel x:Name="ManagerButtons" Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,12">
@@ -58,13 +51,14 @@
           <Button x:Name="EmptyClearButton" Content="Xóa bộ lọc" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" Click="ClearFilter_Click"/>
         </StackPanel>
         <StackPanel x:Name="ListPanel"/>
-        <!-- Khối "Cần mua" thu gọn dưới bảng — ẩn khi không có (V1.3-2, V1.3-6) -->
+        <!-- Khối "Cần mua" thu gọn dưới bảng — trống thì hiện "Không có mã nào cần mua."
+             (sửa sau code-review vòng việc 98, §C S8: trước đây ẩn hẳn khi không có) -->
         <Border x:Name="NeedsPanel" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}"
                 BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,16,0,0" Visibility="Collapsed">
           <StackPanel>
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="NeedsTitle" Text="Cần mua" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
-              <Button x:Name="NeedsToggle" Content="Thu gọn" Style="{StaticResource DangerTextButton}" Margin="12,0,0,0" Click="NeedsToggle_Click"/>
+              <Button x:Name="NeedsToggle" Content="Thu gọn" Style="{StaticResource TextButton}" Margin="12,0,0,0" Click="NeedsToggle_Click"/>
             </StackPanel>
             <StackPanel x:Name="NeedsList" Margin="0,8,0,0"/>
           </StackPanel>
