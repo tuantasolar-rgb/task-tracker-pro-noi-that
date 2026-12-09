@@ -168,7 +168,13 @@ call :log "============================================================"
 call :log "  CAI DAT HOAN TAT! Dang mo ung dung..."
 call :log "  Mo bang shortcut Desktop / Start Menu neu app khong tu mo."
 call :log "============================================================"
-start "" "%APPDIR%\app\TaskTrackerPro.exe"
+REM Vong 7 - mo app bang PowerShell Start-Process voi stdout/stderr redirect ra file:
+REM `start` de app ke thua handle stdout/stderr cua chuoi cai dat; app con chay thi
+REM ben doi installer khong bao gio thay pipe dong (run #9 timeout 600s du cai dat da
+REM xong [4/4] va stub + cmd da thoat). Redirect ra file cat pipe o nguon; app GUI
+REM van mo cua so binh thuong. Neu PowerShell loi thi fallback `start` de app van mo.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%APPDIR%\app\TaskTrackerPro.exe' -RedirectStandardOutput '%TEMP%\ttpro_app_stdout.log' -RedirectStandardError '%TEMP%\ttpro_app_stderr.log'" >> "%LOG%" 2>&1
+if %errorlevel% neq 0 start "" "%APPDIR%\app\TaskTrackerPro.exe"
 exit /b 0
 
 :fail
