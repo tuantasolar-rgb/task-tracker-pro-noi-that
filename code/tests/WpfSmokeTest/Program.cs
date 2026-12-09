@@ -11,6 +11,7 @@
 // Dữ liệu dùng DB tạm trong %TEMP% — không đụng DB thật của người dùng.
 
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -43,6 +44,14 @@ internal static class Program
         })
         { Name = "WPF smoke test" };
         t.SetApartmentState(ApartmentState.STA);
+        // Chó canh MessageBox (run #35): ViewHelper.Run bắt mọi lỗi rồi hiện hộp
+        // thoại modal — nếu hộp mở ra trong lúc driver đang bấm nút thì cả driver
+        // lẫn luồng chính đều kẹt (không in được FAIL). Chó canh chạy trên luồng
+        // riêng, cứ 500ms lại đóng hộp thoại Win32 nào có tiêu đề "Task Tracker Pro"
+        // (lớp #32770 — hộp WPF không dùng lớp này nên không bị đóng nhầm). Hộp bị
+        // đóng thì thao tác lỗi đó FAIL gọn ở assert sau, không treo.
+        var watchdogCts = new CancellationTokenSource();
+        _ = Task.Run(() => WatchMessageBoxes(watchdogCts.Token));
         t.Start();
         // Lưới an toàn CI (run #31): nếu luồng test kẹt (vd. ShowDialog không ai
         // đóng) thì fail nhanh sau 5 phút thay vì để job treo tới timeout 15 phút
@@ -52,15 +61,48 @@ internal static class Program
             Console.WriteLine("WPF SMOKE TEST: TIMEOUT sau 5 phut — luong test ket.");
             Environment.Exit(1);
         }
+        watchdogCts.Cancel();
         Console.WriteLine(_failures == 0
             ? $"WPF SMOKE TEST: TAT CA PASS ({_checks} check)"
             : $"WPF SMOKE TEST: {_failures}/{_checks} FAIL");
         return _failures == 0 ? 0 : 1;
     }
 
+    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowW(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    /// <summary>Chó canh MessageBox: đóng hộp thoại Win32 "Task Tracker Pro"
+    /// (ViewHelper.Run hiện khi thao tác lỗi) để test FAIL gọn thay vì treo.
+    /// Chỉ đóng lớp #32770 nên cửa sổ WPF (kể cả MainWindow cùng tiêu đề) không
+    /// bị chạm tới. Ghi log mỗi lần đóng để biết thao tác nào đã lỗi.</summary>
+    private static void WatchMessageBoxes(CancellationToken token)
+    {
+        const uint WM_CLOSE = 0x0010;
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                var h = FindWindowW("#32770", "Task Tracker Pro");
+                if (h != IntPtr.Zero)
+                {
+                    Console.WriteLine("[watchdog] Dong hop thoai MessageBox 'Task Tracker Pro' (loi da bi ViewHelper.Run bat).");
+                    PostMessageW(h, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                }
+            }
+            catch { }
+            Thread.Sleep(500);
+        }
+    }
+
     private static void Check(string name, Action body)
     {
         _checks++;
+        // In check nào đang chạy: nếu test treo thì log dừng ở dòng START này
+        // (không có PASS/FAIL tương ứng) — biết ngay check nào kẹt (run #35).
+        Console.WriteLine($"START: {name}");
         try
         {
             body();
@@ -543,6 +585,7 @@ internal static class Program
                 if (dlg is null) Thread.Sleep(100);
             }
             if (dlg is null) throw new TimeoutException("Khong thay hop ProgressReportDialog mo ra (T4).");
+            Console.WriteLine("[trace] T4-report: hop mo, bat dau kiem tra.");
             var ok = false;
             try
             {
@@ -572,11 +615,13 @@ internal static class Program
                     if (save && appendText.Length > 0) box.Text += appendText;
                     ok = save;
                 });
+                Console.WriteLine($"[trace] T4-report: kiem tra xong, ok={ok}.");
             }
             finally
             {
                 // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
                 // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
+                Console.WriteLine("[trace] T4-report: bam nut dong hop.");
                 try
                 {
                     Application.Current.Dispatcher.Invoke(() =>
@@ -586,6 +631,7 @@ internal static class Program
                     });
                 }
                 catch { }
+                Console.WriteLine("[trace] T4-report: da bam nut, dong hop.");
                 CloseOpenWindows(typeof(ProgressReportDialog));
             }
         });
