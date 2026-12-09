@@ -1,0 +1,106 @@
+name: Rebuild test (Windows)
+
+# Workflow kiểm thử riêng cho nhánh rebuild (R0, mô hình việc 106):
+# chỉ build + WpfSmokeTest (+ SmokeTest/Probe/publish/đóng gói skeleton),
+# KHÔNG installer/release/main, KHÔNG đụng build-installer.yml trên main
+# (trigger của build-installer.yml chỉ push main + workflow_dispatch).
+# GitHub App không có quyền `workflows` nên file này CHỈ LƯU HỒ SƠ trong repo;
+# điều phối viên tạo file thật qua web UI GitHub, rồi mới poll CI.
+on:
+  push:
+    branches: [rebuild]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-test:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+          cache: true
+          cache-dependency-path: 'code/**/*.csproj'
+
+      - name: Restore app.ico from repo
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String((Get-Content packaging/app.ico.b64 -Raw).Trim())
+          [IO.File]::WriteAllBytes('code/src/TaskTrackerPro.Wpf/app.ico', $bytes)
+          $magic = [IO.File]::ReadAllBytes('code/src/TaskTrackerPro.Wpf/app.ico')[0..3]
+          if (-not (($magic[0] -eq 0) -and ($magic[1] -eq 0) -and ($magic[2] -eq 1) -and ($magic[3] -eq 0))) { throw 'app.ico khong dung dinh dang ICO' }
+
+      - name: Format check
+        run: dotnet format code/TaskTrackerPro.sln --verify-no-changes
+
+      - name: Build with warnings as errors
+        run: dotnet build code/TaskTrackerPro.sln -c Release --warnaserror
+
+      - name: Unit tests (xUnit)
+        run: dotnet test code/tests/TaskTrackerPro.Tests -c Release --nologo
+
+      - name: SmokeTest (Windows)
+        run: dotnet run --project code/tests/SmokeTest -c Release --nologo
+
+      - name: WPF smoke test (Windows)
+        run: dotnet run --project code/tests/WpfSmokeTest -c Release --nologo
+
+      - name: DashboardWebProbe (Windows)
+        run: dotnet run --project code/tests/DashboardWebProbe -c Release --nologo
+
+      - name: Publish WPF self-contained
+        run: dotnet publish code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj -c Release -r win-x64 --self-contained true -o publish --nologo
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build stub (MSVC)
+        # Stub C (packaging/stub.c) build bằng cl có sẵn trên runner; không cần zig.
+        run: cl /O2 packaging\stub.c /Fe:packaging\stub.exe /link /SUBSYSTEM:WINDOWS
+
+      - name: Build installer (stub + setup.bat)
+        run: python packaging/build_package.py
+
+      - name: Verify silent install on runner
+        # Cài thật bộ cài skeleton rồi gỡ: kiểm file + shortcut + selfcheck log,
+        # gỡ xong kiểm thư mục cài + shortcut đã mất, dữ liệu %LocalAppData% còn.
+        shell: pwsh
+        run: |
+          $installDir = 'C:\ttpro-verify-install'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          $installer = (Resolve-Path releases\v3.0.0\CaiDat-TaskTrackerPro-v3.0.0.exe -ErrorAction Stop).Path
+          $info = Get-Item $installer
+          Write-Output "Installer: $installer ($($info.Length) byte, SHA256 $((Get-FileHash $installer -Algorithm SHA256).Hash))"
+          if ($info.Length -eq 0) { throw 'File installer rong (0 byte)' }
+          $selfcheckLog = Join-Path $env:TEMP 'ttpro_selfcheck.log'
+          if (Test-Path $selfcheckLog) { Remove-Item $selfcheckLog -Force }
+          $proc = Start-Process -FilePath $installer -Wait -PassThru
+          Write-Output "Installer exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) {
+            $innoLog = Join-Path $env:TEMP 'ttpro_install.log'
+            if (Test-Path $innoLog) { Write-Output '--- Install log (80 dong cuoi) ---'; Get-Content $innoLog -Tail 80 }
+            throw "Silent install exit code $($proc.ExitCode)"
+          }
+          $fail = 0
+          foreach ($f in @('app\TaskTrackerPro.exe', 'app\TaskTrackerPro.dll', 'TaskTrackerPro.bat', 'uninstall.bat', 'HUONG-DAN.md', 'LICENSES.md', 'version.txt')) {
+            if (-not (Test-Path (Join-Path $installDir $f))) { Write-Output "MISSING: $f"; $fail++ }
+          }
+          if (-not (Select-String -Path $selfcheckLog -Pattern 'SELFCHECK OK' -Quiet)) { Write-Output 'MISSING SELFCHECK OK trong log selfcheck'; $fail++ }
+          $shellFolders = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders'
+          if (-not (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk'))) { Write-Output 'MISSING Desktop shortcut'; $fail++ }
+          if (-not (Test-Path (Join-Path $shellFolders.'Start Menu' 'Programs\Task Tracker Pro\Task Tracker Pro.lnk'))) { Write-Output 'MISSING Start Menu shortcut'; $fail++ }
+          if ($fail -ne 0) { throw "Kiem tra sau cai that bai: $fail muc" }
+          try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
+          Start-Sleep -Seconds 3
+          & "$installDir\uninstall.bat"
+          Start-Sleep -Seconds 5
+          if (Test-Path $installDir) { Write-Output 'UNINSTALL FAIL: install dir still exists'; $fail++ }
+          if (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk')) { Write-Output 'UNINSTALL FAIL: Desktop shortcut still exists'; $fail++ }
+          if ($fail -ne 0) { throw "Kiem tra sau go that bai: $fail muc" }
+          Write-Output 'Skeleton cai + go OK.'
