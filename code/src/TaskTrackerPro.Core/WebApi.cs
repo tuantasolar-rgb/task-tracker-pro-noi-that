@@ -29,8 +29,11 @@ public sealed class WebApiRouter
 
     public WebApiRouter(AppDb db, TaskState tasks)
     {
-        _db = db;
-        _tasks = tasks;
+        // Fail-fast: _tasks null thì Viewer (dòng 73) sẽ NRE ở lần Route đầu tiên
+        // thay vì báo rõ — bài học CI run 48299193423 attempt #2 (race test setup
+        // capture AppState.Tasks null). Không bao giờ nuốt NRE bằng catch chung.
+        _db = db ?? throw new ArgumentNullException(nameof(db));
+        _tasks = tasks ?? throw new ArgumentNullException(nameof(tasks));
     }
 
     public WebResponse Route(string method, string path, IReadOnlyDictionary<string, string?> query, string? bodyJson)

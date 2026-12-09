@@ -11,13 +11,13 @@ public sealed class R3SampleDataTests : IDisposable
 {
     private readonly string _path;
     private readonly AppDb _db;
+    private readonly TaskState _tasks;
 
     public R3SampleDataTests()
     {
         _path = TestDbHelper.NewTempPath();
         _db = new AppDb(_path);
-        AppState.ResetForTests();
-        AppState.Initialize(_db);
+        _tasks = AppState.InitializeForTests(_db);
     }
 
     public void Dispose()
@@ -51,7 +51,7 @@ public sealed class R3SampleDataTests : IDisposable
     [Fact]
     public void Seed_Creates_Customer_NguyenVanMau()
     {
-        var admin = AppState.Tasks!.CurrentUser;
+        var admin = _tasks.CurrentUser;
         var batch = new SampleDataV21(_db).Seed(admin);
         Assert.NotNull(batch);
         Assert.Equal("Nguyễn Văn Mẫu", Text("SELECT Customer FROM Projects WHERE SampleBatchId = " + batch!.Id + ";"));
@@ -62,7 +62,7 @@ public sealed class R3SampleDataTests : IDisposable
     [Fact]
     public void Seed_QuoteTotal_120M_Installments_40_40_20()
     {
-        var admin = AppState.Tasks!.CurrentUser;
+        var admin = _tasks.CurrentUser;
         var batch = new SampleDataV21(_db).Seed(admin);
         using var conn = new SqliteConnection($"Data Source={_path}");
         conn.Open();
@@ -83,7 +83,7 @@ public sealed class R3SampleDataTests : IDisposable
     [Fact]
     public void Seed_Twice_Throws()
     {
-        var admin = AppState.Tasks!.CurrentUser;
+        var admin = _tasks.CurrentUser;
         new SampleDataV21(_db).Seed(admin);
         Assert.Throws<RuleException>(() => new SampleDataV21(_db).Seed(admin));
     }

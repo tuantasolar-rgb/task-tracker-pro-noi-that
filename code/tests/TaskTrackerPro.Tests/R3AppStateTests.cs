@@ -16,8 +16,7 @@ public sealed class R3AppStateTests : IDisposable
     {
         _path = TestDbHelper.NewTempPath();
         _db = new AppDb(_path);
-        AppState.ResetForTests();
-        AppState.Initialize(_db);
+        AppState.InitializeForTests(_db);
     }
 
     public void Dispose()

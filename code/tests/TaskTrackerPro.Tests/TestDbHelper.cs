@@ -13,6 +13,10 @@ public static class TestDbHelper
         return Path.Combine(dir, Guid.NewGuid().ToString("N") + ".db");
     }
 
+    /// <summary>R3 — dựng query dict cho Route (dùng chung cho test WebApi).</summary>
+    public static Dictionary<string, string?> Q(params (string, string)[] pairs) =>
+        pairs.ToDictionary(p => p.Item1, p => (string?)p.Item2);
+
     /// <summary>R4 — seed dữ liệu mẫu V2.1 (Q6) lên DB test đã mở. Cần
     /// <see cref="AppState.Initialize"/> trước (người hiện tại phải là Quản lý —
     /// user seed mặc định của DB mới). Dọn bằng <see cref="DeleteDbFiles"/> sau test.</summary>

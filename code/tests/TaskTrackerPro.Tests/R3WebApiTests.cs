@@ -21,12 +21,11 @@ public sealed class R3WebApiTests : IDisposable
     {
         _path = TestDbHelper.NewTempPath();
         _db = new AppDb(_path);
-        AppState.ResetForTests();
-        AppState.Initialize(_db);
-        _admin = AppState.Tasks!.CurrentUser;
+        var tasks = AppState.InitializeForTests(_db);
+        _admin = tasks.CurrentUser;
         _tho = new UserService(_db).Add("Anh Thợ", (long)Role.Tho);
         new SampleDataV21(_db).Seed(_admin);
-        _router = new WebApiRouter(_db, AppState.Tasks!);
+        _router = new WebApiRouter(_db, tasks);
     }
 
     public void Dispose()
@@ -35,9 +34,6 @@ public sealed class R3WebApiTests : IDisposable
         _db.Dispose();
         TestDbHelper.DeleteDbFiles(_path);
     }
-
-    private static Dictionary<string, string?> Q(params (string, string)[] pairs) =>
-        pairs.ToDictionary(p => p.Item1, p => (string?)p.Item2);
 
     private static JsonElement Body(WebResponse r)
     {
@@ -64,7 +60,7 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void Today_Returns_Overdue_Today_Upcoming_Groups()
     {
-        var el = Body(_router.Route("GET", "/api/today", Q(), null));
+        var el = Body(_router.Route("GET", "/api/today", TestDbHelper.Q(), null));
         Assert.Equal(1, el.GetProperty("overdue").GetArrayLength());
         Assert.Equal(1, el.GetProperty("today").GetArrayLength());
         Assert.Equal(1, el.GetProperty("upcoming").GetArrayLength());
@@ -73,14 +69,14 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void Tasks_List_Returns_Sample_Tasks()
     {
-        var el = Body(_router.Route("GET", "/api/tasks", Q(), null));
+        var el = Body(_router.Route("GET", "/api/tasks", TestDbHelper.Q(), null));
         Assert.Equal(3, el.GetProperty("total").GetInt32());
     }
 
     [Fact]
     public void TaskDetail_Includes_Checklist()
     {
-        var el = Body(_router.Route("GET", "/api/tasks/" + FirstTaskId(), Q(), null));
+        var el = Body(_router.Route("GET", "/api/tasks/" + FirstTaskId(), TestDbHelper.Q(), null));
         Assert.Equal(3, el.GetProperty("checklist").GetArrayLength());
         Assert.Equal("[MẪU V2.1] Căn hộ — Nguyễn Văn Mẫu", el.GetProperty("project").GetString());
     }
@@ -89,7 +85,7 @@ public sealed class R3WebApiTests : IDisposable
     public void StartTask_Manager_Moi_To_DangLam()
     {
         var id = FirstTaskId();
-        var el = Body(_router.Route("POST", $"/api/tasks/{id}/start", Q(), null));
+        var el = Body(_router.Route("POST", $"/api/tasks/{id}/start", TestDbHelper.Q(), null));
         Assert.True(el.GetProperty("ok").GetBoolean());
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = "SELECT Status FROM Tasks WHERE Id = $t;";
@@ -101,7 +97,7 @@ public sealed class R3WebApiTests : IDisposable
     public void StartTask_UnrelatedTho_Forbidden_403()
     {
         var r = _router.Route("POST", $"/api/tasks/{FirstTaskId()}/start",
-            Q(("userId", _tho.Id.ToString())), null);
+            TestDbHelper.Q(("userId", _tho.Id.ToString())), null);
         Assert.Equal(403, r.Status);
         Assert.Contains("Không có quyền", r.Json);
     }
@@ -111,7 +107,7 @@ public sealed class R3WebApiTests : IDisposable
     {
         ReassignFirstTaskToTho();
         var el = Body(_router.Route("POST", $"/api/tasks/{FirstTaskId()}/start",
-            Q(("userId", _tho.Id.ToString())), null));
+            TestDbHelper.Q(("userId", _tho.Id.ToString())), null));
         Assert.True(el.GetProperty("ok").GetBoolean());
     }
 
@@ -119,12 +115,12 @@ public sealed class R3WebApiTests : IDisposable
     public void Submit_Then_Reopen_RoundTrip()
     {
         var id = FirstTaskId();
-        Body(_router.Route("POST", $"/api/tasks/{id}/start", Q(), null));
-        Body(_router.Route("POST", $"/api/tasks/{id}/submit", Q(), null));
-        var el = Body(_router.Route("GET", $"/api/tasks/{id}", Q(), null));
+        Body(_router.Route("POST", $"/api/tasks/{id}/start", TestDbHelper.Q(), null));
+        Body(_router.Route("POST", $"/api/tasks/{id}/submit", TestDbHelper.Q(), null));
+        var el = Body(_router.Route("GET", $"/api/tasks/{id}", TestDbHelper.Q(), null));
         Assert.Equal((int)WorkTaskStatus.ChoNghiemThu, el.GetProperty("statusId").GetInt32());
-        Body(_router.Route("POST", $"/api/tasks/{id}/reopen", Q(), null));
-        el = Body(_router.Route("GET", $"/api/tasks/{id}", Q(), null));
+        Body(_router.Route("POST", $"/api/tasks/{id}/reopen", TestDbHelper.Q(), null));
+        el = Body(_router.Route("GET", $"/api/tasks/{id}", TestDbHelper.Q(), null));
         Assert.Equal((int)WorkTaskStatus.DangLam, el.GetProperty("statusId").GetInt32());
     }
 
@@ -139,7 +135,7 @@ public sealed class R3WebApiTests : IDisposable
             cmd.Parameters.AddWithValue("$t", id);
             itemId = (long)cmd.ExecuteScalar()!;
         }
-        var el = Body(_router.Route("POST", $"/api/tasks/{id}/checklist", Q(),
+        var el = Body(_router.Route("POST", $"/api/tasks/{id}/checklist", TestDbHelper.Q(),
             $"{{\"itemId\":{itemId},\"done\":true}}"));
         Assert.True(el.GetProperty("ok").GetBoolean());
         using var check = _db.Conn.CreateCommand();
@@ -151,16 +147,16 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void Quotes_AsTho_Forbidden_403_AsManager_200()
     {
-        var r = _router.Route("GET", "/api/quotes", Q(("userId", _tho.Id.ToString())), null);
+        var r = _router.Route("GET", "/api/quotes", TestDbHelper.Q(("userId", _tho.Id.ToString())), null);
         Assert.Equal(403, r.Status);
-        var el = Body(_router.Route("GET", "/api/quotes", Q(), null));
+        var el = Body(_router.Route("GET", "/api/quotes", TestDbHelper.Q(), null));
         Assert.Equal(1, el.GetProperty("total").GetInt32());
     }
 
     [Fact]
     public void Quotes_Post_Forbidden_EvenManager()
     {
-        var r = _router.Route("POST", "/api/quotes", Q(), "{}");
+        var r = _router.Route("POST", "/api/quotes", TestDbHelper.Q(), "{}");
         Assert.Equal(403, r.Status);
         Assert.Contains("chỉ xem", r.Json);
     }
@@ -168,8 +164,8 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void Contracts_And_Bom_AsTho_Forbidden()
     {
-        Assert.Equal(403, _router.Route("GET", "/api/contracts", Q(("userId", _tho.Id.ToString())), null).Status);
-        Assert.Equal(403, _router.Route("GET", "/api/bom", Q(("userId", _tho.Id.ToString())), null).Status);
+        Assert.Equal(403, _router.Route("GET", "/api/contracts", TestDbHelper.Q(("userId", _tho.Id.ToString())), null).Status);
+        Assert.Equal(403, _router.Route("GET", "/api/bom", TestDbHelper.Q(("userId", _tho.Id.ToString())), null).Status);
     }
 
     [Fact]
@@ -181,17 +177,17 @@ public sealed class R3WebApiTests : IDisposable
             cmd.Parameters.AddWithValue("$t", DateTime.UtcNow.ToString("O"));
             cmd.ExecuteNonQuery();
         }
-        var thoEl = Body(_router.Route("GET", "/api/inventory", Q(("userId", _tho.Id.ToString())), null));
+        var thoEl = Body(_router.Route("GET", "/api/inventory", TestDbHelper.Q(("userId", _tho.Id.ToString())), null));
         Assert.False(thoEl.GetProperty("items")[0].TryGetProperty("avgCost", out _));
         var kho = new UserService(_db).Add("Thủ kho", (long)Role.ThuKho);
-        var khoEl = Body(_router.Route("GET", "/api/inventory", Q(("userId", kho.Id.ToString())), null));
+        var khoEl = Body(_router.Route("GET", "/api/inventory", TestDbHelper.Q(("userId", kho.Id.ToString())), null));
         Assert.Equal(5000000, khoEl.GetProperty("items")[0].GetProperty("avgCost").GetDouble());
     }
 
     [Fact]
     public void Dashboard_Counts_And_7DayChart()
     {
-        var el = Body(_router.Route("GET", "/api/dashboard", Q(), null));
+        var el = Body(_router.Route("GET", "/api/dashboard", TestDbHelper.Q(), null));
         Assert.Equal(3, el.GetProperty("open").GetInt32());
         Assert.Equal(1, el.GetProperty("overdue").GetInt32());
         Assert.Equal(0, el.GetProperty("done").GetInt32());
@@ -201,7 +197,7 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void Users_List_Returns_Admin_And_Tho()
     {
-        var el = Body(_router.Route("GET", "/api/users", Q(), null));
+        var el = Body(_router.Route("GET", "/api/users", TestDbHelper.Q(), null));
         Assert.Equal(2, el.GetProperty("total").GetInt32());
         Assert.Contains("Anh Thợ", el.GetProperty("items").EnumerateArray()
             .Select(u => u.GetProperty("name").GetString()).ToList());
@@ -210,7 +206,7 @@ public sealed class R3WebApiTests : IDisposable
     [Fact]
     public void UnknownRoute_404_InvalidUserId_400()
     {
-        Assert.Equal(404, _router.Route("GET", "/api/khong-co", Q(), null).Status);
-        Assert.Equal(400, _router.Route("GET", "/api/today", Q(("userId", "abc")), null).Status);
+        Assert.Equal(404, _router.Route("GET", "/api/khong-co", TestDbHelper.Q(), null).Status);
+        Assert.Equal(400, _router.Route("GET", "/api/today", TestDbHelper.Q(("userId", "abc")), null).Status);
     }
 }

@@ -7,6 +7,8 @@ namespace TaskTrackerPro.Core;
 /// </summary>
 public static class AppState
 {
+    private static readonly object _sync = new();
+
     public static AppDb? Db { get; private set; }
 
     public static TaskState? Tasks { get; private set; }
@@ -14,14 +16,35 @@ public static class AppState
     /// <summary>Khởi tạo 1 lần lúc mở app (lũy đẳng — gọi lại không thay instance).</summary>
     public static void Initialize(AppDb db)
     {
-        Db ??= db;
-        Tasks ??= new TaskState(db);
+        lock (_sync)
+        {
+            Db ??= db;
+            Tasks ??= new TaskState(db);
+        }
+    }
+
+    /// <summary>Chỉ dùng trong test: reset + khởi tạo NGUYÊN TỬ rồi TRẢ VỀ TaskState
+    /// vừa tạo — test capture giá trị trả về, KHÔNG đọc lại static sau đó.
+    /// (Gốc race CI run 48299193423 attempt #2 — xem ghi chú đầy đủ ở
+    /// R3TestIsolationTests.cs. Kèm [assembly: CollectionBehavior
+    /// (DisableTestParallelization)] ở test project.)</summary>
+    public static TaskState InitializeForTests(AppDb db)
+    {
+        lock (_sync)
+        {
+            Db = db;
+            Tasks = new TaskState(db);
+            return Tasks;
+        }
     }
 
     /// <summary>Chỉ dùng trong test (harness tạo DB tạm mới mỗi test) — reset static state.</summary>
     public static void ResetForTests()
     {
-        Db = null;
-        Tasks = null;
+        lock (_sync)
+        {
+            Db = null;
+            Tasks = null;
+        }
     }
 }
