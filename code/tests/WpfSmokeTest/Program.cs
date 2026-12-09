@@ -54,13 +54,17 @@ internal static class Program
             AppState.Initialize(db);
 
             var app = new Application();
+            // Pack URI dùng TÊN ASSEMBLY (TaskTrackerPro — xem TaskTrackerPro.Wpf.csproj
+            // AssemblyName), không phải tên project/namespace (TaskTrackerPro.Wpf):
+            // dùng sai tên gây FileNotFoundException trên CI Windows (run 48307703867,
+            // step 9, Program.cs:57). App thật dùng URI tương đối nên không dính.
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
-                Source = new Uri("/TaskTrackerPro.Wpf;component/Themes/LightTheme.xaml", UriKind.Relative),
+                Source = new Uri("/TaskTrackerPro;component/Themes/LightTheme.xaml", UriKind.Relative),
             });
             app.Resources.MergedDictionaries.Add(new ResourceDictionary
             {
-                Source = new Uri("/TaskTrackerPro.Wpf;component/Themes/Controls.xaml", UriKind.Relative),
+                Source = new Uri("/TaskTrackerPro;component/Themes/Controls.xaml", UriKind.Relative),
             });
 
             var window = new MainWindow(db, AppState.Tasks!, null);
