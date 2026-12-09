@@ -26,6 +26,9 @@ public partial class MainWindow : Window
     private readonly ZaloView _zalo = new();
     private readonly GanttView _gantt = new();
     private readonly SettingsView _settings = new();
+    // Chan SelectionChanged tai nhap khi RefreshUserPicker gán ItemsSource/
+    // SelectedItem bằng code (xem RefreshUserPicker).
+    private bool _refreshingUserPicker;
     private readonly TaskDetailView _detail = new();
     private readonly TaskEditView _edit = new();
 
@@ -56,9 +59,19 @@ public partial class MainWindow : Window
             App.LogStartupError($"MainWindow: UserPicker null={UserPicker is null}, AppState.Tasks null={AppState.Tasks is null} sau InitializeComponent — bỏ qua chọn người dùng (app vẫn mở).");
             return;
         }
-        UserPicker.ItemsSource = AppState.Tasks.ListUsers();
-        UserPicker.DisplayMemberPath = "Name";
-        UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
+        // Chặn SelectionChanged tái nhập (run #36): ComboBox tự chọn mục đầu
+        // (Quản lý) khi gán ItemsSource — nếu để handler chạy, nó gọi
+        // SwitchUser(Quản lý) và lặng lẽ đổi CurrentUser đang là Thợ về Quản lý
+        // ngay trong lúc dựng MainWindow, khiến nút Báo giá/Hợp đồng/Zalo Hub
+        // hiện ra cho Thợ. Gán chọn bằng code không phải thao tác người dùng.
+        _refreshingUserPicker = true;
+        try
+        {
+            UserPicker.ItemsSource = AppState.Tasks.ListUsers();
+            UserPicker.DisplayMemberPath = "Name";
+            UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
+        }
+        finally { _refreshingUserPicker = false; }
         // V2: Báo giá/Hợp đồng chỉ Quản lý (thợ không thấy — ẩn hẳn khỏi sidebar như
         // InventoryView ẩn nút theo quyền). Gantt thì thợ vẫn thấy (chỉ việc của mình).
         // V2-14: Zalo Hub cũng chỉ Quản lý (liên quan nhắn tin khách hàng/thanh toán).
@@ -241,6 +254,7 @@ public partial class MainWindow : Window
 
     private void UserPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_refreshingUserPicker) return;
         if (UserPicker.SelectedItem is User u && u.Id != AppState.Tasks.CurrentUser.Id)
             AppState.SwitchUser(u);
     }

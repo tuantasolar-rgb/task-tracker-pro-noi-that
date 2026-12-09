@@ -1550,12 +1550,31 @@ internal static class Program
                 if (v.Content is null) throw new InvalidOperationException("DashboardView rong sau Refresh.");
                 var text = AllText(v);
                 // M-4: 6 dong tom tat mang so chinh (cau hoi van giu lam mo ta).
-                if (!text.Contains("Mở 3 việc — nhiều nhất Mới (2)")) throw new InvalidOperationException("Thieu tom tat BĐ1.");
-                if (!text.Contains("Quá hạn 1 việc — nhiều nhất Quản lý (1)")) throw new InvalidOperationException("Thieu tom tat BĐ2.");
-                if (!text.Contains("Xong 1 việc trong") || !text.Contains("tuần cao nhất 1")) throw new InvalidOperationException("Thieu tom tat BĐ3.");
-                if (!text.Contains("Chờ lâu nhất")) throw new InvalidOperationException("Thieu tom tat BĐ4.");
-                if (!text.Contains("Tiến độ trung bình") || !text.Contains("dự án có việc quá hạn")) throw new InvalidOperationException("Thieu tom tat BĐ5.");
-                if (!text.Contains("Đề xuất 0")) throw new InvalidOperationException("Thieu tom tat BĐ6.");
+                // SO LUONG TINH TU SERVICE (run #36): DB dung chung ca Run() nen
+                // so cung khong duoc hardcode — check T4 quet tao 3 viec mo + 1 xong,
+                // check T4 bao cao tao 2 viec mo, lam lech moi so cung ("Mo 3 viec",
+                // "Qua han 1 viec", "Xong 1 viec") so voi DB that. Tinh ky vong tu
+                // DashboardService (cung filter mac dinh nhu view) theo dung cong
+                // thuc RenderChart1-6 — van kiem view hien dung so service, khong
+                // con phu thuoc thu tu/so luong viec cac check truoc tao ra.
+                var dashData = new DashboardService(db, svc).GetDashboard(DashboardFilter.Default);
+                var openRows = dashData.ByStatus.Where(s => s.Status != WorkTaskStatus.HoanThanh).OrderByDescending(s => s.Count).ToList();
+                var topOpen = openRows.FirstOrDefault();
+                var exp1 = topOpen is not null && openRows.Sum(s => s.Count) > 0
+                    ? $"Mở {openRows.Sum(s => s.Count)} việc — nhiều nhất {TaskStatusNames.NameOf(topOpen.Status)} ({topOpen.Count})" : "";
+                if (exp1.Length > 0 && !text.Contains(exp1)) throw new InvalidOperationException($"Thieu tom tat BĐ1 (can '{exp1}').");
+                var odRows = dashData.OverdueByPerson.OrderByDescending(p => p.Count).ToList();
+                var exp2 = odRows.Count > 0 ? $"Quá hạn {odRows.Sum(p => p.Count)} việc — nhiều nhất {odRows[0].UserName} ({odRows[0].Count})" : "";
+                if (exp2.Length > 0 && !text.Contains(exp2)) throw new InvalidOperationException($"Thieu tom tat BĐ2 (can '{exp2}').");
+                var wkRows = dashData.CompletedByWeek.OrderBy(w => w.WeekStart).ToList();
+                var exp3 = wkRows.Count > 0 ? $"Xong {wkRows.Sum(w => w.Count)} việc trong {wkRows.Count} tuần — tuần cao nhất {wkRows.Max(w => w.Count)} ({wkRows.OrderByDescending(w => w.Count).First().WeekStart:dd/MM})" : "";
+                if (exp3.Length > 0 && !text.Contains(exp3)) throw new InvalidOperationException($"Thieu tom tat BĐ3 (can '{exp3}').");
+                var exp4 = dashData.WaitingTop.Count > 0 ? $"Chờ lâu nhất {dashData.WaitingTop.Max(w => w.DaysWaiting)} ngày" : "";
+                if (exp4.Length > 0 && !text.Contains(exp4)) throw new InvalidOperationException($"Thieu tom tat BĐ4 (can '{exp4}').");
+                var exp5 = dashData.ByProject.Count > 0 ? $"Tiến độ trung bình {(int)Math.Round(dashData.ByProject.Average(p => p.Percent))}% — {dashData.ByProject.Count(p => p.OverdueCount > 0)} dự án có việc quá hạn" : "";
+                if (exp5.Length > 0 && !text.Contains(exp5)) throw new InvalidOperationException($"Thieu tom tat BĐ5 (can '{exp5}').");
+                var exp6 = $"Đề xuất {dashData.MaterialProposed} · Đã duyệt {dashData.MaterialApproved} · Thiếu {dashData.MaterialShortage}";
+                if (!text.Contains(exp6)) throw new InvalidOperationException($"Thieu tom tat BĐ6 (can '{exp6}').");
                 // M-1: dong cho qua 3 ngay co them chu, khong chi khac mau.
                 if (!text.Contains("quá 3 ngày")) throw new InvalidOperationException("Thieu dau hieu 'quá 3 ngày' (M-1).");
                 // H-1: chu do "Quá hạn" dung RedText #F87171, khong con Run nao dung Red #EF4444.
@@ -1758,6 +1777,7 @@ internal static class Program
                     svc.CurrentUser = tho;
                     var vTho = new DashboardView();
                     vTho.Refresh();
+                    Console.WriteLine($"[trace] T6-role: CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, KpiGrid={FindByName<Grid>(vTho, "KpiGrid")?.Visibility}, LogCard={FindByName<Border>(vTho, "LogCard")?.Visibility}.");
                     if (FindByName<Grid>(vTho, "KpiGrid")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay hang KPI.");
                     if (FindByName<Border>(vTho, "LogCard")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay khoi nhat ky.");
                 }
@@ -1889,6 +1909,7 @@ internal static class Program
                 {
                     svc.CurrentUser = tho;
                     var w = new MainWindow();
+                    Console.WriteLine($"[trace] T7-role: CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, NavQuotes={FindByName<Button>(w, "NavQuotes")?.Visibility}, NavContracts={FindByName<Button>(w, "NavContracts")?.Visibility}, NavZaloHub={FindByName<Button>(w, "NavZaloHub")?.Visibility}.");
                     try
                     {
                         if (FindByName<Button>(w, "NavQuotes")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Bao gia.");

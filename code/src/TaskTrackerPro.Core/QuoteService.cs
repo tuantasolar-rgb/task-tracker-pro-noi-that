@@ -959,14 +959,12 @@ public sealed class QuoteService
             var project = _svc.AddProjectTx(q.ProjectName, q.CustomerName, q.CustomerAddress, today, null, _svc.CurrentUser.Name, tx);
             // 1 nhóm = 1 việc. Ghi lại taskId từng nhóm để gắn phiếu xuất theo vật tư.
             var groupTaskIds = new Dictionary<long, long>();
-            var groupTasks = new Dictionary<long, WorkTask>();
             foreach (var g in groups)
             {
                 var code = _svc.NextTaskCode();
                 var taskId = _svc.AddTaskTx(g.Name, project.Id, q.ProjectName, _svc.CurrentUser.Id,
                     due, null, Priority.Thuong, TemplateSteps.ToStage(g.Step), "", null, null, tx, code);
                 groupTaskIds[g.Id] = taskId;
-                groupTasks[g.Id] = _svc.GetTask(taskId)!;
             }
             // BOM gom theo vật tư: phiếu XK cho phần đủ tồn, đề xuất Thiếu cho phần còn thiếu.
             var slipCount = 0;
@@ -980,7 +978,11 @@ public sealed class QuoteService
                 var firstLine = _bom.ListBomLines(quoteId).FirstOrDefault(l => l.MaterialId == materialId);
                 var taskId = firstLine is null ? groupTaskIds.Values.First()
                     : groupTaskIds.TryGetValue(_bom.GetItemGroupId(firstLine.QuoteItemId), out var gid) ? gid : groupTaskIds.Values.First();
-                var task = groupTasks[taskId];
+                // groupTasks cũ key theo GroupId, còn taskId là Id việc — tra
+                // trực tiếp bằng Id việc (sửa lỗi run #36: groupTasks[taskId]
+                // ném KeyNotFoundException key '11' khi Id việc != Id nhóm,
+                // làm cả CreateProjectFromQuote rollback).
+                var task = _svc.GetTask(taskId)!;
                 if (stock >= required)
                 {
                     // V2-14-1: phiếu XK tự sinh từ V2-4 ghi QuoteId của báo giá.
