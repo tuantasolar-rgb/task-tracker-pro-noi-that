@@ -194,17 +194,24 @@ internal static class Program
     /// <summary>Đóng mọi cửa sổ đang mở thuộc các kiểu cho trước (con trước, cha sau).
     /// Dùng trong finally của driver: nếu driver ném lỗi giữa chừng thì luồng chính
     /// không kẹt trong ShowDialog mà check chỉ FAIL gọn. Nuốt mọi lỗi — finally
-    /// không bao giờ được ném.</summary>
+    /// không bao giờ được ném.
+    /// BẮT BUỘC dùng BeginInvoke (không đồng bộ), KHÔNG dùng Invoke: finally chạy
+    /// sau khi đã bấm nút đóng hộp nên vòng dispatcher lồng nhau có thể đã thoát
+    /// (ShowDialog đã trả về) — Invoke đồng bộ sẽ chờ mãi trong khi luồng chính
+    /// đang chờ driver ở GetResult → deadlock (run #32 treo đúng check tạo nhóm
+    /// sau khi thêm hàm này bằng Invoke). BeginInvoke chỉ xếp việc vào hàng đợi:
+    /// vòng lặp còn chạy thì hộp được đóng, đã thoát thì hộp vốn đã đóng rồi nên
+    /// việc xếp hàng cũng vô hại.</summary>
     private static void CloseOpenWindows(params Type[] types)
     {
         try
         {
-            Application.Current.Dispatcher.Invoke(() =>
+            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
             {
                 foreach (var type in types)
                     foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w.GetType() == type).ToList())
                         try { w.Close(); } catch { }
-            });
+            }));
         }
         catch { }
     }
