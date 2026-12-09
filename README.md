@@ -1,6 +1,6 @@
 # Task Tracker Pro Nội thất — BẢN XÂY LẠI (rebuild, v3.0.0)
 
-> **Trạng thái:** R2 — S6 Cài đặt: nhóm Tài chính (ngưỡng biên + lịch thanh toán + mẫu HĐ) + vai trò + nhà cung cấp (đợt 1, việc 112). Đã xong: AppSettings ngưỡng biên 22/10 + PaymentScheduleSettings 40/40/20 + RoleService/UserService + xem trước mẫu HĐ (dữ liệu mẫu Q6) + SettingsView WPF. Chưa nối màn vào khung app (R3).
+> **Trạng thái:** R3 — Khung app + RBAC nền + hệ thống v3 + Web thợ + dữ liệu mẫu V2.1 (đợt 1, việc 112). Đã xong: MainWindow/sidebar 6 nhóm (5 cũ + Tài chính mới) + màn mở mặc định theo vai trò (Q7) + AppState.Tasks.CurrentUser một nguồn duy nhất + chặn quyền tầng service (Authorization) + ẩn tài chính theo vai trò (K7) + theme v3 sáng/tối (check_contrast ≥ 4,5:1 cả 2 theme) + Web thợ HttpListener 8080 (router test được, wwwroot 1 file) + seed mẫu V2.1 (Nguyễn Văn Mẫu, 120M, 40/40/20) + xóa BridgeExport khỏi nhánh. Màn S0–S17 (trừ S6) là placeholder — ticket R5–R17 lấp đầy.
 > **Nhánh:** `rebuild` (từ main 2.1.0, commit `185c1d1c`). Không động main, không động nhánh V2-15.
 > **Căn cứ:** `../KE-HOACH-XAY-LAI-110.md` (§1 kiến trúc, §4.2 đợt 1, §7-Q1/Q2/Q9) + ticket R0.
 
@@ -8,8 +8,10 @@
 
 ```text
 TaskTrackerPro.sln               6 project (Core + Wpf + Tests + WpfSmokeTest + SmokeTest + DashboardWebProbe)
-code/src/TaskTrackerPro.Core/     .NET 8, không WPF — AppInfo.cs (phiên bản 3.0.0) + Models.cs + AppDb.cs (schema mới v3 + migration 2.1.0) + 4 service CRUD (Supplier/ContractTemplate/Reservation/ChangeOrder)
-code/src/TaskTrackerPro.Wpf/     .NET 8 Windows + WPF — App/MainWindow skeleton + --selfcheck + Views/SettingsView (S6, R2)
+code/src/TaskTrackerPro.Core/     .NET 8, không WPF — AppInfo.cs (phiên bản 3.0.0) + Models.cs + AppDb.cs (schema mới v3 + migration 2.1.0) + 4 service CRUD (Supplier/ContractTemplate/Reservation/ChangeOrder) + AppState/TaskState (CurrentUser 1 nguồn) + Authorization/FinanceVisibility/Navigation/MarginFlag + SampleDataV21 + WebApi (HttpListener 8080, router thuần test được)
+code/src/TaskTrackerPro.Wpf/     .NET 8 Windows + WPF — App/MainWindow khung v3 + --selfcheck + Views/SettingsView (S6, R2, đã nối WebApi.IsRunning) + Views/PlaceholderView (màn R5–R17) + Themes/ (Light/Dark/Controls, hệ v3)
+code/src/TaskTrackerPro.Web/wwwroot/index.html  Web thợ 1 file (7 tab, thẻ số, biểu đồ cột)
+tools/check_contrast.py          kiểm tương phản token v3 >= 4,5:1 cả 2 theme
 code/tests/TaskTrackerPro.Tests/  xUnit — 78 test: AppInfo.Version = "3.0.0" + 33 test R1 (schema/migration/service) + 44 test R2 (S6), chạy bằng harness reflection trên VM (xem docs/HANDOFF-R2.md §5)
 code/tests/SmokeTest/            console skeleton, 0 check (harness thật ở R4)
 code/tests/WpfSmokeTest/         WPF skeleton, 0 check (chỉ chạy thật trên Windows; harness ở R4)

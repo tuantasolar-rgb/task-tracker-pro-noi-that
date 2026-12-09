@@ -49,5 +49,9 @@
     <Compile Include="R2SupplierDeleteTests.cs" />
     <Compile Include="R2ContractPreviewTests.cs" />
     <Compile Include="R2ThemeSettingsTests.cs" />
+    <Compile Include="R3AppStateTests.cs" />
+    <Compile Include="R3AuthorizationTests.cs" />
+    <Compile Include="R3SampleDataTests.cs" />
+    <Compile Include="R3WebApiTests.cs" />
   </ItemGroup>
 </Project>

@@ -318,6 +318,20 @@ public sealed class AppSettings
     /// xưởng (Q4). Mặc định = DefaultMarginRedPercent. Nhãn "TẠM" ở S6 hiện tới khi Chủ tịch chốt cứng.</summary>
     public int MarginRedPercent { get; set; } = DefaultMarginRedPercent;
 
+    /// <summary>R3 (A6): % VAT mặc định của báo giá mới — tham số S6, không hard-code 10
+    /// trong code tính toán. Giá trị 10% là mặc định duy nhất (quyết Giám đốc V2-12 điểm 1);
+    /// báo giá đã lưu giữ VatPercent riêng của nó.</summary>
+    public double DefaultVatPercent { get; set; } = 10;
+
+    /// <summary>R3 (A6, N6): thời hạn bảo hành mặc định — kết cấu 24 tháng, phụ kiện 12 tháng.
+    /// Tham số S6; ngày nghiệm thu bàn giao (Acceptance) là đầu vào, ticket bảo hành V2.1+.</summary>
+    public int WarrantyMonthsStructure { get; set; } = 24;
+    public int WarrantyMonthsAccessory { get; set; } = 12;
+
+    /// <summary>Hạn bảo hành tính từ ngày nghiệm thu bàn giao theo loại hạng mục.</summary>
+    public DateOnly WarrantyEndDate(DateOnly acceptanceDate, bool structure) =>
+        acceptanceDate.AddMonths(structure ? WarrantyMonthsStructure : WarrantyMonthsAccessory);
+
     /// <summary>R2: validation ngưỡng biên S6 — số nguyên 0–100, mức đỏ &lt; mức vàng.
     /// Trả null khi hợp lệ, ngược lại trả thông báo lỗi tiếng Việt (sai thì lỗi + không lưu).</summary>
     public static string? ValidateMarginThresholds(int warnPercent, int redPercent)

@@ -2,193 +2,198 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Danh sách việc hôm nay cho thợ: xem việc, bắt đầu, cập nhật tiến độ và chụp ảnh.">
-<title>Task Tracker Pro: Việc hôm nay</title>
-<link rel="stylesheet" href="styles.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Tracker Pro — Web thợ</title>
+<!-- R3 — Web thợ 1 file duy nhất (spec V2-15 §Web + kế hoạch 110 §2.19): 1 cột,
+     7 tab, thẻ số, biểu đồ cột. Thợ chỉ xem + cập nhật việc (bắt đầu/gửi nghiệm thu/
+     mở lại/tick checklist); báo giá/BOM/hợp đồng chỉ xem (Quản lý/Sale), không sửa.
+     Token theo hệ v3 §A1–§A3: thẻ 12px, chip 6px, tab/nút 8px, chữ 13/14/16/22. -->
+<style>
+:root{
+  --app:#F8FAFC; --card:#FFFFFF; --border:#E2E8F0; --text:#0F172A; --sub:#5E6E83;
+  --primary:#7C3AED; --primary-soft:#F3EFFE; --red:#DC2626; --red-soft:#FEF9F9;
+  --green:#15803D; --yellow:#B45309; --cyan:#0E7490;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--app);color:var(--text);font:14px/1.5 system-ui,sans-serif}
+header{padding:16px 16px 8px}
+h1{font-size:22px;margin:0}
+.sub{font-size:13px;color:var(--sub);margin:2px 0 0}
+select{font-size:14px;padding:8px;border:1px solid var(--border);border-radius:8px;background:#fff;margin-top:8px}
+/* 7 tab flex:1 wrap 2 hàng (H1): hàng 1: 4 tab, hàng 2: 3 tab 25% căn trái. */
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px}
+.tabs button{flex:1 1 25%;padding:10px 4px;font-size:14px;border:1px solid var(--border);
+  border-radius:8px;background:#fff;color:var(--text)}
+.tabs button.active{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);font-weight:700}
+main{padding:8px 16px 32px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 8px}
+.muted{font-size:13px;color:var(--sub)}
+.stats{display:flex;gap:16px}
+.stat{flex:1;text-align:center;padding:16px 12px}
+.stat .num{font-size:24px;font-weight:700}
+.stat .lbl{font-size:13px;color:var(--sub)}
+.stat .num.red{color:var(--red)}
+.task{border-bottom:1px solid var(--border);padding:12px 0}
+.task:last-child{border-bottom:none}
+.task .title{font-size:14px;font-weight:700}
+.task .meta{font-size:13px;color:var(--sub)}
+.task .meta .overdue{color:var(--red);font-weight:700}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;border-radius:6px;background:var(--primary-soft);color:var(--primary)}
+.chip.red{background:var(--red-soft);color:var(--red)}
+button.action{height:32px;padding:0 12px;font-size:14px;border:1px solid var(--border);
+  border-radius:8px;background:#fff;margin:4px 8px 4px 0}
+button.primary{height:48px;padding:0 24px;font-size:14px;border:none;border-radius:8px;background:var(--primary);color:#fff}
+button:disabled{opacity:.45}
+.bar-row{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:8px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.bar{width:100%;max-width:36px;background:var(--primary);border-radius:8px 8px 0 0;min-height:2px}
+.bar-lbl{font-size:13px;color:var(--sub);margin-top:4px}
+.bar-val{font-size:13px;font-weight:700}
+input[type=checkbox]{width:18px;height:18px}
+label.chk{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+label.chk:last-child{border-bottom:none}
+</style>
 </head>
 <body>
-<header class="topbar">
-  <div>
-    <div class="app-name">Task Tracker Pro</div>
-    <div class="save-state">Đã lưu trên máy, offline-first</div>
-  </div>
+<header>
+  <h1>Task Tracker Pro — Web thợ</h1>
+  <p class="sub">Xem + cập nhật việc trên điện thoại — cùng mạng LAN, cổng 8080.</p>
   <select id="userPicker" aria-label="Người dùng"></select>
 </header>
-
-<nav class="tabs">
-  <button id="tabToday" class="active">Việc hôm nay</button>
-  <button id="tabDashboard">Dashboard</button>
-  <button id="tabDetail">Chi tiết việc</button>
-  <button id="tabInventory">Kho</button>
-  <button id="tabQuotes">Báo giá</button>
-  <button id="tabContracts">Hợp đồng</button>
-  <button id="tabGantt">Gantt</button>
-</nav>
-
-<main id="todayView">
-  <div class="stats">
-    <div class="stat red" id="statOverdue"><span class="num">0</span><span class="lbl">Quá hạn</span></div>
-    <div class="stat" id="statToday"><span class="num">0</span><span class="lbl">Hôm nay</span></div>
-    <div class="stat yellow" id="statWaiting"><span class="num">0</span><span class="lbl">Chờ nghiệm thu</span></div>
-  </div>
-  <div id="taskList"><p class="muted">Đang tải…</p></div>
-</main>
-
-<!-- V1.2-6: Dashboard trên Web: cùng 6 biểu đồ, cùng thứ tự BĐ1..BĐ6, cùng bộ lọc
-     như desktop, chỉ đổi bố cục thành 1 cột duy nhất, 6 thẻ xếp dọc, thẻ nào cũng rộng
-     toàn màn hình. Biểu đồ vẽ bằng CSS thuần (div thanh ngang/dọc theo tỉ lệ), không
-     thêm thư viện JS. -->
-<main id="dashboardView" hidden>
-  <h2 class="screen-title">Dashboard</h2>
-  <p class="screen-desc">Tổng quan tiến độ toàn bộ dự án: xem rồi bấm biểu đồ để xuống chi tiết.</p>
-  <div class="filter-row">
-    <button id="filterBtn" class="secondary">Lọc</button>
-    <span id="filterSummary" class="muted">Tất cả, Tất cả, 4 tuần qua</span>
-  </div>
-  <p id="dashStatus" class="muted small"></p>
-  <p id="dashSample"></p>
-  <div id="dashCreateFirst" hidden><button id="createFirstBtn" class="primary">+ Tạo việc đầu tiên</button></div>
-  <div id="dashCards"><p class="muted">Đang tải…</p></div>
-  <div class="sticky-primary">
-    <button id="exportBtn" class="primary">Xuất báo cáo (PDF)</button>
-    <p class="sticky-note">Bản PDF chỉ có bảng số liệu, không có hình biểu đồ.</p>
-  </div>
-</main>
-
-<!-- Màn danh sách việc cho drill-down từ Dashboard (BĐ1/BĐ2/BĐ3/BĐ5/BĐ6).
-     Web V1 không có màn danh sách riêng nên màn này chỉ là danh sách lọc sẵn dùng lại
-     taskCard có sẵn: không phải màn S mới, không tạo/sửa việc trên web. -->
-<main id="tasksView" hidden>
-  <button id="tasksBackBtn" class="secondary">← Về Dashboard</button>
-  <h2 id="tasksTitle" class="screen-title">Danh sách việc</h2>
-  <p id="tasksNotice" class="warn" hidden></p>
-  <div id="tasksList"><p class="muted">Đang tải…</p></div>
-</main>
-
-<main id="detailView" hidden>
-  <button id="backBtn" class="secondary">← Về việc hôm nay</button>
-  <div id="detailBody"><p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p></div>
-</main>
-
-<!-- V1.3-8: Kho trên Web: CHỈ XEM (không tạo phiếu, không sửa danh mục, không import).
-     Bảng tồn + danh sách Cần mua + danh sách phiếu, 1 cột dọc. -->
-<main id="inventoryView" hidden>
-  <h2 class="screen-title">Kho</h2>
-  <p class="screen-desc">Vật tư nào còn, vật tư nào sắp hết, vật tư nào đã hết. Chỉ xem: tạo phiếu nhập/xuất làm trên app desktop.</p>
-  <p id="invSummary" class="muted small"></p>
-  <div class="filter-row">
-    <input type="text" id="invSearch" placeholder="Tìm theo mã/tên" style="margin:0">
-    <select id="invGroup" style="margin:0; width:auto">
-      <option value="">Tất cả nhóm</option>
-      <option value="Go">Gỗ</option>
-      <option value="PhuKien">Phụ kiện</option>
-      <option value="Son">Sơn</option>
-      <option value="Keo">Keo</option>
-      <option value="DienNuoc">Điện nước</option>
-      <option value="Khac">Khác</option>
-    </select>
-    <select id="invStatus" style="margin:0; width:auto">
-      <option value="">Tất cả</option>
-      <option value="TonThap">Tồn thấp</option>
-      <option value="NguyCap">Nguy cấp</option>
-      <option value="HetHang">Hết hàng</option>
-      <option value="Du">Đủ</option>
-    </select>
-  </div>
-  <div id="invList"><p class="muted">Đang tải…</p></div>
-  <section class="dash-card" id="invNeedsCard" hidden>
-    <h3>Cần mua</h3>
-    <p class="desc">Vật tư đang có báo thiếu mà kho đã hết.</p>
-    <div id="invNeeds"></div>
-  </section>
-  <section class="dash-card">
-    <h3>Phiếu kho</h3>
-    <p class="desc">Phiếu nhập/xuất mới nhất.</p>
-    <div id="invSlips"><p class="muted">Đang tải…</p></div>
-  </section>
-</main>
-
-<!-- V2: Báo giá trên Web: CHỈ XEM (danh sách thu gọn + chi tiết + BOM).
-     Pipeline hiện bằng ô chọn giai đoạn (không vẽ 5 cột). Chỉ Quản lý thấy tab này
-     (thợ không thấy giá/BOM/hợp đồng: ẩn hẳn, API chặn 403 làm backstop). -->
-<main id="quotesView" hidden>
-  <h2 class="screen-title">Báo giá</h2>
-  <p class="screen-desc">Báo giá đã gửi, khách duyệt, hết hạn. Chỉ xem: soạn/gửi báo giá làm trên app desktop.</p>
-  <p id="quotesSummary" class="muted small"></p>
-  <div class="filter-row">
-    <select id="qStage" style="margin:0; width:auto">
-      <option value="">Tất cả giai đoạn</option>
-      <option value="0">Tư vấn</option>
-      <option value="1">Khảo sát</option>
-      <option value="2">Báo giá</option>
-      <option value="3">Ký hợp đồng</option>
-      <option value="4">Bàn giao</option>
-    </select>
-    <select id="qStatus" style="margin:0; width:auto">
-      <option value="">Tất cả trạng thái</option>
-      <option value="Nhap">Nháp</option>
-      <option value="DaGui">Đã gửi</option>
-      <option value="Duyet">Đã duyệt</option>
-      <option value="TuChoi">Từ chối</option>
-      <option value="HetHan">Hết hạn</option>
-    </select>
-    <input type="text" id="qSearch" placeholder="Tìm mã/khách/công trình" style="margin:0">
-  </div>
-  <div id="quotesList"><p class="muted">Đang tải…</p></div>
-  <div id="quoteDetail"></div>
-</main>
-
-<!-- V2: Hợp đồng trên Web: CHỈ XEM (danh sách + chi tiết + lịch thanh toán + đính kèm).
-     Chỉ Quản lý thấy tab này. -->
-<main id="contractsView" hidden>
-  <h2 class="screen-title">Hợp đồng</h2>
-  <p class="screen-desc">Hợp đồng đã ký, lịch thanh toán theo đợt, ảnh/scan hợp đồng đã ký. Chỉ xem: ký/ghi thu làm trên app desktop.</p>
-  <div id="contractsList"><p class="muted">Đang tải…</p></div>
-  <div id="contractDetail"></div>
-</main>
-
-<!-- V2: Gantt trên Web: CHỈ XEM (chọn dự án + danh sách việc, mỗi việc 2 thanh + cờ Trễ).
-     Không vẽ lưới tuần ngang. Thợ chỉ thấy việc của mình. -->
-<main id="ganttView" hidden>
-  <h2 class="screen-title">Gantt</h2>
-  <p class="screen-desc">Tiến độ thực tế so với kế hoạch đã chốt. Chỉ xem: chốt/cập nhật baseline làm trên app desktop.</p>
-  <div class="filter-row">
-    <select id="gProject" style="margin:0"></select>
-  </div>
-  <p id="ganttNote" class="muted small"></p>
-  <div id="ganttList"><p class="muted">Chọn dự án để xem Gantt.</p></div>
-</main>
-
-<!-- V1.2-6: drawer lọc Dashboard: chọn xong drawer tự đóng, áp dụng ngay.
-     Nút "Xóa bộ lọc" trong drawer về lại mặc định (Tất cả, Tất cả, 4 tuần qua). -->
-<div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
-<aside id="filterDrawer" class="drawer" hidden aria-label="Lọc Dashboard">
-  <h3>Lọc Dashboard</h3>
-  <label for="fProject">Dự án</label>
-  <select id="fProject"><option value="">Tất cả dự án</option></select>
-  <label for="fAssignee">Người làm</label>
-  <select id="fAssignee"></select>
-  <label for="fRange">Khoảng ngày</label>
-  <select id="fRange">
-    <option value="thisweek">Tuần này</option>
-    <option value="last4weeks" selected>4 tuần qua</option>
-    <option value="last8weeks">8 tuần qua</option>
-    <option value="custom">Tùy chọn</option>
-  </select>
-  <div id="fCustomDates" hidden>
-    <label for="fFrom">Từ ngày</label>
-    <input type="date" id="fFrom">
-    <label for="fTo">Đến ngày</label>
-    <input type="date" id="fTo">
-  </div>
-  <div class="drawer-actions">
-    <button id="fClear" class="secondary">Xóa bộ lọc</button>
-    <button id="fDone" class="primary">Xong</button>
-  </div>
-</aside>
-
-<input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
-<script src="app.js"></script>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"><p class="muted">Đang tải…</p></main>
+<script>
+const TABS = [
+  ["today", "Việc hôm nay"], ["dashboard", "Dashboard"], ["detail", "Chi tiết việc"],
+  ["inventory", "Kho"], ["quotes", "Báo giá"], ["contracts", "Hợp đồng"], ["gantt", "Gantt"],
+];
+let currentTab = "today", currentTaskId = null, userId = "";
+const main = document.getElementById("main");
+const tabsEl = document.getElementById("tabs");
+TABS.forEach(([id, label]) => {
+  const b = document.createElement("button");
+  b.textContent = label; b.id = "tab-" + id;
+  b.onclick = () => { currentTab = id; renderTabs(); load(); };
+  tabsEl.appendChild(b);
+});
+function renderTabs() {
+  TABS.forEach(([id]) => document.getElementById("tab-" + id).classList.toggle("active", id === currentTab));
+}
+async function api(path, opts) {
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(path + (userId ? sep + "userId=" + encodeURIComponent(userId) : ""), opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || ("Lỗi " + res.status));
+  return data;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function taskHtml(t) {
+  return `<div class="task"><div class="title">${esc(t.title)}</div>
+    <div class="meta">${esc(t.code)} · ${esc(t.project)} · ${esc(t.assignee)} · Hạn ${esc(t.dueDate)} · ${esc(t.status)} · ${t.checklistPercent}%</div>
+    <div class="meta">${t.overdue ? '<span class="overdue">Quá hạn</span>' : ""} ${t.checklistDone}/${t.checklistTotal} bước</div>
+    <button class="action" onclick="openDetail(${t.id})">Mở chi tiết</button></div>`;
+}
+function groupHtml(title, items, emptyText) {
+  return `<div class="card"><h2>${title} (${items.length})</h2>` +
+    (items.length ? items.map(taskHtml).join("") : `<p class="muted">${emptyText}</p>`) + `</div>`;
+}
+async function load() {
+  renderTabs();
+  try {
+    if (currentTab === "today") {
+      const d = await api("/api/today");
+      main.innerHTML =
+        `<div class="card stats">
+           <div class="stat"><div class="num red">${d.overdue.length}</div><div class="lbl">Quá hạn</div></div>
+           <div class="stat"><div class="num">${d.today.length}</div><div class="lbl">Hôm nay</div></div>
+           <div class="stat"><div class="num">${d.waiting.length}</div><div class="lbl">Chờ nghiệm thu</div></div>
+         </div>` +
+        groupHtml("Quá hạn", d.overdue, "Không có việc quá hạn.") +
+        groupHtml("Hôm nay", d.today, "Không có việc hôm nay.") +
+        groupHtml("Chờ nghiệm thu", d.waiting, "Không có việc chờ nghiệm thu.") +
+        groupHtml("Sắp tới", d.upcoming, "Không có việc sắp tới.");
+    } else if (currentTab === "dashboard") {
+      const d = await api("/api/dashboard");
+      const max = Math.max(1, ...d.chart.map(c => c.done));
+      main.innerHTML =
+        `<div class="card stats">
+           <div class="stat"><div class="num">${d.open}</div><div class="lbl">Đang mở</div></div>
+           <div class="stat"><div class="num red">${d.overdue}</div><div class="lbl">Quá hạn</div></div>
+           <div class="stat"><div class="num">${d.done}</div><div class="lbl">Hoàn thành</div></div>
+         </div>
+         <div class="card"><h2>Hoàn thành 7 ngày qua</h2>
+           <div class="bar-row">${d.chart.map(c =>
+             `<div class="bar-col"><div class="bar-val">${c.done}</div>
+              <div class="bar" style="height:${Math.round(c.done / max * 80)}px"></div>
+              <div class="bar-lbl">${esc(c.date.slice(5))}</div></div>`).join("")}
+           </div></div>`;
+    } else if (currentTab === "detail") {
+      if (!currentTaskId) { main.innerHTML = `<p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p>`; return; }
+      const t = await api("/api/tasks/" + currentTaskId);
+      main.innerHTML = `<div class="card"><h2>${esc(t.title)}</h2>
+        <p class="muted">${esc(t.code)} · ${esc(t.project)} · ${esc(t.assignee)} · Hạn ${esc(t.dueDate)} · ${esc(t.status)}</p>
+        <p><button class="action" id="btn-start">Bắt đầu</button>
+           <button class="action" id="btn-submit">Gửi nghiệm thu</button>
+           <button class="action" id="btn-reopen">Mở lại việc</button></p>
+        <h2>Checklist (${t.checklistDone}/${t.checklistTotal})</h2>
+        ${t.checklist.map(c => `<label class="chk"><input type="checkbox" data-item="${c.id}" ${c.isDone ? "checked" : ""}> ${esc(c.title)}</label>`).join("")}
+        </div>`;
+      document.getElementById("btn-start").onclick = () => postAction("start");
+      document.getElementById("btn-submit").onclick = () => postAction("submit");
+      document.getElementById("btn-reopen").onclick = () => postAction("reopen");
+      main.querySelectorAll("input[type=checkbox]").forEach(cb => cb.onchange = async () => {
+        try { await api("/api/tasks/" + currentTaskId + "/checklist", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ itemId: +cb.dataset.item, done: cb.checked }) }); load(); }
+        catch (e) { alert(e.message); cb.checked = !cb.checked; }
+      });
+    } else if (currentTab === "inventory") {
+      const d = await api("/api/inventory");
+      main.innerHTML = `<div class="card"><h2>Kho (${d.total} vật tư)</h2>` +
+        (d.items.map(m => `<div class="task"><div class="title">${esc(m.name)}</div>
+          <div class="meta">${esc(m.code)} · Tồn ${m.stock} ${esc(m.unit)} · Nhóm ${esc(m.group)}</div>
+          ${m.avgCost !== undefined ? `<div class="meta">Giá vốn: ${m.avgCost.toLocaleString("vi-VN")} đ</div>` : ""}</div>`).join("") ||
+          `<p class="muted">Chưa có vật tư nào.</p>`) + `</div>`;
+    } else if (currentTab === "quotes") {
+      const d = await api("/api/quotes");
+      main.innerHTML = `<div class="card"><h2>Báo giá (${d.total}) — chỉ xem</h2>` +
+        (d.items.map(q => `<div class="task"><div class="title">${esc(q.code)} — ${esc(q.customer)}</div>
+          <div class="meta">${esc(q.project)} · ${esc(q.date)} · ${esc(q.status)} · ${q.total.toLocaleString("vi-VN")} đ</div></div>`).join("") ||
+          `<p class="muted">Chưa có báo giá nào.</p>`) + `</div>`;
+    } else if (currentTab === "contracts") {
+      const d = await api("/api/contracts");
+      main.innerHTML = `<div class="card"><h2>Hợp đồng (${d.total}) — chỉ xem</h2>` +
+        (d.items.map(c => `<div class="task"><div class="title">${esc(c.code)} — ${esc(c.customer)}</div>
+          <div class="meta">${esc(c.project)} · ${c.total.toLocaleString("vi-VN")} đ</div></div>`).join("") ||
+          `<p class="muted">Chưa có hợp đồng nào.</p>`) + `</div>`;
+    } else if (currentTab === "gantt") {
+      const d = await api("/api/tasks");
+      main.innerHTML = `<div class="card"><h2>Gantt — danh sách việc (${d.total})</h2>` +
+        d.items.map(taskHtml).join("") + `</div>`;
+    }
+  } catch (e) {
+    main.innerHTML = `<div class="card"><h2>Không tải được</h2><p>${esc(e.message)}</p>
+      <button class="primary" onclick="load()">Thử lại</button></div>`;
+  }
+}
+async function postAction(action) {
+  try { await api("/api/tasks/" + currentTaskId + "/" + action, { method: "POST" }); load(); }
+  catch (e) { alert(e.message); }
+}
+function openDetail(id) { currentTaskId = id; currentTab = "detail"; load(); }
+(async () => {
+  try {
+    const users = await api("/api/users");
+    const picker = document.getElementById("userPicker");
+    users.items.forEach(u => {
+      const o = document.createElement("option");
+      o.value = u.id; o.textContent = u.name + " (" + u.role + ")";
+      picker.appendChild(o);
+    });
+    userId = picker.value;
+    picker.onchange = () => { userId = picker.value; load(); };
+  } catch (e) { /* không có danh sách người dùng thì dùng CurrentUser của app */ }
+  load();
+})();
+</script>
 </body>
 </html>

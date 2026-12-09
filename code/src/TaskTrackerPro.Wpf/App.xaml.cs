@@ -7,11 +7,12 @@ using TaskTrackerPro.Core;
 namespace TaskTrackerPro.Wpf;
 
 /// <summary>
-/// R0 — App skeleton: mở MainWindow skeleton, hoặc chạy --selfcheck (không mở cửa sổ).
-/// --selfcheck dùng cho pipeline đóng gói: installer chạy app sau khi cài để chứng
-/// minh app khởi động được; kết quả ghi vào %TEMP%\ttpro_selfcheck.log.
+/// R3 — Composition root: mở AppDb → <see cref="AppState.Initialize"/> (NƠI DUY NHẤT
+/// gán AppState.Tasks) → áp theme v3 (Sáng mặc định, Tối tùy chọn — S6) → khởi động
+/// Web thợ (HttpListener 8080, lỗi thì app vẫn mở, S6 hiện "dừng") → mở MainWindow.
+/// --selfcheck dùng cho pipeline đóng gói: mở DB thật + ghi log, không mở cửa sổ.
 /// Launcher bọc lỗi: mọi exception lúc khởi động ghi log + MessageBox, không chết im
-/// (bài học AGENTS.md — xem MainWindow + try/catch ở đây).
+/// (bài học AGENTS.md).
 /// </summary>
 public partial class App : Application
 {
@@ -26,21 +27,18 @@ public partial class App : Application
                 return;
             }
 
+            AppPaths.Ensure();
+            var db = new AppDb(AppPaths.DbPath);
+            AppState.Initialize(db);
+            ApplyTheme(db);
+            var web = StartWeb(db);
+            var main = new MainWindow(db, AppState.Tasks!, web);
+            main.Show();
             base.OnStartup(e);
         }
         catch (Exception ex)
         {
-            try
-            {
-                File.WriteAllText(
-                    Path.Combine(Path.GetTempPath(), "ttpro_startup_error.log"),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex + Environment.NewLine);
-            }
-            catch
-            {
-                // Ghi log lỗi cũng thất bại thì vẫn phải báo cho người dùng, không im lặng.
-            }
-
+            LogStartupError(ex.ToString());
             MessageBox.Show(
                 "Khong khoi dong duoc Task Tracker Pro 3.0.0." + Environment.NewLine
                 + ex.GetType().Name + ": " + ex.Message + Environment.NewLine
@@ -52,11 +50,67 @@ public partial class App : Application
         }
     }
 
+    private static void ApplyTheme(AppDb db)
+    {
+        var theme = ThemeSettings.GetTheme(db);
+        var themeFile = theme == ThemeSettings.Dark ? "Themes/DarkTheme.xaml" : "Themes/LightTheme.xaml";
+        Current.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri(themeFile, UriKind.Relative),
+        });
+        Current.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("Themes/Controls.xaml", UriKind.Relative),
+        });
+    }
+
+    /// <summary>Khởi động Web thợ — lỗi (VD cổng 8080 đã có app khác giữ) thì ghi log
+    /// riêng và app vẫn mở; S6 hiện trạng thái "dừng" theo <see cref="WebApi.IsRunning"/>.</summary>
+    private static WebApi? StartWeb(AppDb db)
+    {
+        var web = new WebApi(db, AppState.Tasks!, AppPaths.WebRoot);
+        try
+        {
+            web.Start();
+            return web;
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                File.WriteAllText(
+                    Path.Combine(Path.GetTempPath(), "ttpro_web_error.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " Web thợ không khởi động được: " + ex + Environment.NewLine);
+            }
+            catch
+            {
+                // Ghi log lỗi cũng thất bại thì app vẫn mở, S6 hiện "dừng".
+            }
+            return web;
+        }
+    }
+
     private static void RunSelfCheck()
     {
+        using var db = new AppDb(AppPaths.DbPath);
+        AppState.Initialize(db);
         string log = Path.Combine(Path.GetTempPath(), "ttpro_selfcheck.log");
         File.WriteAllText(log,
             "SELFCHECK OK - " + AppInfo.ProductName + " " + AppInfo.Version
             + " - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + Environment.NewLine);
+    }
+
+    private static void LogStartupError(string text)
+    {
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(Path.GetTempPath(), "ttpro_startup_error.log"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + text + Environment.NewLine);
+        }
+        catch
+        {
+            // Ghi log lỗi cũng thất bại thì vẫn phải báo cho người dùng, không im lặng.
+        }
     }
 }

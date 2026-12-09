@@ -41,7 +41,14 @@
          (EnableDefaultApplicationDefinitionItems khong tat duoc) nen KHONG
          liet ke tuong minh o day — liet ke la trung (MC1003). -->
     <Page Include="MainWindow.xaml" />
+    <Page Include="Themes\LightTheme.xaml" />
+    <Page Include="Themes\DarkTheme.xaml" />
+    <Page Include="Themes\Controls.xaml" />
     <Page Include="Views\SettingsView.xaml" />
+    <Page Include="Views\PlaceholderView.xaml" />
+    <Compile Include="Views\PlaceholderView.xaml.cs">
+      <DependentUpon>PlaceholderView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\SettingsView.xaml.cs">
       <DependentUpon>SettingsView.xaml</DependentUpon>
     </Compile>

@@ -1,11 +1,45 @@
 <Window x:Class="TaskTrackerPro.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Task Tracker Pro 3.0.0" Width="800" Height="450">
-    <Grid>
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="Task Tracker Pro 3.0.0" FontSize="22" HorizontalAlignment="Center" />
-            <TextBlock Text="Khung rebuild (R0) - chua co tinh nang." FontSize="14" HorizontalAlignment="Center" />
-        </StackPanel>
+        Title="Task Tracker Pro" Width="1280" Height="720" MinWidth="1024" MinHeight="640">
+    <!-- R3 — Khung chung (spec V2-15 §B): top bar 56px + sidebar 200px (5 nhóm cũ +
+         nhóm "Tài chính" mới giữa "Bán hàng" và "Zalo") + vùng làm việc cuộn dọc.
+         Nút nav cao 44px (§B3); UserPicker cao 32px (§B2). -->
+    <Grid Background="{StaticResource AppBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Thanh trên: tên màn + mô tả (trái); UserPicker + Cài đặt (phải). -->
+        <Border Grid.Row="0" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
+            <Grid Margin="16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="ScreenTitle" Style="{StaticResource ScreenTitle}" />
+                    <TextBlock x:Name="ScreenDescription" FontSize="13" Foreground="{StaticResource TextSub}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ComboBox x:Name="UserPicker" Width="200" Height="32" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Button x:Name="SettingsButton" Content="Cài đặt" Style="{StaticResource CompactButton}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="SidebarPanel" />
+                </ScrollViewer>
+            </Border>
+            <ContentControl x:Name="ContentHost" Grid.Column="1" />
+        </Grid>
     </Grid>
 </Window>

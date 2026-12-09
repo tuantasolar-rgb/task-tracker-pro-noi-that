@@ -893,10 +893,17 @@ public sealed class AppDb : IDisposable
         // R2: ngưỡng biên — giá trị lưu không phải số hoặc ngoài 0–100 thì về mặc định.
         MarginWarnPercent = ParseMargin(GetSetting("MarginWarnPercent", ""), AppSettings.DefaultMarginWarnPercent),
         MarginRedPercent = ParseMargin(GetSetting("MarginRedPercent", ""), AppSettings.DefaultMarginRedPercent),
+        // R3 (A6): VAT mặc định + bảo hành — giá trị lưu không hợp lệ thì về mặc định.
+        DefaultVatPercent = double.TryParse(GetSetting("DefaultVatPercent", ""), out var v) && v >= 0 && v <= 100 ? v : 10,
+        WarrantyMonthsStructure = ParsePositiveInt(GetSetting("WarrantyMonthsStructure", ""), 24),
+        WarrantyMonthsAccessory = ParsePositiveInt(GetSetting("WarrantyMonthsAccessory", ""), 12),
     };
 
     private static int ParseMargin(string raw, int fallback) =>
         int.TryParse(raw, out var v) && v >= 0 && v <= 100 ? v : fallback;
+
+    private static int ParsePositiveInt(string raw, int fallback) =>
+        int.TryParse(raw, out var v) && v > 0 ? v : fallback;
 
     public void SaveSettings(AppSettings s)
     {
@@ -911,6 +918,9 @@ public sealed class AppDb : IDisposable
         SetSetting("CompanyContact", s.CompanyContact);
         SetSetting("MarginWarnPercent", s.MarginWarnPercent.ToString());
         SetSetting("MarginRedPercent", s.MarginRedPercent.ToString());
+        SetSetting("DefaultVatPercent", s.DefaultVatPercent.ToString());
+        SetSetting("WarrantyMonthsStructure", s.WarrantyMonthsStructure.ToString());
+        SetSetting("WarrantyMonthsAccessory", s.WarrantyMonthsAccessory.ToString());
     }
 
     public void Dispose() => _conn.Dispose();

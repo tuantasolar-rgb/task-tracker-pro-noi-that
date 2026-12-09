@@ -1,5 +1,6 @@
 <Application x:Class="TaskTrackerPro.Wpf.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- R3: không dùng StartupUri — App.xaml.cs tự dựng MainWindow sau khi mở DB,
+         áp theme v3 và khởi động Web thợ (composition root). -->
 </Application>

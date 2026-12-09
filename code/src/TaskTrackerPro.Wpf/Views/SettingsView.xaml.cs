@@ -17,6 +17,10 @@ public partial class SettingsView : UserControl
 {
     private readonly AppDb _db;
 
+    /// <summary>R3 — Web thợ do khung app truyền vào (MainWindow); dòng "Web thợ (LAN)"
+    /// đọc <see cref="WebApi.IsRunning"/> thật. Null = chưa có Web (hiện "dừng").</summary>
+    public WebApi? Web { get; set; }
+
     /// <summary>Lịch thanh toán đang sửa trong bộ nhớ (chưa lưu) — đồng bộ từ ô nhập mỗi
     /// lần gõ; [Lưu lịch thanh toán] mới ghi JSON vào Settings.</summary>
     private List<PaymentInstallmentDraft> _scheduleDrafts = new();
@@ -64,11 +68,11 @@ public partial class SettingsView : UserControl
         g.Children.Add(Info($"Ảnh nén tối đa: {s.MaxPhotoBytes / 1024} KB/ảnh (đã chốt ~500KB–1MB). Cảnh báo tổng ảnh/dự án khi vượt {s.ProjectPhotoWarnBytes / 1024 / 1024} MB."));
         g.Children.Add(Info($"Nhắc sao lưu khi chưa sao lưu {s.BackupWarnDays} ngày. Lần sao lưu cuối: " +
             (s.LastBackupAtUtc is null ? "chưa sao lưu lần nào" : s.LastBackupAtUtc.Value.ToString("dd/MM/yyyy HH:mm") + " UTC")));
-        // Dòng Web thợ giữ nguyên chữ spec V2-15 §B2. WebApi chưa có ở bản xây lại
-        // (ticket Web sau) nên trạng thái tạm là "dừng" — nối WebApi.IsRunning sau.
+        // Dòng Web thợ giữ nguyên chữ spec V2-15 §B2 — trạng thái đọc WebApi.IsRunning
+        // thật (R3 nối ở MainWindow; F5 việc 104). Chưa có Web thì hiện "dừng".
         g.Children.Add(new TextBlock
         {
-            Text = "Web thợ (LAN): http://localhost:8080 — dừng",
+            Text = "Web thợ (LAN): http://localhost:8080 — " + (Web?.IsRunning == true ? "đang chạy" : "dừng"),
             FontSize = 13,
             Foreground = SubBrush(),
             Margin = new Thickness(0, 0, 0, 4),

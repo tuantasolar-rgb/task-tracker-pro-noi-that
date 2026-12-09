@@ -37,7 +37,15 @@
     <Compile Include="UserService.cs" />
     <Compile Include="NumberToVietnameseWords.cs" />
     <Compile Include="ContractTemplatePreview.cs" />
+    <Compile Include="Authorization.cs" />
+    <Compile Include="FinanceVisibility.cs" />
+    <Compile Include="Navigation.cs" />
+    <Compile Include="MarginFlag.cs" />
+    <Compile Include="SampleDataV21.cs" />
+    <Compile Include="WebApi.cs" />
     <Compile Include="ThemeSettings.cs" />
+    <Compile Include="TaskState.cs" />
+    <Compile Include="AppState.cs" />
     <Compile Include="SupplierService.cs" />
     <Compile Include="ContractTemplateService.cs" />
     <Compile Include="ReservationService.cs" />

@@ -4,7 +4,7 @@ Khung R0: solution mới (Core + Wpf + tests), 0 tính năng. Xem `../README.md`
 
 ## Số đếm thật (đếm trên đĩa, không ghi từ mong đợi)
 
-- `[Fact]` trong `tests/TaskTrackerPro.Tests`: 78 (R0: 1 AppInfo + R1: 33 = 15 schema + 10 migration + 8 service + R2: 44 = 6 settings + 10 lịch thanh toán + 10 vai trò + 4 người dùng + 2 NCC xóa + 8 xem trước/đổi số thành chữ + 4 theme)
+- `[Fact]` trong `tests/TaskTrackerPro.Tests`: 128 (R0: 1 AppInfo + R1: 33 = 15 schema + 10 migration + 8 service + R2: 44 = 6 settings + 10 lịch thanh toán + 10 vai trò + 4 người dùng + 2 NCC xóa + 8 xem trước/đổi số thành chữ + 4 theme + R3: 50 = 5 AppState + 8 authorization + 5 finance visibility + 7 navigation + 5 tham số + 5 mẫu V2.1 + 15 Web API)
 - `Check("` trong SmokeTest / WpfSmokeTest / DashboardWebProbe: 0 (khung rỗng — harness thật ở R4)
 
 ## Seam TDD (R0 + R1)
