@@ -173,7 +173,11 @@ exit /b 0
 
 :fail
 call :log "Cai dat that bai. Log chi tiet: %LOG%"
-pause
+REM Chi pause khi chay tuong tac de nguoi dung doc loi: tren CI (bien CI=true
+REM do GitHub Actions dat, ke thua qua stub.exe -> cmd) khong co ai bam phim
+REM nen pause se treo bo cai dat vinh vien (run 48322294399 ket step 15).
+REM Khong co pause thi van thoat ma 1, loi da ghi trong %LOG%.
+if not defined CI pause
 exit /b 1
 
 :log

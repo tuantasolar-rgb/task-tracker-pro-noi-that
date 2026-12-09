@@ -22,8 +22,7 @@ public partial class App : Application
         {
             if (e.Args.Contains("--selfcheck", StringComparer.OrdinalIgnoreCase))
             {
-                RunSelfCheck();
-                Shutdown(0);
+                RunSelfCheckAndExit();
                 return;
             }
 
@@ -87,6 +86,41 @@ public partial class App : Application
                 // Ghi log lỗi cũng thất bại thì app vẫn mở, S6 hiện "dừng".
             }
             return web;
+        }
+    }
+
+    /// <summary>Self-check headless cho bộ cài: mở DB, ghi log, thoát mã 0/1.
+    /// KHÔNG dùng Shutdown() ở đường này: Shutdown() gọi trong OnStartup (trước
+    /// khi dispatcher chạy, chưa gọi base.OnStartup) có thể không thoát tiến
+    /// trình thật — run 48322294399 kẹt step 15 vì TaskTrackerPro.exe (pid 7380)
+    /// vẫn sống sau selfcheck (GitHub ghi "Terminate orphan process" lúc dọn
+    /// dẹp). Dùng Environment.Exit để thoát chắc chắn, không phụ thuộc
+    /// dispatcher. KHÔNG hiện MessageBox ở đường này: trên CI không có người
+    /// bấm OK, MessageBox modal trong khối catch của OnStartup sẽ treo vĩnh
+    /// viễn; lỗi ghi vào ttpro_selfcheck.log + ttpro_startup_error.log để
+    /// step 15 in ra khi chẩn đoán.</summary>
+    private static void RunSelfCheckAndExit()
+    {
+        try
+        {
+            RunSelfCheck();
+            Environment.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                File.WriteAllText(
+                    Path.Combine(Path.GetTempPath(), "ttpro_selfcheck.log"),
+                    "SELFCHECK FAIL: " + ex.GetType().FullName + ": " + ex.Message
+                    + Environment.NewLine + ex.ToString() + Environment.NewLine);
+            }
+            catch
+            {
+                // Ghi log selfcheck cũng thất bại thì vẫn phải thoát mã 1, không treo.
+            }
+            LogStartupError("Self-check thất bại: " + ex);
+            Environment.Exit(1);
         }
     }
 
