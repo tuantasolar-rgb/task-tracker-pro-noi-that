@@ -233,29 +233,61 @@ internal static class Program
         return list;
     }
 
-    /// <summary>Đóng mọi cửa sổ đang mở thuộc các kiểu cho trước (con trước, cha sau).
-    /// Dùng trong finally của driver: nếu driver ném lỗi giữa chừng thì luồng chính
-    /// không kẹt trong ShowDialog mà check chỉ FAIL gọn. Nuốt mọi lỗi — finally
-    /// không bao giờ được ném.
-    /// BẮT BUỘC dùng BeginInvoke (không đồng bộ), KHÔNG dùng Invoke: finally chạy
-    /// sau khi đã bấm nút đóng hộp nên vòng dispatcher lồng nhau có thể đã thoát
-    /// (ShowDialog đã trả về) — Invoke đồng bộ sẽ chờ mãi trong khi luồng chính
-    /// đang chờ driver ở GetResult → deadlock (run #32 treo đúng check tạo nhóm
-    /// sau khi thêm hàm này bằng Invoke). BeginInvoke chỉ xếp việc vào hàng đợi:
-    /// vòng lặp còn chạy thì hộp được đóng, đã thoát thì hộp vốn đã đóng rồi nên
-    /// việc xếp hàng cũng vô hại.</summary>
-    private static void CloseOpenWindows(params Type[] types)
+    /// <summary>Đóng hộp ĐÃ LÁI theo đúng instance (fix8 — thay CloseOpenWindows).
+    /// Bấm nút đóng theo tên (BeginInvoke, như ClickClose); nếu nút thiếu thì đóng
+    /// cưỡng bức đúng instance này. Sau đó CHỜ sự kiện Closed của đúng instance đó
+    /// (tối đa 10s) trước khi trả về — không để lệnh đóng nào tồn đọng sang lần mở sau.
+    ///
+    /// Vì sao CloseOpenWindows cũ gây treo (run #37/#38): nó là BeginInvoke bắn-quên,
+    /// đóng MỌI cửa sổ đúng kiểu, không chờ hoàn thành. Sau khi bấm Lưu, hộp đóng bằng
+    /// DialogResult nên vòng dispatcher lồng nhau thoát TRƯỚC khi lệnh đóng cưỡng bức
+    /// kịp chạy → lệnh tồn đọng sang lần mở sau, đóng NHẦM hộp vừa mở → ShowDialog trả
+    /// về → luồng chính kẹt ở GetResult() không còn vòng lồng nào bơm → driver treo.
+    /// Đóng theo instance thì lệnh tồn đọng (nếu có) cũng chỉ chạm đúng hộp đã đóng
+    /// rồi, không bao giờ chạm hộp của lần mở sau.
+    ///
+    /// Chỉ gọi khi hộp chắc chắn còn mở (đầu finally của driver — hộp chỉ đóng khi
+    /// driver bấm nút): lúc đó vòng lồng còn bơm nên Invoke tìm nút trả về ngay.
+    /// Invoke đồng bộ SAU KHI hộp đã đóng sẽ kẹt (luồng chính đang chờ driver ở
+    /// GetResult mà không bơm dispatcher — run #32), nên nơi nào hộp có thể đã đóng
+    /// thì phải kiểm tra cờ Closed trước rồi mới gọi (xem finally của
+    /// DriveManageTemplatesDialog). Hết 10s hộp chưa đóng thì xếp thêm 1 lệnh đóng
+    /// đúng instance này (để ShowDialog thoát) rồi ném TimeoutException cho check
+    /// FAIL gọn thay vì treo.</summary>
+    private static void CloseDialog(Window dlg, string buttonContent)
     {
-        try
+        var closed = new ManualResetEventSlim(false);
+        var btn = Application.Current.Dispatcher.Invoke(() =>
         {
-            Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+            dlg.Closed += (_, _) => closed.Set();
+            return FindAll<Button>(dlg, b => b.Content as string == buttonContent).SingleOrDefault();
+        });
+        Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            // Chỉ bấm/đóng khi hộp còn mở: cú BeginInvoke xếp hàng có thể chạy sau khi
+            // hộp đã đóng (lệnh đóng khác chạy trước) — bấm nút trên hộp đã đóng sẽ
+            // chạy handler trên dispatcher rồi ném, làm treo/crash test.
+            if (!dlg.IsVisible) return;
+            if (btn is not null) btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            else
             {
-                foreach (var type in types)
-                    foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w.GetType() == type).ToList())
-                        try { w.Close(); } catch { }
-            }));
+                try { dlg.Close(); } catch { }
+            }
+        }));
+        if (!closed.Wait(TimeSpan.FromSeconds(10)))
+        {
+            // Hộp vẫn mở (luồng chính còn kẹt trong ShowDialog): xếp thêm 1 lệnh đóng
+            // đúng instance này để ShowDialog thoát, rồi mới ném để check FAIL gọn.
+            try
+            {
+                Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    try { dlg.Close(); } catch { }
+                }));
+            }
+            catch { }
+            throw new TimeoutException($"Dong hop {dlg.GetType().Name} khong xong trong 10s.");
         }
-        catch { }
     }
 
     /// <summary>Lái hộp MaterialDialog đang mở trên CI: chờ hộp xuất hiện, điền 3 trường
@@ -293,18 +325,11 @@ internal static class Program
             }
             finally
             {
-                // Luôn đóng hộp (bấm Lưu vật tư/Hủy nếu còn mở, rồi đóng cưỡng bức
-                // nếu nút thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
-                try
-                {
-                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vật tư" : "Hủy")).SingleOrDefault();
-                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }));
-                }
-                catch { }
-                CloseOpenWindows(typeof(MaterialDialog));
+                // Đóng đúng hộp đã lái + chờ Closed của nó (fix8): bấm Lưu vật tư/Hủy,
+                // nút thiếu thì đóng cưỡng bức đúng instance này. Không dùng
+                // CloseOpenWindows bắn-quên theo kiểu — lệnh đóng tồn đọng của nó đã
+                // đóng nhầm hộp lần mở sau ở run #37/#38.
+                CloseDialog(dlg, ok ? "Lưu vật tư" : "Hủy");
             }
         });
     }
@@ -344,18 +369,10 @@ internal static class Program
             }
             finally
             {
-                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
-                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
-                try
-                {
-                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo nhóm" : "Hủy")).SingleOrDefault();
-                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }));
-                }
-                catch { }
-                CloseOpenWindows(typeof(CreateZaloGroupDialog));
+                // Đóng đúng hộp đã lái + chờ Closed của nó (fix8): bấm "Tạo nhóm"/"Hủy",
+                // nút thiếu thì đóng cưỡng bức đúng instance này. Không dùng
+                // CloseOpenWindows bắn-quên theo kiểu (xem CloseDialog).
+                CloseDialog(dlg, ok ? "Tạo nhóm" : "Hủy");
             }
         });
     }
@@ -391,18 +408,10 @@ internal static class Program
             }
             finally
             {
-                // Luôn đóng hộp (bấm Thêm/Hủy nếu còn mở, rồi đóng cưỡng bức nếu nút
-                // thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
-                try
-                {
-                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Thêm" : "Hủy")).SingleOrDefault();
-                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }));
-                }
-                catch { }
-                CloseOpenWindows(typeof(AddZaloMemberDialog));
+                // Đóng đúng hộp đã lái + chờ Closed của nó (fix8): bấm Thêm/Hủy,
+                // nút thiếu thì đóng cưỡng bức đúng instance này. Không dùng
+                // CloseOpenWindows bắn-quên theo kiểu (xem CloseDialog).
+                CloseDialog(dlg, ok ? "Thêm" : "Hủy");
             }
         });
     }
@@ -435,18 +444,10 @@ internal static class Program
             }
             finally
             {
-                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
-                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
-                try
-                {
-                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo phiếu" : "Hủy")).SingleOrDefault();
-                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }));
-                }
-                catch { }
-                CloseOpenWindows(typeof(QuickCalcConfirmDialog));
+                // Đóng đúng hộp đã lái + chờ Closed của nó (fix8): bấm "Tạo phiếu"/"Hủy",
+                // nút thiếu thì đóng cưỡng bức đúng instance này. Không dùng
+                // CloseOpenWindows bắn-quên theo kiểu (xem CloseDialog).
+                CloseDialog(dlg, ok ? "Tạo phiếu" : "Hủy");
             }
         });
     }
@@ -458,7 +459,11 @@ internal static class Program
     {
         return Task.Run(() =>
         {
-            T WaitForWindow<T>() where T : Window
+            // Tìm hộp đang mở + đăng ký cờ Closed của đúng instance đó (fix8): cờ này
+            // cho finally biết hộp còn mở không mà không cần chạm dispatcher (Invoke
+            // sau khi hộp đã đóng sẽ kẹt vì luồng chính đang chờ driver ở GetResult
+            // mà không bơm dispatcher — run #32).
+            T WaitForWindow<T>(out ManualResetEventSlim closed) where T : Window
             {
                 T? w = null;
                 var deadline = DateTime.UtcNow.AddSeconds(10);
@@ -469,7 +474,11 @@ internal static class Program
                     if (w is null) Thread.Sleep(100);
                 }
                 // Không bao giờ trả null: hết 10s không thấy hộp thì ném lỗi.
-                return w ?? throw new TimeoutException($"Khong thay hop {typeof(T).Name} mo ra (T3).");
+                var found = w ?? throw new TimeoutException($"Khong thay hop {typeof(T).Name} mo ra (T3).");
+                closed = new ManualResetEventSlim(false);
+                var flag = closed;
+                Application.Current.Dispatcher.Invoke(() => found.Closed += (_, _) => flag.Set());
+                return found;
             }
 
             void Click(Window dlg, string content)
@@ -494,7 +503,10 @@ internal static class Program
                     FindAll<Button>(dlg, b => b.Content as string == content).SingleOrDefault()
                         ?? throw new InvalidOperationException($"Hop {dlg.GetType().Name} thieu nut '{content}'."));
                 Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
+                {
+                    // Chỉ bấm khi hộp còn mở (xem chú thích ở CloseDialog).
+                    if (dlg.IsVisible) btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
             }
 
             // Bấm nút ĐÓNG HỘP ("Lưu" ở hộp con, "Đóng" ở hộp cha): BẮT BUỘC
@@ -503,7 +515,8 @@ internal static class Program
             // quanh cú bấm (run #37 treo đúng chỗ này ở hộp báo cáo T4, lần Hủy).
             // Chờ bằng Closed event (ManualResetEventSlim) nên không cần gọi dispatcher
             // sau khi hộp đã đóng — không tái hiện deadlock run #32. Hết 10s hộp chưa
-            // đóng thì ném TimeoutException để check FAIL gọn thay vì treo.
+            // đóng thì xếp thêm 1 lệnh đóng đúng instance này (để ShowDialog thoát)
+            // rồi mới ném TimeoutException để check FAIL gọn thay vì treo (fix8).
             void ClickClose(Window dlg, string content)
             {
                 var closed = new ManualResetEventSlim(false);
@@ -514,14 +527,34 @@ internal static class Program
                         ?? throw new InvalidOperationException($"Hop {dlg.GetType().Name} thieu nut '{content}'.");
                 });
                 Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
+                {
+                    // Chỉ bấm khi hộp còn mở (xem chú thích ở CloseDialog).
+                    if (dlg.IsVisible) btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
                 if (!closed.Wait(TimeSpan.FromSeconds(10)))
+                {
+                    try
+                    {
+                        Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            try { dlg.Close(); } catch { }
+                        }));
+                    }
+                    catch { }
                     throw new TimeoutException($"Bam nut '{content}' xong hop {dlg.GetType().Name} khong dong trong 10s.");
+                }
             }
 
+            // Instance đã lái + cờ Closed của nó, để finally biết hộp nào còn mở
+            // (xem WaitForWindow): hộp con (thêm/sửa mẫu) và hộp cha quản lý mẫu.
+            ManageTemplatesDialog? manageRef = null;
+            ManualResetEventSlim? manageClosed = null;
+            EditTemplateDialog? childRef = null;
+            ManualResetEventSlim? childClosed = null;
             try
             {
-                var manage = WaitForWindow<ManageTemplatesDialog>();
+                var manage = WaitForWindow<ManageTemplatesDialog>(out manageClosed);
+                manageRef = manage;
                 // Nút "Xóa" phải dùng chữ đỏ #F87171 (RedText) trên nền thẻ, không phải
                 // #EF4444 của DangerTextButton (chỉ đạt 4,22:1 — xem App.xaml).
                 Application.Current.Dispatcher.Invoke(() =>
@@ -546,7 +579,8 @@ internal static class Program
                 // Thêm mẫu mới qua hộp con — bấm mở hộp con phải dùng ClickAsync
                 // (Invoke đồng bộ kẹt trong ShowDialog của hộp con, xem helper trên).
                 ClickAsync(manage, "+ Thêm mẫu mới");
-                var add = WaitForWindow<EditTemplateDialog>();
+                var add = WaitForWindow<EditTemplateDialog>(out childClosed);
+                childRef = add;
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     var boxes = FindAll<TextBox>(add);
@@ -569,8 +603,12 @@ internal static class Program
                         ?? throw new InvalidOperationException("Hang mau thieu nut 'Sửa'.");
                 });
                 Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    editBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
-                var editDlg = WaitForWindow<EditTemplateDialog>();
+                {
+                    // Chỉ bấm khi hộp cha còn mở (xem chú thích ở CloseDialog).
+                    if (manage.IsVisible) editBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }));
+                var editDlg = WaitForWindow<EditTemplateDialog>(out childClosed);
+                childRef = editDlg;
                 Application.Current.Dispatcher.Invoke(() =>
                 {
                     var boxes = FindAll<TextBox>(editDlg);
@@ -583,9 +621,15 @@ internal static class Program
             }
             finally
             {
-                // Đóng hộp con trước rồi mới đóng hộp cha — driver ném lỗi giữa
-                // chừng thì luồng chính không kẹt trong ShowDialog mà check chỉ FAIL gọn.
-                CloseOpenWindows(typeof(EditTemplateDialog), typeof(ManageTemplatesDialog));
+                // Đóng hộp con trước rồi mới đóng hộp cha — driver ném lỗi giữa chừng
+                // thì luồng chính không kẹt trong ShowDialog mà check chỉ FAIL gọn.
+                // Chỉ đóng instance nào cờ Closed chưa đặt (fix8): hộp đã đóng thì
+                // luồng chính có thể đang chờ driver ở GetResult mà không bơm
+                // dispatcher, Invoke lúc đó sẽ kẹt (run #32). Không dùng
+                // CloseOpenWindows bắn-quên theo kiểu — lệnh tồn đọng của nó đã đóng
+                // nhầm hộp lần mở sau (run #37/#38).
+                if (childRef is not null && childClosed is not null && !childClosed.IsSet) CloseDialog(childRef, "Lưu");
+                if (manageRef is not null && manageClosed is not null && !manageClosed.IsSet) CloseDialog(manageRef, "Đóng");
             }
         });
     }
@@ -641,20 +685,10 @@ internal static class Program
             }
             finally
             {
-                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
-                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
+                // Đóng đúng hộp đã lái + chờ Closed của nó (fix8) — xem CloseDialog.
                 Console.WriteLine("[trace] T4-report: bam nut dong hop.");
-                try
-                {
-                    Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vào nhóm" : "Hủy")).SingleOrDefault();
-                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    }));
-                }
-                catch { }
+                CloseDialog(dlg, ok ? "Lưu vào nhóm" : "Hủy");
                 Console.WriteLine("[trace] T4-report: da bam nut, dong hop.");
-                CloseOpenWindows(typeof(ProgressReportDialog));
             }
         });
     }
