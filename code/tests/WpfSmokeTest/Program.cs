@@ -440,6 +440,21 @@ internal static class Program
                 });
             }
 
+            // Bấm nút MỞ HỘP CON (vd. "+ Thêm mẫu mới", "Sửa" mở EditTemplateDialog):
+            // BẮT BUỘC BeginInvoke cho cú bấm, KHÔNG dùng Invoke đồng bộ — handler
+            // của nút này gọi ShowDialog của hộp con, Invoke đồng bộ sẽ chờ hộp con
+            // đóng trong khi chính driver là luồng duy nhất lái hộp con đó → deadlock
+            // (run #31 và #34 treo đúng check quản lý mẫu, không in FAIL). Tìm nút thì
+            // vẫn Invoke đồng bộ để báo lỗi ngay nếu nút thiếu; chỉ cú bấm là bất đồng bộ.
+            void ClickAsync(Window dlg, string content)
+            {
+                var btn = Application.Current.Dispatcher.Invoke(() =>
+                    FindAll<Button>(dlg, b => b.Content as string == content).SingleOrDefault()
+                        ?? throw new InvalidOperationException($"Hop {dlg.GetType().Name} thieu nut '{content}'."));
+                Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
+            }
+
             try
             {
                 var manage = WaitForWindow<ManageTemplatesDialog>();
@@ -464,8 +479,9 @@ internal static class Program
                 Click(manage, "Khôi phục mẫu mặc định");
                 if (AppState.Zalo.ListTemplates().Count != 3)
                     throw new InvalidOperationException("Khoi phuc xong phai du 3 mau mac dinh.");
-                // Thêm mẫu mới qua hộp con.
-                Click(manage, "+ Thêm mẫu mới");
+                // Thêm mẫu mới qua hộp con — bấm mở hộp con phải dùng ClickAsync
+                // (Invoke đồng bộ kẹt trong ShowDialog của hộp con, xem helper trên).
+                ClickAsync(manage, "+ Thêm mẫu mới");
                 var add = WaitForWindow<EditTemplateDialog>();
                 Application.Current.Dispatcher.Invoke(() =>
                 {
@@ -477,16 +493,19 @@ internal static class Program
                 Click(add, "Lưu");
                 if (AppState.Zalo.ListTemplates().Count != 4)
                     throw new InvalidOperationException("Them mau moi xong phai co 4 mau.");
-                // Sửa tên mẫu vừa thêm.
-                Application.Current.Dispatcher.Invoke(() =>
+                // Sửa tên mẫu vừa thêm — nút "Sửa" mở hộp con nên cú bấm phải
+                // BeginInvoke như "+ Thêm mẫu mới" (xem ClickAsync): tìm nút thì
+                // Invoke đồng bộ, bấm thì bất đồng bộ.
+                var editBtn = Application.Current.Dispatcher.Invoke(() =>
                 {
                     var row = FindAll<Border>(manage).FirstOrDefault(b =>
                             FindAll<TextBlock>(b).Any(tb => tb.Text == "Mẫu test T3"))
                         ?? throw new InvalidOperationException("Khong tim thay hang mau 'Mẫu test T3'.");
-                    var edit = FindButtonByContent(row, "Sửa")
+                    return FindButtonByContent(row, "Sửa")
                         ?? throw new InvalidOperationException("Hang mau thieu nut 'Sửa'.");
-                    edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 });
+                Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+                    editBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent))));
                 var editDlg = WaitForWindow<EditTemplateDialog>();
                 Application.Current.Dispatcher.Invoke(() =>
                 {
