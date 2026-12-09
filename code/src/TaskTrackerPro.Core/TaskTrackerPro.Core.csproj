@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- R0 rebuild: chi bien dich file liet ke tuong minh (xem docs/HANDOFF-R0.md). -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -8,6 +10,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>TaskTrackerPro.Core</RootNamespace>
     <AssemblyName>TaskTrackerPro.Core</AssemblyName>
+    <Version>3.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- Microsoft.Data.Sqlite 8.0.34 (nâng từ 8.0.11, việc id 61): bản 8.0.11 kéo
@@ -20,5 +23,8 @@
          (nuspec: https://licenses.nuget.org/MIT; phụ thuộc chính DocumentFormat.OpenXml 3.1.1
          cũng MIT). Được phép dùng thương mại. Không dùng EPPlus (giấy phép Polyform). -->
     <PackageReference Include="ClosedXML" Version="0.105.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="AppInfo.cs" />
   </ItemGroup>
 </Project>

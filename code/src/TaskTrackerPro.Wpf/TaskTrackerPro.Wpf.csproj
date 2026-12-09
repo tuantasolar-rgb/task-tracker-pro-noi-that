@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- R0 rebuild: chi bien dich file liet ke tuong minh (xem docs/HANDOFF-R0.md). -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Page/ApplicationDefinition cung co default items rieng (NETSDK1022 neu liet ke trung). -->
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -10,6 +14,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RootNamespace>TaskTrackerPro.Wpf</RootNamespace>
     <AssemblyName>TaskTrackerPro</AssemblyName>
+    <Version>3.0.0</Version>
+    <FileVersion>3.0.0.0</FileVersion>
+    <AssemblyVersion>3.0.0.0</AssemblyVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -28,5 +35,17 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- App.xaml: SDK tu include lam ApplicationDefinition theo mac dinh
+         (EnableDefaultApplicationDefinitionItems khong tat duoc) nen KHONG
+         liet ke tuong minh o day — liet ke la trung (MC1003). -->
+    <Page Include="MainWindow.xaml" />
+    <Compile Include="App.xaml.cs">
+      <DependentUpon>App.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="MainWindow.xaml.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
   </ItemGroup>
 </Project>

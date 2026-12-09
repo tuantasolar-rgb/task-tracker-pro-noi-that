@@ -1,31 +1,57 @@
-# Task Tracker Pro Nội thất — V1
+# Task Tracker Pro Nội thất — BẢN XÂY LẠI (rebuild, v3.0.0)
 
-Ứng dụng desktop theo dõi việc thi công nội thất: WPF + SQLite (offline-first,
-1 máy 1 DB) + Web cho thợ trên điện thoại (cổng 8080).
+> **Trạng thái:** R0 — khung + dữ liệu nền (đợt 1, việc 112). Chỉ nền + pipeline, chưa có tính năng.
+> **Nhánh:** `rebuild` (từ main 2.1.0, commit `185c1d1c`). Không động main, không động nhánh V2-15.
+> **Căn cứ:** `../KE-HOACH-XAY-LAI-110.md` (§1 kiến trúc, §4.2 đợt 1, §7-Q1/Q2/Q9) + ticket R0.
 
-- Code app: `code/` — xem `code/README.md`.
-- Kế hoạch: `KE-HOACH.md`. Thiết kế UI (7 màn S0–S6): `THIET-KE-UI.md`.
-- Kiểm thử độc lập: `test-team/` (vòng 1 CHƯA ĐẠT F1–F12, vòng test lại ĐẠT).
+## Cấu trúc
 
-## Bộ cài Windows (v1.0.0)
+```text
+TaskTrackerPro.sln               6 project (Core + Wpf + Tests + WpfSmokeTest + SmokeTest + DashboardWebProbe)
+code/src/TaskTrackerPro.Core/     .NET 8, không WPF — AppInfo.cs (phiên bản 3.0.0)
+code/src/TaskTrackerPro.Wpf/     .NET 8 Windows + WPF — App/MainWindow skeleton + --selfcheck
+code/tests/TaskTrackerPro.Tests/  xUnit — 1 test: AppInfo.Version = "3.0.0"
+code/tests/SmokeTest/            console skeleton, 0 check (harness thật ở R4)
+code/tests/WpfSmokeTest/         WPF skeleton, 0 check (chỉ chạy thật trên Windows; harness ở R4)
+code/tests/DashboardWebProbe/    probe skeleton, 0 check (Web viết lại sau; probe thật ở R4)
+packaging/                       stub.c + setup.bat + TaskTrackerPro.iss (3.0.0) + build_package.py
+tools/restore-app-icon.py        khôi phục app.ico từ packaging/app.ico.b64 (như bước CI)
+docs/LICENSES.md                 hồ sơ giấy phép nền tảng + thư viện
+docs/HANDOFF-R0.md               bàn giao R0: cơ chế nhánh kế thừa, seam TDD, số đếm
+.github/workflows/              quality-gate.yml + rebuild-test-windows.yml (HỒ SƠ — tạo qua web UI)
+```
 
-Bộ cài được build **duy nhất trên GitHub Actions** (runner Windows, free tier):
+## Quy tắc nhánh kế thừa (đọc kỹ trước khi thêm file)
 
-- Workflow: `.github/workflows/build-installer.yml` — push lên `main` là build tự chạy.
-- Publish WPF win-x64 self-contained (.NET 8 đóng gói kèm) rồi đóng gói bằng
-  Inno Setup (`packaging/TaskTrackerPro.iss`) → `CaiDat-TaskTrackerPro-v1.0.0.exe`.
-- File exe + hash nằm ở GitHub Release `v1.0.0` và `releases/v1.0.0/` (receipt build).
-- Cài offline được, không cần mạng, không cài SDK, không build lúc cài.
+Nhánh `rebuild` kế thừa toàn bộ cây main 2.1.0, và công cụ đẩy (`github push-files`)
+CHỈ tạo/cập nhật file, KHÔNG xóa file. Vì vậy mọi `.csproj` ở đây dùng
+`<EnableDefaultCompileItems>false</EnableDefaultCompileItems>` + liệt kê
+`<Compile Include="..."/>` tường minh cho từng file mới: build CHỈ biên dịch code
+mới — file `.cs`/`.xaml` cũ còn nằm trong cây nhánh thành dead weight không được
+biên dịch, chờ ticket của nó viết lại (ghi đè qua push-files) hoặc xóa dọn ở R23.
+KHÔNG tự xóa hàng loạt file cũ trong vòng này.
 
-**Đường build-trên-máy cũ (stub + setup.bat) ĐÃ NGỪNG** — xem
-`packaging/setup.bat.DEPRECATED` (chỉ giữ để đối chiếu). Nguyên nhân:
-`dotnet publish` trên máy Chủ tịch chạy nhầm SDK 10 và chết NU1301 ở restore
-(log `ttpro_install.log`).
+## Build & chạy (VM Linux, .NET 8.0.428)
 
-## Giới hạn đã biết
+```bash
+python3 tools/restore-app-icon.py            # khôi phục code/src/TaskTrackerPro.Wpf/app.ico
+dotnet format code/TaskTrackerPro.sln --verify-no-changes --no-restore
+dotnet build code/TaskTrackerPro.sln -c Release --warnaserror -p:EnableWindowsTargeting=true
+dotnet test code/tests/TaskTrackerPro.Tests -c Release --nologo
+dotnet run --project code/tests/SmokeTest -c Release --nologo
+dotnet run --project code/tests/DashboardWebProbe -c Release --nologo
+```
 
-- F3: POST không `Content-Length` vẫn trả 411 ở tầng HttpListener — `app.js`
-  đã gửi body rỗng tường minh nên trình duyệt thật không gặp; cần xác nhận
-  trên điện thoại thật.
-- WPF 7 màn bằng mắt, Web trên điện thoại thật, khôi phục sao lưu đầu-cuối
-  trên Windows: chỉ kiểm chứng được trên máy thật của Chủ tịch.
+WpfSmokeTest chỉ build trên Linux (WPF cần Windows — chạy thật trên CI Windows).
+`dotnet test` không chạy được trên VM do sandbox chặn TCP loopback — kiểm trên CI Windows.
+
+## Đóng gói (Windows)
+
+```powershell
+dotnet publish code/src/TaskTrackerPro.Wpf/TaskTrackerPro.Wpf.csproj -c Release -r win-x64 --self-contained true -o publish
+# Build stub: cl /O2 packaging\stub.c /Fe:packaging\stub.exe /link /SUBSYSTEM:WINDOWS  (MSVC trên runner)
+python packaging/build_package.py            # -> releases/v3.0.0/CaiDat-TaskTrackerPro-v3.0.0.exe
+```
+
+Dữ liệu: `%LocalAppData%\TaskTrackerPro\tasktracker.db` + thư mục `Photos\`, `Backups\`
+(đường dẫn giữ như bản 2.x để migration R1 đọc được DB cũ).

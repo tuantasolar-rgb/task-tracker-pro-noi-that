@@ -1,83 +1,11 @@
 <Window x:Class="TaskTrackerPro.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Task Tracker Pro Nội thất" Height="800" Width="1280" WindowStartupLocation="CenterScreen">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="56"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
-
-    <!-- Thanh trên 56px: tên app + tên màn, trạng thái lưu, người dùng hiện tại, 1 nút chính của màn -->
-    <Border Grid.Row="0" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,0,1">
-      <Grid Margin="16,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <TextBlock Text="Task Tracker Pro" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-        <TextBlock x:Name="ScreenTitle" Grid.Column="1" Text="Việc hôm nay" FontSize="16" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="24,0,0,0"/>
-        <TextBlock x:Name="SaveStatus" Grid.Column="2" Text="Đã lưu trên máy" FontSize="13" Foreground="{StaticResource TextSub}" VerticalAlignment="Center" Margin="0,0,16,0"/>
-        <ComboBox x:Name="UserPicker" Grid.Column="3" Width="180" VerticalAlignment="Center" SelectionChanged="UserPicker_SelectionChanged"/>
-      </Grid>
-    </Border>
-
-    <!-- V1.1: banner dữ liệu mẫu — 40px, nền thẻ, viền trái vàng 3px, hiện trên mọi màn khi có đợt mẫu đang bật -->
-    <Border x:Name="SampleBanner" Grid.Row="1" Background="{StaticResource CardBg}" BorderBrush="{StaticResource Yellow}" BorderThickness="3,0,0,0" Height="40" Visibility="Collapsed">
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
-        <TextBlock x:Name="SampleBannerText" Text="" FontSize="14" VerticalAlignment="Center"/>
-        <Button Content="Xóa dữ liệu mẫu" Style="{StaticResource DangerTextButton}" VerticalAlignment="Center" Margin="8,0,0,0" Click="SampleBannerDelete_Click"/>
-      </StackPanel>
-    </Border>
-
-    <Grid Grid.Row="2">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="200"/>
-        <ColumnDefinition Width="*"/>
-      </Grid.ColumnDefinitions>
-      <!-- Sidebar 200px, 12 mục theo luồng việc (V2: thêm Gantt sau Bảng tiến độ,
-           Báo giá + Hợp đồng sau Phiếu kho, trước Cài đặt; V2-14: Zalo Hub sau Hợp đồng;
-           S12/S13 không có trong sidebar) -->
-      <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
-        <StackPanel Margin="0,12,0,0">
-          <Button x:Name="NavToday" Content="Việc hôm nay" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today"/>
-          <Button x:Name="NavDashboard" Content="Dashboard" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Dashboard"/>
-          <Button x:Name="NavKanban" Content="Bảng tiến độ" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Kanban"/>
-          <Button x:Name="NavGantt" Content="Gantt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Gantt"/>
-          <Button x:Name="NavList" Content="Danh sách việc" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="List"/>
-          <Button x:Name="NavProjects" Content="Dự án" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Projects"/>
-          <Button x:Name="NavInventory" Content="Kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Inventory"/>
-          <Button x:Name="NavSlips" Content="Phiếu kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Slips"/>
-          <Button x:Name="NavQuotes" Content="Báo giá" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Quotes"/>
-          <Button x:Name="NavContracts" Content="Hợp đồng" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Contracts"/>
-          <Button x:Name="NavZaloHub" Content="Zalo Hub" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="ZaloHub"/>
-          <Button x:Name="NavSettings" Content="Cài đặt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings"/>
-          <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource Yellow}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
-          <TextBlock Text="Web thợ: localhost:8080" Foreground="{StaticResource TextSub}" FontSize="13" Margin="16,12,16,0" TextWrapping="Wrap"/>
+        Title="Task Tracker Pro 3.0.0" Width="800" Height="450">
+    <Grid>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="Task Tracker Pro 3.0.0" FontSize="22" HorizontalAlignment="Center" />
+            <TextBlock Text="Khung rebuild (R0) - chua co tinh nang." FontSize="14" HorizontalAlignment="Center" />
         </StackPanel>
-      </Border>
-      <ContentControl x:Name="MainContent" Grid.Column="1"/>
     </Grid>
-
-    <!-- Thanh trạng thái dưới: chỉ hiện khi đang có tác vụ chạy -->
-    <Border x:Name="ProgressBar" Grid.Row="3" Background="{StaticResource CardBg}" BorderThickness="0,1,0,0" BorderBrush="{StaticResource CardBorder}" Padding="16,8" Visibility="Collapsed">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <TextBlock x:Name="ProgressText" Grid.Row="0" FontSize="14" Foreground="{StaticResource TextSub}" Margin="0,0,0,6"/>
-        <ProgressBar x:Name="TaskProgress" Grid.Row="1" Height="6" Foreground="{StaticResource Cyan}" Background="{StaticResource CardBorder}" BorderThickness="0"/>
-        <Button Content="Hủy" Style="{StaticResource DangerTextButton}" Grid.Column="1" Grid.RowSpan="2" Click="CancelTask_Click"/>
-      </Grid>
-    </Border>
-  </Grid>
 </Window>

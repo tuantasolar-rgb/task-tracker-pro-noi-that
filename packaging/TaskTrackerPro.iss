@@ -1,16 +1,17 @@
 ; =============================================================================
-; Task Tracker Pro v2.1.0 — Inno Setup script
-; Build DUY NHAT tren GitHub Actions (windows-latest):
-;   dotnet publish WPF win-x64 self-contained  ->  iscc TaskTrackerPro.iss
-; KHONG build tren may nguoi dung, KHONG cai SDK, KHONG winget, KHONG
-; restore/build luc cai, KHONG can mang luc cai.
-; Duong build-tren-may cu (stub + setup.bat) DA NGUNG — xem
-; packaging/setup.bat.DEPRECATED (chi giu de doi chieu, khong dung nua).
-; Kiem chung: packaging/CHECKLIST.md
+; Task Tracker Pro v3.0.0 — Inno Setup script (BẢN XÂY LẠI, nhánh rebuild)
+; GHI CHÚ R0: đây là NƠI GHI SỐ PHIÊN BẢN theo ticket (Q9: 3.0.0) — iss giữ
+; AppVersion 3.0.0 / VersionInfoVersion 3.0.0.0 / tên file bộ cài
+; CaiDat-TaskTrackerPro-v3.0.0.exe. Bộ cài THẬT ở vòng xây lại dùng
+; stub + setup.bat (packaging/stub.c + packaging/setup.bat, theo quyết 10:47);
+; iss KHÔNG được dùng để build bộ cài trong vòng này, chỉ làm hồ sơ phiên bản
+; + dự phòng nếu sau này quay lại Inno. Đồng bộ 3 chỗ: iss này,
+; code/src/TaskTrackerPro.Core/AppInfo.cs (Version), packaging/version.txt
+; (build_package.py kiểm tra 3 chỗ khớp nhau trước khi đóng gói).
 ; =============================================================================
 
 #define MyAppName "Task Tracker Pro"
-#define MyAppVersion "2.1.0"
+#define MyAppVersion "3.0.0"
 #define MyAppPublisher "Task Tracker Pro"
 #define MyAppExeName "TaskTrackerPro.exe"
 #define MyAppId "{CBEB487B-FAC1-475A-9FB5-2A8AA69682F8}"
@@ -26,10 +27,10 @@ DefaultDirName={userpf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 PrivilegesRequired=lowest
 OutputDir=..\installer
-OutputBaseFilename=CaiDat-TaskTrackerPro-v2.1.0
+OutputBaseFilename=CaiDat-TaskTrackerPro-v3.0.0
 SetupIconFile=..\code\src\TaskTrackerPro.Wpf\app.ico
 UninstallDisplayIcon={app}\app\{#MyAppExeName}
-VersionInfoVersion=2.1.0.0
+VersionInfoVersion=3.0.0.0
 VersionInfoDescription={#MyAppName} - Theo doi viec thi cong noi that
 VersionInfoProductName={#MyAppName}
 Compression=lzma2/ultra
@@ -48,8 +49,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: checkedonce
 
 [Files]
-; Chi file DA PUBLISH (exe + runtime .NET 8 + SQLite native + wwwroot).
-; Khong mang ma nguon, khong mang goi NuGet.
 Source: "..\publish\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "TaskTrackerPro.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "uninstall.bat"; DestDir: "{app}"; Flags: ignoreversion
@@ -62,9 +61,6 @@ Filename: "{app}\app\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringC
 var
   OldAppBackedUp: Boolean;
 
-{ --- Lay thu muc that tu registry Shell Folders (chong OneDrive doi huong).
-    Khong bao gio hardcode %USERPROFILE%\Desktop hay %USERPROFILE%\Start Menu.
-    Doc khong duoc thi fallback ve hang Inno (no cung phan giai qua shell API). --- }
 function GetShellFolder(const ValueName, Fallback: String): String;
 var
   S: String;
@@ -161,13 +157,10 @@ var
   Output: AnsiString;
   OutputStr: String;
 begin
-  { tasklist chi liet ke tien trinh khop bo loc — khong tu khop nhu probe PowerShell. }
   TempFile := ExpandConstant('{tmp}\ttpro_tasklist.txt');
   Exec('cmd.exe', '/c tasklist /FI "IMAGENAME eq {#MyAppExeName}" /NH > "' + TempFile + '"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Result := False;
-  { LoadStringFromFile doi var AnsiString (khong phai String/UnicodeString) —
-    sai kieu la iscc bao "Type mismatch" o dong nay. Doi sang String roi moi Pos. }
   if LoadStringFromFile(TempFile, Output) then
   begin
     OutputStr := Output;
@@ -264,8 +257,6 @@ end;
 
 procedure CurUninstallStepChanged(CurStep: TUninstallStep);
 begin
-  { Giu lai du lieu: KHONG xoa %LocalAppData%\TaskTrackerPro. Inno chi go
-    nhung gi no cai; thu muc du lieu khong nam trong danh sach cai. }
   if CurStep = usUninstall then
   begin
     DeleteShortcuts();

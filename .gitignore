@@ -1,0 +1,18 @@
+## Build outputs
+bin/
+obj/
+publish/
+releases/
+.vs/
+*.user
+*.suo
+
+## App icon (khôi phục từ base64, không commit file nhị phân qua API)
+code/src/TaskTrackerPro.Wpf/app.ico
+
+## Stub đã build (build lại trên runner Windows bằng MSVC, không commit)
+packaging/stub.exe
+packaging/stub.pdb
+
+## Local data / logs
+*.log

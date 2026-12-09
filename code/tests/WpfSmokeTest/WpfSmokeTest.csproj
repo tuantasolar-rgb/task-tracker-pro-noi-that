@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- R0 rebuild: chi bien dich file liet ke tuong minh (xem docs/HANDOFF-R0.md). -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -14,4 +16,7 @@
     <ProjectReference Include="..\..\src\TaskTrackerPro.Wpf\TaskTrackerPro.Wpf.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
 </Project>

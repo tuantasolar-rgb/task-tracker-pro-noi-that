@@ -1,0 +1,10 @@
+<Project>
+  <!-- R0: build project target Windows (net8.0-windows) trên Linux cần
+       EnableWindowsTargeting, nếu không restore chết NETSDK1100.
+       Chỉ bật khi OS không phải Windows; trên runner Windows không đổi gì.
+       Đặt ở đây (thay vì -p: trên từng lệnh) để `dotnet restore`, `dotnet format`,
+       `dotnet build`, `dotnet test` đều chạy thẳng trên Linux. -->
+  <PropertyGroup Condition="'$(OS)' != 'Windows_NT'">
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+</Project>
