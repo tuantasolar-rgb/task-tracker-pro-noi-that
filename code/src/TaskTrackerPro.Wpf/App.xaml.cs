@@ -26,6 +26,8 @@ public static class AppState
     public static QuoteService Quotes = null!;
     public static ContractService Contracts = null!;
     public static GanttService Gantt = null!;
+    /// <summary>V2-14: dịch vụ Zalo Hub (nhóm Zalo / tin soạn sẵn / mẫu nhắc / nhật ký nhắc).</summary>
+    public static ZaloService Zalo = null!;
     public static DateTime LastSavedAt { get; set; } = DateTime.Now;
 
     public static void MarkSaved() => LastSavedAt = DateTime.Now;
@@ -155,6 +157,7 @@ public partial class App : Application
         AppState.Quotes = new QuoteService(db, AppState.Tasks, AppState.Inventory, AppState.Bom);
         AppState.Contracts = new ContractService(db, AppState.Tasks, AppState.Quotes);
         AppState.Gantt = new GanttService(db, AppState.Tasks);
+        AppState.Zalo = new ZaloService(db, AppState.Tasks);
 
         // Web cho thợ: phục vụ wwwroot kèm app; lỗi cổng thì app vẫn chạy desktop, chỉ báo ở thanh trạng thái.
         // V1.2: truyền DashboardService vào WebApi — nếu không, endpoint /api/dashboard trả 503

@@ -692,3 +692,105 @@ public sealed class ProjectBaseline
     public DateTime SetAtUtc { get; set; }
     public long SetById { get; set; }
 }
+
+/// <summary>V2-14: vai trò thành viên nhóm Zalo — đúng 5 lựa chọn của demo.</summary>
+public enum ZaloMemberRole { Customer = 0, Sales = 1, Designer3D = 2, ProductionSupervisor = 3, Construction = 4 }
+
+/// <summary>Tên hiển thị của vai trò thành viên nhóm Zalo (đúng chữ demo).</summary>
+public static class ZaloMemberRoleNames
+{
+    public static string NameOf(ZaloMemberRole r) => r switch
+    {
+        ZaloMemberRole.Customer => "Khách hàng",
+        ZaloMemberRole.Sales => "Kinh doanh",
+        ZaloMemberRole.Designer3D => "Thiết kế 3D",
+        ZaloMemberRole.ProductionSupervisor => "Giám sát SX",
+        ZaloMemberRole.Construction => "Thi công",
+        _ => "Khách hàng",
+    };
+}
+
+/// <summary>Tên hiển thị của loại nhật ký nhắc (để hiện trên S7).</summary>
+public static class ReminderLogKindNames
+{
+    public static string NameOf(ReminderLogKind k) => k switch
+    {
+        ReminderLogKind.Template => "Mẫu nhắc",
+        ReminderLogKind.ProgressReport => "Báo cáo tiến độ",
+        ReminderLogKind.ScanReminder => "Quét nhắc",
+        _ => "Mẫu nhắc",
+    };
+}
+
+/// <summary>V2-14: loại tin trong khung chat Zalo Hub.
+/// Tin "Hệ thống" là ghi chú app tự thêm, không phải tin nhắn soạn.</summary>
+public enum ZaloMessageKind { Manual = 0, Template = 1, ProgressReport = 2, ScanReminder = 3, System = 4 }
+
+/// <summary>V2-14: trạng thái tin đã soạn — app không gửi thật, chỉ đánh dấu
+/// người dùng đã tự gửi bằng Zalo của mình.</summary>
+public enum ZaloMessageState { Draft = 0, Sent = 1 }
+
+/// <summary>V2-14: loại nhật ký nhắc — khớp 3 nguồn soạn tin (mẫu / báo cáo / quét).</summary>
+public enum ReminderLogKind { Template = 0, ProgressReport = 1, ScanReminder = 2 }
+
+/// <summary>V2-14: 1 nhóm Zalo của 1 công trình. Không có cột trạng thái
+/// "đang hoạt động/không" — nhóm đã tạo thì tính là đang hoạt động;
+/// vòng này KHÔNG làm xóa nhóm, KHÔNG làm lưu trữ nhóm.</summary>
+public sealed class ZaloGroup
+{
+    public long Id { get; set; }
+    public long ProjectId { get; set; }
+    public string Name { get; set; } = "";
+    public string CustomerName { get; set; } = "";
+    public string CustomerPhone { get; set; } = "";
+    public bool IncludeInScan { get; set; } = true; // đưa nhóm vào Quét & Nhắc
+    public DateTime CreatedAtUtc { get; set; }
+    public long CreatedById { get; set; }
+}
+
+public sealed class ZaloGroupMember
+{
+    public long Id { get; set; }
+    public long GroupId { get; set; }
+    public string Name { get; set; } = "";
+    public ZaloMemberRole Role { get; set; }
+    public string Phone { get; set; } = "";
+}
+
+public sealed class ZaloMessage
+{
+    public long Id { get; set; }
+    public long GroupId { get; set; }
+    public string Sender { get; set; } = ""; // tên người soạn, hoặc "Hệ thống"
+    public string Text { get; set; } = "";
+    public ZaloMessageKind Kind { get; set; }
+    public ZaloMessageState State { get; set; } = ZaloMessageState.Draft;
+    public DateTime CreatedAtUtc { get; set; }
+    public long CreatedById { get; set; }
+}
+
+/// <summary>V2-14: 1 mẫu nhắc dùng chung toàn app (không theo nhóm).
+/// IsDefault = mẫu mặc định seed từ demo (giữ nguyên chữ demo).</summary>
+public sealed class ReminderTemplate
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = ""; // tên ngắn hiện trên nút
+    public string Text { get; set; } = ""; // nội dung đầy đủ
+    public bool IsDefault { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>V2-14: 1 dòng nhật ký nhắc. Trạng thái Đã soạn/Đã gửi lấy từ
+/// ZaloMessages.State của MessageId trỏ tới (không lưu trùng).
+/// Summary = dòng đầu nội dung, tối đa 80 ký tự.</summary>
+public sealed class ReminderLog
+{
+    public long Id { get; set; }
+    public long GroupId { get; set; }
+    public ReminderLogKind Kind { get; set; }
+    public long? TemplateId { get; set; } // chỉ khi Kind = Mẫu nhắc
+    public long MessageId { get; set; }
+    public string Summary { get; set; } = "";
+    public long CreatedById { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}

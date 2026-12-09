@@ -219,6 +219,43 @@ public sealed class AppDb : IDisposable
                 PlannedStart TEXT, PlannedEnd TEXT NOT NULL,
                 SetAtUtc TEXT NOT NULL, SetById INTEGER NOT NULL REFERENCES Users(Id));
             CREATE INDEX IF NOT EXISTS IX_Baselines_Project ON ProjectBaselines(ProjectId);
+            -- V2-14: Zalo Hub — nhóm Zalo từng công trình, tin soạn sẵn, mẫu nhắc, nhật ký nhắc.
+            -- KHÔNG có cột trạng thái "đang hoạt động/không" ở ZaloGroups: nhóm đã tạo
+            -- thì tính là đang hoạt động; vòng này KHÔNG làm xóa nhóm, KHÔNG làm lưu trữ nhóm.
+            CREATE TABLE IF NOT EXISTS ZaloGroups (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ProjectId INTEGER NOT NULL REFERENCES Projects(Id),
+                Name TEXT NOT NULL, CustomerName TEXT NOT NULL DEFAULT '',
+                CustomerPhone TEXT NOT NULL DEFAULT '',
+                IncludeInScan INTEGER NOT NULL DEFAULT 1,
+                CreatedAtUtc TEXT NOT NULL, CreatedById INTEGER NOT NULL REFERENCES Users(Id));
+            CREATE INDEX IF NOT EXISTS IX_ZaloGroups_Project ON ZaloGroups(ProjectId);
+            CREATE TABLE IF NOT EXISTS ZaloGroupMembers (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                GroupId INTEGER NOT NULL REFERENCES ZaloGroups(Id),
+                Name TEXT NOT NULL, Role INTEGER NOT NULL DEFAULT 0,
+                Phone TEXT NOT NULL DEFAULT '');
+            CREATE INDEX IF NOT EXISTS IX_ZaloGroupMembers_Group ON ZaloGroupMembers(GroupId);
+            CREATE TABLE IF NOT EXISTS ZaloMessages (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                GroupId INTEGER NOT NULL REFERENCES ZaloGroups(Id),
+                Sender TEXT NOT NULL, Text TEXT NOT NULL,
+                Kind INTEGER NOT NULL DEFAULT 0, State INTEGER NOT NULL DEFAULT 0,
+                CreatedAtUtc TEXT NOT NULL, CreatedById INTEGER NOT NULL REFERENCES Users(Id));
+            CREATE INDEX IF NOT EXISTS IX_ZaloMessages_Group ON ZaloMessages(GroupId);
+            CREATE TABLE IF NOT EXISTS ReminderTemplates (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL, Text TEXT NOT NULL,
+                IsDefault INTEGER NOT NULL DEFAULT 0, CreatedAtUtc TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS ReminderLog (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                GroupId INTEGER NOT NULL REFERENCES ZaloGroups(Id),
+                Kind INTEGER NOT NULL DEFAULT 0,
+                TemplateId INTEGER REFERENCES ReminderTemplates(Id),
+                MessageId INTEGER NOT NULL REFERENCES ZaloMessages(Id),
+                Summary TEXT NOT NULL DEFAULT '',
+                CreatedById INTEGER NOT NULL REFERENCES Users(Id), CreatedAtUtc TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS IX_ReminderLog_Group ON ReminderLog(GroupId);
             """;
         cmd.ExecuteNonQuery();
 
@@ -248,6 +285,29 @@ public sealed class AppDb : IDisposable
             idx.ExecuteNonQuery();
         }
 
+        // V2-14: cột QuoteId cho StockSlips (migrate tại chỗ, cùng mẫu EnsureColumn trên).
+        // Phiếu XK tự sinh từ V2-4 và từ máy tính BOM (T5) ghi QuoteId của báo giá;
+        // phiếu nhập tay / phiếu xuất tay để null.
+        if (!ColumnExists("StockSlips", "QuoteId"))
+        {
+            using var add = _conn.CreateCommand();
+            add.CommandText = "ALTER TABLE StockSlips ADD COLUMN QuoteId INTEGER REFERENCES Quotes(Id);";
+            add.ExecuteNonQuery();
+            using var idx = _conn.CreateCommand();
+            idx.CommandText = "CREATE INDEX IF NOT EXISTS IX_StockSlips_Quote ON StockSlips(QuoteId);";
+            idx.ExecuteNonQuery();
+        }
+
+        // V2-14: seed 3 mẫu nhắc mặc định bằng migration, đúng nguyên văn demo
+        // (kể cả emoji đầu dòng). Idempotent: chỉ chèn mẫu nào đang thiếu (so theo tên).
+        SeedDefaultReminderTemplates();
+
+        // V2-14: backfill 1 lần — phiếu XK có ghi chú "Tự sinh từ báo giá BG-xxxxxx"
+        // thì gán QuoteId theo mã báo giá đó; phiếu không khớp ghi chú thì để null
+        // (không đoán). Số phiếu không backfill được ghi vào Settings
+        // "V214.BackfillUnmatchedSlips" để kiểm chứng.
+        BackfillSlipQuoteIds();
+
         // Người dùng mặc định duy nhất khi mở app lần đầu (không phải dữ liệu mẫu nghiệp vụ):
         // 1 tài khoản Quản lý để đăng nhập / giao việc. Đổi tên + thêm người ở Cài đặt (S6).
         using var count = _conn.CreateCommand();
@@ -258,6 +318,66 @@ public sealed class AppDb : IDisposable
             seed.CommandText = "INSERT INTO Users (Name, Role, IsActive) VALUES ('Quản lý', 0, 1);";
             seed.ExecuteNonQuery();
         }
+    }
+
+    private bool ColumnExists(string table, string column)
+    {
+        using var info = _conn.CreateCommand();
+        info.CommandText = $"PRAGMA table_info({table});";
+        using var r = info.ExecuteReader();
+        while (r.Read())
+            if (r.GetString(1) == column) return true;
+        return false;
+    }
+
+    /// <summary>V2-14: seed 3 mẫu nhắc mặc định đúng nguyên văn demo (kể cả emoji).
+    /// Chữ mẫu lấy từ ZaloDefaults.Templates (nguồn thật duy nhất).
+    /// Chỉ chèn mẫu nào đang thiếu (so theo tên) nên chạy lại nhiều lần không trùng.</summary>
+    private void SeedDefaultReminderTemplates()
+    {
+        var now = DateTime.UtcNow.ToString("o");
+        foreach (var (name, text) in ZaloDefaults.Templates)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO ReminderTemplates (Name, Text, IsDefault, CreatedAtUtc)
+                SELECT $n, $t, 1, $now WHERE NOT EXISTS (SELECT 1 FROM ReminderTemplates WHERE Name = $n);
+                """;
+            cmd.Parameters.AddWithValue("$n", name);
+            cmd.Parameters.AddWithValue("$t", text);
+            cmd.Parameters.AddWithValue("$now", now);
+            cmd.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>V2-14: backfill StockSlips.QuoteId cho phiếu XK cũ mang ghi chú
+    /// "Tự sinh từ báo giá BG-xxxxxx". Chỉ gán khi mã báo giá khớp 1 báo giá thật
+    /// và phiếu chưa có QuoteId; phiếu không khớp để null. Số phiếu không
+    /// backfill được ghi vào Settings "V214.BackfillUnmatchedSlips".</summary>
+    private void BackfillSlipQuoteIds()
+    {
+        const string prefix = "Tự sinh từ báo giá BG-";
+        using var update = _conn.CreateCommand();
+        update.CommandText = """
+            UPDATE StockSlips SET QuoteId = (
+                SELECT Id FROM Quotes WHERE Code = substr(Note, instr(Note, 'BG-')))
+            WHERE Type = 1 AND QuoteId IS NULL
+              AND instr(Note, $p) = 1
+              AND EXISTS (SELECT 1 FROM Quotes WHERE Code = substr(Note, instr(Note, 'BG-')));
+            """;
+        update.Parameters.AddWithValue("$p", prefix);
+        update.ExecuteNonQuery();
+
+        using var count = _conn.CreateCommand();
+        count.CommandText = """
+            SELECT COUNT(*) FROM StockSlips
+            WHERE Type = 1 AND QuoteId IS NULL
+              AND instr(Note, $p) = 1
+              AND NOT EXISTS (SELECT 1 FROM Quotes WHERE Code = substr(Note, instr(Note, 'BG-')));
+            """;
+        count.Parameters.AddWithValue("$p", prefix);
+        var unmatched = (long)count.ExecuteScalar()!;
+        SetSetting("V214.BackfillUnmatchedSlips", unmatched.ToString());
     }
 
     public string GetSetting(string key, string fallback)

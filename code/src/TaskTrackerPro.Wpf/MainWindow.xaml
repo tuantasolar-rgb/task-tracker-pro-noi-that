@@ -39,8 +39,9 @@
         <ColumnDefinition Width="200"/>
         <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <!-- Sidebar 200px, 11 mục theo luồng việc (V2: thêm Gantt sau Bảng tiến độ,
-           Báo giá + Hợp đồng sau Phiếu kho, trước Cài đặt; S12/S13 không có trong sidebar) -->
+      <!-- Sidebar 200px, 12 mục theo luồng việc (V2: thêm Gantt sau Bảng tiến độ,
+           Báo giá + Hợp đồng sau Phiếu kho, trước Cài đặt; V2-14: Zalo Hub sau Hợp đồng;
+           S12/S13 không có trong sidebar) -->
       <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardBorder}" BorderThickness="0,0,1,0">
         <StackPanel Margin="0,12,0,0">
           <Button x:Name="NavToday" Content="Việc hôm nay" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Today"/>
@@ -53,6 +54,7 @@
           <Button x:Name="NavSlips" Content="Phiếu kho" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Slips"/>
           <Button x:Name="NavQuotes" Content="Báo giá" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Quotes"/>
           <Button x:Name="NavContracts" Content="Hợp đồng" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Contracts"/>
+          <Button x:Name="NavZaloHub" Content="Zalo Hub" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="ZaloHub"/>
           <Button x:Name="NavSettings" Content="Cài đặt" Style="{StaticResource NavButton}" Click="Nav_Click" Tag="Settings"/>
           <TextBlock x:Name="BackupWarn" Text="" Foreground="{StaticResource Yellow}" FontSize="13" Margin="16,24,16,0" TextWrapping="Wrap"/>
           <TextBlock Text="Web thợ: localhost:8080" Foreground="{StaticResource TextSub}" FontSize="13" Margin="16,12,16,0" TextWrapping="Wrap"/>
