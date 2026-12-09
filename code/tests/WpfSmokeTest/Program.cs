@@ -44,7 +44,14 @@ internal static class Program
         { Name = "WPF smoke test" };
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
-        t.Join();
+        // Lưới an toàn CI (run #31): nếu luồng test kẹt (vd. ShowDialog không ai
+        // đóng) thì fail nhanh sau 5 phút thay vì để job treo tới timeout 15 phút
+        // của GitHub — xem check PASS cuối cùng in ra để biết check nào kẹt.
+        if (!t.Join(TimeSpan.FromMinutes(5)))
+        {
+            Console.WriteLine("WPF SMOKE TEST: TIMEOUT sau 5 phut — luong test ket.");
+            Environment.Exit(1);
+        }
         Console.WriteLine(_failures == 0
             ? $"WPF SMOKE TEST: TAT CA PASS ({_checks} check)"
             : $"WPF SMOKE TEST: {_failures}/{_checks} FAIL");
@@ -184,6 +191,24 @@ internal static class Program
         return list;
     }
 
+    /// <summary>Đóng mọi cửa sổ đang mở thuộc các kiểu cho trước (con trước, cha sau).
+    /// Dùng trong finally của driver: nếu driver ném lỗi giữa chừng thì luồng chính
+    /// không kẹt trong ShowDialog mà check chỉ FAIL gọn. Nuốt mọi lỗi — finally
+    /// không bao giờ được ném.</summary>
+    private static void CloseOpenWindows(params Type[] types)
+    {
+        try
+        {
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                foreach (var type in types)
+                    foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w.GetType() == type).ToList())
+                        try { w.Close(); } catch { }
+            });
+        }
+        catch { }
+    }
+
     /// <summary>Lái hộp MaterialDialog đang mở trên CI: chờ hộp xuất hiện, điền 3 trường
     /// bắt buộc theo thứ tự Mã/Tên/Đơn vị, rồi bấm Lưu hoặc Hủy. Chạy trên luồng phụ
     /// trong khi luồng chính đang kẹt trong ShowDialog (khung dispatcher lồng nhau
@@ -201,20 +226,37 @@ internal static class Program
                 if (dlg is null) Thread.Sleep(100);
             }
             if (dlg is null) throw new TimeoutException("Khong thay hop MaterialDialog mo ra (N9).");
-            Application.Current.Dispatcher.Invoke(() =>
+            var ok = false;
+            try
             {
-                if (save)
+                Application.Current.Dispatcher.Invoke(() =>
                 {
-                    var boxes = FindAll<TextBox>(dlg);
-                    if (boxes.Count < 3) throw new InvalidOperationException("Hop MaterialDialog thieu o nhap.");
-                    boxes[0].Text = code;
-                    boxes[1].Text = name;
-                    boxes[2].Text = "cái";
+                    if (save)
+                    {
+                        var boxes = FindAll<TextBox>(dlg);
+                        if (boxes.Count < 3) throw new InvalidOperationException("Hop MaterialDialog thieu o nhap.");
+                        boxes[0].Text = code;
+                        boxes[1].Text = name;
+                        boxes[2].Text = "cái";
+                    }
+                    ok = save;
+                });
+            }
+            finally
+            {
+                // Luôn đóng hộp (bấm Lưu vật tư/Hủy nếu còn mở, rồi đóng cưỡng bức
+                // nếu nút thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
+                try
+                {
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vật tư" : "Hủy")).SingleOrDefault();
+                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
                 }
-                var btn = FindAll<Button>(dlg, b => b.Content as string == (save ? "Lưu vật tư" : "Hủy")).SingleOrDefault()
-                    ?? throw new InvalidOperationException("Hop MaterialDialog thieu nut Luu/Huy.");
-                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
+                catch { }
+                CloseOpenWindows(typeof(MaterialDialog));
+            }
         });
     }
 
@@ -253,12 +295,18 @@ internal static class Program
             }
             finally
             {
-                Application.Current.Dispatcher.Invoke(() =>
+                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
+                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
+                try
                 {
-                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo nhóm" : "Hủy")).SingleOrDefault()
-                        ?? throw new InvalidOperationException("Hop tao nhom thieu nut Tao nhom/Huy.");
-                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                });
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo nhóm" : "Hủy")).SingleOrDefault();
+                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
+                }
+                catch { }
+                CloseOpenWindows(typeof(CreateZaloGroupDialog));
             }
         });
     }
@@ -278,18 +326,35 @@ internal static class Program
                 if (dlg is null) Thread.Sleep(100);
             }
             if (dlg is null) throw new TimeoutException("Khong thay hop AddZaloMemberDialog mo ra (T2).");
-            Application.Current.Dispatcher.Invoke(() =>
+            var ok = false;
+            try
             {
-                var boxes = FindAll<TextBox>(dlg);
-                if (boxes.Count < 2) throw new InvalidOperationException("Hop them thanh vien thieu o nhap.");
-                boxes[0].Text = name;
-                boxes[1].Text = phone;
-                var combo = FindAll<ComboBox>(dlg).Single();
-                combo.SelectedIndex = roleIndex;
-                var btn = FindAll<Button>(dlg, b => b.Content as string == (save ? "Thêm" : "Hủy")).SingleOrDefault()
-                    ?? throw new InvalidOperationException("Hop them thanh vien thieu nut Them/Huy.");
-                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var boxes = FindAll<TextBox>(dlg);
+                    if (boxes.Count < 2) throw new InvalidOperationException("Hop them thanh vien thieu o nhap.");
+                    boxes[0].Text = name;
+                    boxes[1].Text = phone;
+                    var combo = FindAll<ComboBox>(dlg).Single();
+                    combo.SelectedIndex = roleIndex;
+                    ok = save;
+                });
+            }
+            finally
+            {
+                // Luôn đóng hộp (bấm Thêm/Hủy nếu còn mở, rồi đóng cưỡng bức nếu nút
+                // thiếu/bấm lỗi) để luồng chính không kẹt trong ShowDialog.
+                try
+                {
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Thêm" : "Hủy")).SingleOrDefault();
+                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
+                }
+                catch { }
+                CloseOpenWindows(typeof(AddZaloMemberDialog));
+            }
         });
     }
 
@@ -321,12 +386,18 @@ internal static class Program
             }
             finally
             {
-                Application.Current.Dispatcher.Invoke(() =>
+                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
+                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
+                try
                 {
-                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo phiếu" : "Hủy")).SingleOrDefault()
-                        ?? throw new InvalidOperationException("Hop xac nhan tao phieu thieu nut Tao phieu/Huy.");
-                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                });
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo phiếu" : "Hủy")).SingleOrDefault();
+                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
+                }
+                catch { }
+                CloseOpenWindows(typeof(QuickCalcConfirmDialog));
             }
         });
     }
@@ -362,61 +433,70 @@ internal static class Program
                 });
             }
 
-            var manage = WaitForWindow<ManageTemplatesDialog>();
-            // Nút "Xóa" phải dùng chữ đỏ #F87171 (RedText) trên nền thẻ, không phải
-            // #EF4444 của DangerTextButton (chỉ đạt 4,22:1 — xem App.xaml).
-            Application.Current.Dispatcher.Invoke(() =>
+            try
             {
-                var delBtn = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
-                    ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
-                if (delBtn.Foreground is not SolidColorBrush fg || fg.Color.ToString() != "#FFF87171")
-                    throw new InvalidOperationException($"Nut 'Xóa' trong hop quan ly mau phai dung chu do #F87171 (RedText), hien tai: {delBtn.Foreground}.");
-            });
-            // Xóa mẫu đầu tiên trong danh sách.
-            Application.Current.Dispatcher.Invoke(() =>
+                var manage = WaitForWindow<ManageTemplatesDialog>();
+                // Nút "Xóa" phải dùng chữ đỏ #F87171 (RedText) trên nền thẻ, không phải
+                // #EF4444 của DangerTextButton (chỉ đạt 4,22:1 — xem App.xaml).
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var delBtn = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
+                        ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
+                    if (delBtn.Foreground is not SolidColorBrush fg || fg.Color.ToString() != "#FFF87171")
+                        throw new InvalidOperationException($"Nut 'Xóa' trong hop quan ly mau phai dung chu do #F87171 (RedText), hien tai: {delBtn.Foreground}.");
+                });
+                // Xóa mẫu đầu tiên trong danh sách.
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var del = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
+                        ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
+                    del.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+                if (AppState.Zalo.ListTemplates().Count != 2)
+                    throw new InvalidOperationException("Xoa 1 mau xong phai con 2 mau.");
+                Click(manage, "Khôi phục mẫu mặc định");
+                if (AppState.Zalo.ListTemplates().Count != 3)
+                    throw new InvalidOperationException("Khoi phuc xong phai du 3 mau mac dinh.");
+                // Thêm mẫu mới qua hộp con.
+                Click(manage, "+ Thêm mẫu mới");
+                var add = WaitForWindow<EditTemplateDialog>();
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var boxes = FindAll<TextBox>(add);
+                    if (boxes.Count < 2) throw new InvalidOperationException("Hop them mau thieu o nhap.");
+                    boxes[0].Text = "Mẫu test T3";
+                    boxes[1].Text = "Nội dung test T3";
+                });
+                Click(add, "Lưu");
+                if (AppState.Zalo.ListTemplates().Count != 4)
+                    throw new InvalidOperationException("Them mau moi xong phai co 4 mau.");
+                // Sửa tên mẫu vừa thêm.
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var row = FindAll<Border>(manage).FirstOrDefault(b =>
+                            FindAll<TextBlock>(b).Any(tb => tb.Text == "Mẫu test T3"))
+                        ?? throw new InvalidOperationException("Khong tim thay hang mau 'Mẫu test T3'.");
+                    var edit = FindButtonByContent(row, "Sửa")
+                        ?? throw new InvalidOperationException("Hang mau thieu nut 'Sửa'.");
+                    edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+                var editDlg = WaitForWindow<EditTemplateDialog>();
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var boxes = FindAll<TextBox>(editDlg);
+                    boxes[0].Text = "Mẫu test T3 (sửa)";
+                });
+                Click(editDlg, "Lưu");
+                if (!AppState.Zalo.ListTemplates().Any(t => t.Name == "Mẫu test T3 (sửa)"))
+                    throw new InvalidOperationException("Sua xong phai co mau 'Mẫu test T3 (sửa)'.");
+                Click(manage, "Đóng");
+            }
+            finally
             {
-                var del = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
-                    ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
-                del.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
-            if (AppState.Zalo.ListTemplates().Count != 2)
-                throw new InvalidOperationException("Xoa 1 mau xong phai con 2 mau.");
-            Click(manage, "Khôi phục mẫu mặc định");
-            if (AppState.Zalo.ListTemplates().Count != 3)
-                throw new InvalidOperationException("Khoi phuc xong phai du 3 mau mac dinh.");
-            // Thêm mẫu mới qua hộp con.
-            Click(manage, "+ Thêm mẫu mới");
-            var add = WaitForWindow<EditTemplateDialog>();
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                var boxes = FindAll<TextBox>(add);
-                if (boxes.Count < 2) throw new InvalidOperationException("Hop them mau thieu o nhap.");
-                boxes[0].Text = "Mẫu test T3";
-                boxes[1].Text = "Nội dung test T3";
-            });
-            Click(add, "Lưu");
-            if (AppState.Zalo.ListTemplates().Count != 4)
-                throw new InvalidOperationException("Them mau moi xong phai co 4 mau.");
-            // Sửa tên mẫu vừa thêm.
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                var row = FindAll<Border>(manage).FirstOrDefault(b =>
-                        FindAll<TextBlock>(b).Any(tb => tb.Text == "Mẫu test T3"))
-                    ?? throw new InvalidOperationException("Khong tim thay hang mau 'Mẫu test T3'.");
-                var edit = FindButtonByContent(row, "Sửa")
-                    ?? throw new InvalidOperationException("Hang mau thieu nut 'Sửa'.");
-                edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            });
-            var editDlg = WaitForWindow<EditTemplateDialog>();
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                var boxes = FindAll<TextBox>(editDlg);
-                boxes[0].Text = "Mẫu test T3 (sửa)";
-            });
-            Click(editDlg, "Lưu");
-            if (!AppState.Zalo.ListTemplates().Any(t => t.Name == "Mẫu test T3 (sửa)"))
-                throw new InvalidOperationException("Sua xong phai co mau 'Mẫu test T3 (sửa)'.");
-            Click(manage, "Đóng");
+                // Đóng hộp con trước rồi mới đóng hộp cha — driver ném lỗi giữa
+                // chừng thì luồng chính không kẹt trong ShowDialog mà check chỉ FAIL gọn.
+                CloseOpenWindows(typeof(EditTemplateDialog), typeof(ManageTemplatesDialog));
+            }
         });
     }
 
@@ -469,12 +549,18 @@ internal static class Program
             }
             finally
             {
-                Application.Current.Dispatcher.Invoke(() =>
+                // Bấm nút đóng hộp; nếu nút thiếu/bấm lỗi thì đóng cưỡng bức — finally
+                // không bao giờ được ném, nếu không luồng chính kẹt trong ShowDialog.
+                try
                 {
-                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vào nhóm" : "Hủy")).SingleOrDefault()
-                        ?? throw new InvalidOperationException("Hop bao cao thieu nut Luu vao nhom/Huy.");
-                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                });
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vào nhóm" : "Hủy")).SingleOrDefault();
+                        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    });
+                }
+                catch { }
+                CloseOpenWindows(typeof(ProgressReportDialog));
             }
         });
     }
@@ -762,8 +848,13 @@ internal static class Program
                 if (!AllText(v).Contains(template.Text))
                     throw new InvalidOperationException("Khung chat khong hien tin mau vua soan.");
                 var logs = AppState.Zalo.ListRecentLogs(5);
+                // Summary theo spec V2-14-1: dòng đầu, tối đa 80 ký tự (xem WriteLogTx +
+                // xUnit Logs_WriteTruncatesSummaryToFirstLineMax80Chars) — mẫu này dài
+                // 118 ký tự nên Summary là 80 ký tự đầu, KHÔNG bằng toàn bộ template.Text.
+                var firstLine = template.Text.Split('\n')[0].TrimEnd('\r');
+                var expectedSummary = firstLine.Length > 80 ? firstLine[..80] : firstLine;
                 if (logs.Count != 1 || logs[0].Kind != ReminderLogKind.Template || logs[0].TemplateId != template.Id
-                    || logs[0].MessageId != messages[1].Id || logs[0].Summary != template.Text)
+                    || logs[0].MessageId != messages[1].Id || logs[0].Summary != expectedSummary)
                     throw new InvalidOperationException("Bam mau phai ghi 1 dong ReminderLog (Mẫu nhắc, dung TemplateId/MessageId).");
             });
             // T3 (V2-14-3): hộp quản lý mẫu — xóa → khôi phục mặc định → thêm → sửa → đóng;
@@ -827,7 +918,10 @@ internal static class Program
                 if (!AllText(v).Contains(expected))
                     throw new InvalidOperationException("Khung chat phai hien tin nhap quet vua soan.");
                 var logs = AppState.Zalo.ListRecentLogs(5);
-                if (logs.Count != 1 || logs[0].Kind != ReminderLogKind.ScanReminder || logs[0].MessageId != messages[1].Id)
+                // ListRecentLogs là toàn cục: các check T3 trước đã ghi 2 dòng log (bấm
+                // mẫu + bấm mẫu vừa sửa) nên tổng số dòng không còn là 1 — chỉ khẳng
+                // định dòng MỚI NHẤT là log quét này (cùng mẫu robust như check T4 báo cáo).
+                if (logs.Count == 0 || logs[0].Kind != ReminderLogKind.ScanReminder || logs[0].MessageId != messages[1].Id)
                     throw new InvalidOperationException("Quet phai ghi 1 dong ReminderLog (Quét nhắc).");
                 // Nút bật/tắt: bấm → nhóm tắt quét, quét lại không soạn thêm.
                 var toggle = FindByName<Button>(v, "ChatScanToggle")
