@@ -62,7 +62,7 @@ jobs:
 
       - name: Build stub (MSVC)
         # Stub C (packaging/stub.c) build bằng cl có sẵn trên runner; không cần zig.
-        run: cl /O2 packaging\stub.c /Fe:packaging\stub.exe /link /SUBSYSTEM:WINDOWS
+        run: cl /O2 packaging\stub.c /Fe:packaging\stub.exe /link /SUBSYSTEM:WINDOWS user32.lib
 
       - name: Build installer (stub + setup.bat)
         run: python packaging/build_package.py
