@@ -20,6 +20,11 @@ public partial class App : Application
     {
         try
         {
+            // Vong 6 — trace khoi dong (chan doan ket step 15): ghi ngay khi vao
+            // OnStartup, TRUOC khi kiem co --selfcheck, de log CI sau phan biet duoc
+            // "chua toi OnStartup" / "khong co --selfcheck" / "ket trong RunSelfCheck".
+            // Best-effort: ghi loi cung khong anh huong duong chay that.
+            TraceStartup("OnStartup args=[" + string.Join(" ", e.Args) + "]");
             if (e.Args.Contains("--selfcheck", StringComparer.OrdinalIgnoreCase))
             {
                 RunSelfCheckAndExit();
@@ -103,7 +108,9 @@ public partial class App : Application
     {
         try
         {
+            TraceStartup("RunSelfCheckAndExit enter");
             RunSelfCheck();
+            TraceStartup("RunSelfCheck OK, exiting 0");
             Environment.Exit(0);
         }
         catch (Exception ex)
@@ -120,7 +127,27 @@ public partial class App : Application
                 // Ghi log selfcheck cũng thất bại thì vẫn phải thoát mã 1, không treo.
             }
             LogStartupError("Self-check thất bại: " + ex);
+            TraceStartup("RunSelfCheck FAIL, exiting 1: " + ex.GetType().FullName + ": " + ex.Message);
             Environment.Exit(1);
+        }
+    }
+
+    /// <summary>Vong 6 — trace khoi dong best-effort ra %TEMP%\ttpro_startup_trace.log
+    /// (append, khong bao gio nem): workflow step 15 in log nay trong nhanh timeout
+    /// de phan biet 3 truong hop ket (xem HANDOFF-viec-112-sua-ket-step-15-vong-6.md).
+    /// Ghi moi lan mo app (1 dong/lan) — file nam trong %TEMP%, Windows don dep
+    /// dinh ky, khong anh huong duong chay that.</summary>
+    private static void TraceStartup(string text)
+    {
+        try
+        {
+            File.AppendAllText(
+                Path.Combine(Path.GetTempPath(), "ttpro_startup_trace.log"),
+                DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + text + Environment.NewLine);
+        }
+        catch
+        {
+            // Ghi trace that bai thi bo qua — khong anh huong duong chay that.
         }
     }
 
