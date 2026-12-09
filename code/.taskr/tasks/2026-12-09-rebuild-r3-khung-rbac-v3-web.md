@@ -1,7 +1,7 @@
 # Task: Rebuild R3 — Khung app + RBAC nền + hệ thống v3 + Web thợ + dữ liệu mẫu V2.1
 
 - **Task ID:** `2026-12-09-rebuild-r3-khung-rbac-v3-web`
-- **Trạng thái:** `done`
+- **Trạng thái:** `pending_confirmation`
 - **Ngày tạo:** 2026-12-09
 - **Đợt:** 1 — Khung + dữ liệu nền
 - **Blocked by:** R1 (cần schema + Roles/RolePermissions + enum Sale/ThuKho)
@@ -19,7 +19,7 @@ Xây khung app trên nhánh `rebuild` (viết lại code, không copy code cũ):
 - [x] Màn mở mặc định theo vai trò: Quản lý → S7, Thợ → S0, Giám sát → Dashboard (Q7 — giữ như code cũ, không đổi sang S0), Sale → S11, Thủ kho → S8.
 - [x] **Một nguồn thật duy nhất cho CurrentUser (A1):** mọi view/service đọc `AppState.Tasks.CurrentUser`; KHÔNG tạo `TaskService` cục bộ mang trạng thái người dùng riêng — grep toàn repo sau khi xong: chỉ 1 nơi gán `AppState.Tasks` (khởi tạo app) + test setup; mọi check T6/T7/T13 kiểu cũ (đặt user lên `svc` cục bộ) phải viết theo mẫu fix10 (đặt lên `AppState.Tasks`) — bài học CI lần 10.
 - [x] **Chặn quyền ở tầng service (A2), không chỉ UI:** mọi thao tác nhạy cảm (Zalo, kho, báo giá, tài chính) kiểm `Role`/`RolePermissions` trong service trước khi chạy (code cũ: `ZaloService` không có kiểm `Role` nào, chặn quyền chỉ ở UI — ghi chú N1 việc 100).
-- [x] **Xóa code chết cầu nối P3 (A4):** KHÔNG mang `BridgeExport.cs` sang bản mới (code cũ còn nguyên file, 0 lời gọi — P3 hết hiệu lực 06/12); grep "Cầu nối ERP"/"BridgeExport" = 0 kết quả trên nhánh `rebuild`.
+- [ ] **Xóa code chết cầu nối P3 (A4):** KHÔNG mang `BridgeExport.cs` sang bản mới (code cũ còn nguyên file, 0 lời gọi — P3 hết hiệu lực 06/12); grep "Cầu nối ERP"/"BridgeExport" = 0 kết quả trên nhánh `rebuild`.
 - [x] **Tham số hóa mọi ngưỡng/tỉ lệ (A6):** biên 22%/10%, lịch thanh toán mặc định, thời hạn bảo hành đều đọc từ S6 (R2), không hard-code hằng số trong code tính toán (code cũ hard-code `DepositPercent = 50`, `VatPercent = 10`, cờ Trễ 10pp trong service).
 - [x] Hệ thống thiết kế v3 nguyên văn (spec V2-15 §A/§B): theme sáng mặc định + tối tùy chọn, thẻ 12px, thang chữ 13/14/16/22 sàn 13px, nút Primary 48px / Compact 32px, mẫu hàng lọc WrapPanel, chữ đỏ RedText theo theme, tối đa 1 nút chính/màn. Token màu đầy đủ cả 2 theme, check tương phản ≥ 4,5:1 (chạy `tools/check_contrast.py` trước khi bàn giao).
 - [x] Web thợ (giữ nguyên ý, §2.19): HttpListener trong Core (`http://localhost:8080/`), wwwroot tĩnh 1 file, cùng 1 DB SQLite, không server riêng; thợ chỉ xem + cập nhật (không sửa báo giá/BOM/hợp đồng trên Web); 7 tab, thẻ số, biểu đồ cột.
@@ -41,7 +41,7 @@ Xây khung app trên nhánh `rebuild` (viết lại code, không copy code cũ):
 
 - [x] MainWindow/sidebar 5 nhóm + màn mở mặc định theo vai trò (Q7)
 - [x] AppState.Tasks.CurrentUser single source + service kiểm quyền (A1/A2)
-- [x] BridgeExport/P3 = 0 kết quả (A4)
+- [ ] BridgeExport/P3 = 0 kết quả (A4)
 - [x] Tham số hóa ngưỡng/tỉ lệ, không hard-code (A6)
 - [x] Hệ thống v3 + check_contrast.py ≥ 4,5:1 cả 2 theme
 - [x] Web thợ (HttpListener 8080 + wwwroot tĩnh + cùng DB)
@@ -69,6 +69,6 @@ Xây khung app trên nhánh `rebuild` (viết lại code, không copy code cũ):
   check_contrast ≥ 4,5:1 cả 2 theme, exit 0. CI chưa có trên nhánh `rebuild` (chờ tạo qua web UI).
 - Sidebar 6 nhóm (5 cũ + Tài chính mới giữa Bán hàng và Zalo), 13 mục; màn S0–S17 (trừ S6)
   là PlaceholderView, ticket màn sau lấp đầy. Chuông thông báo (N1) thuộc ticket sau.
-- BridgeExport.cs xóa khỏi nhánh bằng `delete_file` riêng (xem handoff §8); search_code = 0.
+- BridgeExport.cs ĐÃ xóa khỏi nhánh bằng `delete_file` riêng (commit 96ca90cf, xem handoff §8); nhưng grep chưa về 0 hoàn toàn: còn 5 file hồ sơ V2 cũ nhắc `BridgeExport` (TEST-REPORT.md, Probe-Independent-v2.cs, 3 BAO-CAO-*.md) + spec `THIET-KE-UI.md` nhắc "Cầu nối ERP" 1 lần — thẻ duyệt xóa TEST-REPORT.md hết hạn sau 30 phút chờ (09/12) nên chưa xóa được; cần duyệt lại mới xóa tiếp. Vì vậy ticket CHƯA done (A4 còn mở) dù toàn bộ code sống đã sạch.
 - 2 lệch token nhỏ để qua cổng 4,5:1 (ghi trong handoff §2): TextSub sáng #64748B → #5E6E83,
   ChipRedBg sáng #FEF2F2 → #FEF9F9; SelectedBg theo baseline việc 108.

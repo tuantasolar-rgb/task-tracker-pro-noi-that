@@ -3,7 +3,9 @@
 - **Ticket:** `2026-12-09-rebuild-r3-khung-rbac-v3-web` (đợt 1, việc 112)
 - **Nhánh:** `rebuild` trong repo `tuantasolar-rgb/task-tracker-pro-noi-that`
 - **Thư mục làm việc:** `~/workspace/task-tracker-pro-rebuild/` (map 1-1 lên gốc repo khi đẩy)
-- **Trạng thái ticket:** done — mọi acceptance đã kiểm chứng xong trên VM (xem §5).
+- **Trạng thái ticket:** pending_confirmation — mọi acceptance ĐÃ kiểm chứng xong trên VM
+  TRỪ A4 (grep BridgeExport chưa về 0 hoàn toàn trên nhánh — xem §8; cần duyệt lại
+  để xóa 5 file hồ sơ cũ). Code R3 đã đẩy đủ; chỉ còn việc xóa dọn này là mở.
   CI chạy thật (`dotnet test` + Windows smoke test) vẫn chờ workflow được tạo qua web UI
   (theo dõi chung từ R0, xem §7) — không dùng CI để chặn ticket này vì task R3 quy định
   kiểm chứng VM bằng harness + check_contrast.
