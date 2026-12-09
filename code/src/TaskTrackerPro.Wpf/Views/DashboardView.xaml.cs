@@ -31,6 +31,9 @@ public partial class DashboardView : UserControl, IRefreshable
 {
     private readonly DashboardService _svc = new(AppState.Db, AppState.Tasks);
     private DashboardData? _data;
+    private KpiData? _kpis;
+    private List<ReminderLogRow> _logRows = new();
+    private string? _kpiError;
     private bool _loadFailed;
     private bool _reloading;
     private bool _exporting;
@@ -102,6 +105,21 @@ public partial class DashboardView : UserControl, IRefreshable
             _data = null;
             _loadFailed = true;
         }
+        // T6: hàng KPI + khối nhật ký chỉ Quản lý thấy; lỗi KPI/log không làm hỏng 6 biểu đồ —
+        // T7: hiện lỗi thật + nút "Thử lại" tải lại cả màn (chuẩn nhà).
+        var isManager = svc.CurrentUser.Role == Role.QuanLy;
+        _kpiError = null;
+        try
+        {
+            _kpis = isManager ? _svc.GetKpis(filter.ProjectId) : null;
+            _logRows = isManager ? _svc.GetRecentReminderLogs(5) : new();
+        }
+        catch (Exception ex)
+        {
+            _kpis = null;
+            _logRows = new();
+            _kpiError = ex.Message;
+        }
         Render();
     }
 
@@ -119,7 +137,106 @@ public partial class DashboardView : UserControl, IRefreshable
         RenderChart4(d);
         RenderChart5(d);
         RenderChart6(d);
+        RenderKpis();
+        RenderLogs();
     }
+
+    // ---------- T6 (V2-14-5): hàng KPI 4 thẻ + khối nhật ký nhắc ----------
+    private void RenderKpis()
+    {
+        var isManager = AppState.Tasks.CurrentUser.Role == Role.QuanLy;
+        // T7: tải KPI lỗi → ẩn hàng KPI, hiện thẻ lỗi (lỗi thật + nút Thử lại); Thợ/Giám sát
+        // không thấy cả 2 (hàng KPI + khối nhật ký đều chỉ Quản lý).
+        KpiGrid.Visibility = isManager && _kpiError is null ? Visibility.Visible : Visibility.Collapsed;
+        KpiErrorCard.Visibility = isManager && _kpiError is not null ? Visibility.Visible : Visibility.Collapsed;
+        LogCard.Visibility = isManager ? Visibility.Visible : Visibility.Collapsed;
+        if (!isManager) return;
+        if (_kpiError is not null)
+        {
+            KpiErrorText.Text = _kpiError;
+            return;
+        }
+        var k = _kpis;
+        var red = (SolidColorBrush)Application.Current.Resources["RedText"];
+        var green = (SolidColorBrush)Application.Current.Resources["Green"];
+        var sub = (SolidColorBrush)Application.Current.Resources["TextSub"];
+        // KPI 1: "0đ" đúng chữ spec khi chưa có hợp đồng; có doanh thu thì dùng MoneyFormat
+        // của app (như S14: "11.000.000 đ").
+        Kpi1Value.Text = k is null ? "—" : k.RevenueTotal == 0 ? "0đ" : MoneyFormat.Vnd(k.RevenueTotal);
+        Kpi1Sub.Text = k is null ? "Không tải được dữ liệu." : k.ActiveContracts > 0 ? $"{k.ActiveContracts} hợp đồng đang triển khai" : "Chưa có hợp đồng đã ký";
+        Kpi1Sub.Foreground = sub;
+        // KPI 2.
+        Kpi2Value.Text = k is null ? "—" : k.ZaloGroupCount.ToString();
+        Kpi2Sub.Text = k is null ? "Không tải được dữ liệu." : k.ZaloGroupCount > 0 ? "Soạn sẵn tin nhắn — tự gửi bằng Zalo" : "Chưa có nhóm Zalo";
+        Kpi2Sub.Foreground = sub;
+        // KPI 3: KHÔNG hiện "giá trị tồn kho" ở đâu (quyết 2).
+        Kpi3Value.Text = k is null ? "—" : k.BelowLevelCount.ToString();
+        if (k is null) { Kpi3Sub.Text = "Không tải được dữ liệu."; Kpi3Sub.Foreground = sub; }
+        else if (k.BelowLevelCount == 0) { Kpi3Sub.Text = "✓ Tồn kho an toàn"; Kpi3Sub.Foreground = green; }
+        else
+        {
+            var parts = new List<string>();
+            if (k.OutOfStock > 0) parts.Add($"{k.OutOfStock} mã Hết hàng");
+            if (k.Critical > 0) parts.Add($"{k.Critical} mã Nguy cấp");
+            if (k.Low > 0) parts.Add($"{k.Low} mã Tồn thấp");
+            Kpi3Sub.Text = string.Join(" · ", parts);
+            Kpi3Sub.Foreground = red;
+        }
+        // KPI 4: trung bình % tiến độ theo dự án (cùng công thức BĐ5 — xem DashboardService).
+        Kpi4Value.Text = k is null ? "—" : k.AvgProgress is null ? "—" : $"{k.AvgProgress}%";
+        if (k is null) { Kpi4Sub.Text = "Không tải được dữ liệu."; Kpi4Sub.Foreground = sub; }
+        else if (k.AvgProgress is null) { Kpi4Sub.Text = "Chưa có dự án"; Kpi4Sub.Foreground = sub; }
+        else if (k.OverdueCount > 0) { Kpi4Sub.Text = $"{k.OverdueCount} việc quá hạn"; Kpi4Sub.Foreground = red; }
+        else { Kpi4Sub.Text = "Không có việc quá hạn"; Kpi4Sub.Foreground = green; }
+    }
+
+    private void RenderLogs()
+    {
+        LogPanel.Children.Clear();
+        var rows = _logRows;
+        // T7: tải nhật ký lỗi (cùng lần tải với KPI) → hiện lỗi thật trong khối; nút Thử lại
+        // ở thẻ lỗi KPI tải lại cả màn, không cần nút riêng trong khối này.
+        LogError.Visibility = _kpiError is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_kpiError is not null) LogError.Text = $"Không tải được nhật ký nhắc: {_kpiError}";
+        LogEmpty.Visibility = _kpiError is null && rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var i = 0;
+        foreach (var row in rows)
+        {
+            var state = row.MessageState == ZaloMessageState.Sent ? "✓ Đã gửi bằng Zalo" : "Đã soạn";
+            var tb = new TextBlock
+            {
+                Text = $"{row.CreatedAtUtc.ToLocalTime():HH:mm dd/MM} — {row.GroupName} · {ReminderLogKindNames.NameOf(row.Kind)} · {row.Summary} · {state}",
+                FontSize = 13,
+                Foreground = (SolidColorBrush)Application.Current.Resources["TextMain"],
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            // Dòng bấm được như dòng BĐ4/BĐ5: focus bàn phím, TabIndex 30+, Enter/Space mở S16.
+            var border = new Border
+            {
+                Child = tb,
+                Cursor = Cursors.Hand,
+                ToolTip = "Bấm để mở nhóm trong Zalo Hub",
+                Background = Brushes.Transparent,
+                Focusable = true,
+                FocusVisualStyle = (Style)Application.Current.Resources["PurpleFocusVisual"]
+            };
+            KeyboardNavigation.SetTabIndex(border, 30 + i);
+            var groupId = row.GroupId;
+            border.MouseLeftButtonUp += (_, _) => AppState.Main.ShowZaloHub(groupId);
+            border.KeyDown += (_, e) =>
+            {
+                if (IsActivationKey(e)) { AppState.Main.ShowZaloHub(groupId); e.Handled = true; }
+            };
+            LogPanel.Children.Add(border);
+            i++;
+        }
+    }
+
+    private void OpenZaloHub_Click(object sender, RoutedEventArgs e) => AppState.Main.ShowZaloHub();
+
+    // T7: nút "Thử lại" trong thẻ lỗi KPI tải lại cả màn (cả 6 biểu đồ + KPI + nhật ký).
+    private void KpiRetry_Click(object sender, RoutedEventArgs e) => Refresh();
 
     // ---------- Trạng thái thẻ (V1.2-5): lỗi / trống toàn DB / lọc ra 0 / có dữ liệu ----------
     private void SetCardState(StackPanel panel, TextBlock text, Button retry, FrameworkElement? content,
@@ -537,6 +654,14 @@ public partial class DashboardView : UserControl, IRefreshable
     /// đã sắp giảm dần) — giống như bấm vào cột đầu tiên của biểu đồ.</summary>
     public void DrillDownCard(string cardName)
     {
+        // T6: thẻ KPI drill-down không phụ thuộc dữ liệu 6 biểu đồ (kể cả khi GetDashboard lỗi).
+        switch (cardName)
+        {
+            case "KpiCard1": AppState.Main.Show("Contracts"); return;
+            case "KpiCard2": AppState.Main.ShowZaloHub(); return;
+            case "KpiCard3": AppState.Main.ShowInventory(); return;
+            case "KpiCard4": AppState.Main.Show("Projects"); return;
+        }
         if (_data is null || _loadFailed) return;
         switch (cardName)
         {
@@ -584,11 +709,42 @@ public partial class DashboardView : UserControl, IRefreshable
         card.ClearValue(Border.BorderBrushProperty);
     }
 
+    // ---------- T6: bấm thẻ KPI thì drill-down (khác thẻ biểu đồ: drill-down qua Plot_Click).
+    private void KpiCard_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Border card) return;
+        card.ClearValue(Border.BackgroundProperty);
+        card.ClearValue(Border.BorderBrushProperty);
+        DrillDownCard(card.Name);
+    }
+
     // ---------- M-3: breakpoint responsive — dưới ~900px lưới 2 cột → 1 cột, 6 thẻ xếp dọc,
     // giữ thứ tự BĐ1–BĐ6 và đủ chức năng. Gọi từ SizeChanged + gọi trực tiếp khi test. ----------
     public void ApplyResponsiveLayout(double width)
     {
         var narrow = width > 0 && width < 900;
+        // Hàng KPI (T6): rộng 4 cột × 1 hàng, hẹp 2 cột × 2 hàng (cùng breakpoint 900px).
+        KpiGrid.ColumnDefinitions.Clear();
+        KpiGrid.RowDefinitions.Clear();
+        if (narrow)
+        {
+            for (var i = 0; i < 2; i++)
+                KpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var i = 0; i < 2; i++)
+                KpiGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(110) });
+        }
+        else
+        {
+            for (var i = 0; i < 4; i++)
+                KpiGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            KpiGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(110) });
+        }
+        var kpiCards = new[] { KpiCard1, KpiCard2, KpiCard3, KpiCard4 };
+        for (var i = 0; i < kpiCards.Length; i++)
+        {
+            Grid.SetRow(kpiCards[i], narrow ? i / 2 : 0);
+            Grid.SetColumn(kpiCards[i], narrow ? i % 2 : i);
+        }
         ChartGrid.ColumnDefinitions.Clear();
         ChartGrid.RowDefinitions.Clear();
         if (narrow)

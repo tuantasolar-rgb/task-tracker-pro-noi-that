@@ -2013,3 +2013,418 @@ S3 (nghiệm thu) + S5 (mẫu 5 bước).
 - N2: chip trạng thái thẻ việc nằm mép phải trên S0/S1 (xem bằng mắt).
 
 **Quyết của Giám đốc (08/12/2026, việc 82) — N8: chọn (a) giữ nút ↑/↓.** Lý do: nút dùng được bằng bàn phím (nhất quán với polish bàn phím 2.0.1), không đụng các ô nhập sửa trực tiếp trong dòng, khớp API `MoveItem` 1 bước sẵn có, đường nút đã qua SmokeTest. Sửa 1 dòng V2-3 thành "Nút ↑/↓ để đổi thứ tự dòng trong nhóm (dòng đầu không có ↑, dòng cuối không có ↓)." Kèm: nút ↑ dòng đầu và nút ↓ dòng cuối trong mỗi nhóm phải mờ đi. Không làm kéo-thả trong vòng này.
+
+## V2-14. Tính năng từ demo "Nội Thất Pro OS v2.0" (việc 88)
+
+- **Nguồn:** file demo `noi-that-pro-os-v2-gemini.html` (68 KB, 1.267 dòng,
+  Gemini dựng, Trần gửi 09/12/2026). Phòng đã đọc toàn bộ file, CHỈ đọc
+  code/bố cục, KHÔNG chạy (file bị cắt ngắn ở cuối, thiếu thẻ đóng).
+  Ghi chú đọc demo: `DEMO-noi-that-pro-os-v2-ghi-chu.md`.
+- **Nguyên tắc lấy ý (lệnh Chủ tịch 09/12):** chỉ lấy BỐ CỤC + Ý HAY,
+  KHÔNG copy số demo làm sự thật, KHÔNG copy hành vi giả. Demo toàn vỏ:
+  "gửi Zalo" chỉ thêm tin vào state local (webhook là chuỗi giả), ngày quá
+  hạn hardcode '2026-12-07', máy tính BOM tự mâu thuẫn (hộp công thức ghi
+  1,35 tấm MDF + 12m chỉ PVC + 4 cặp bản lề nhưng code chỉ xuất MDF).
+  Số 1,35/12m/4 cặp KHÔNG dùng. Công thức tính theo quy tắc BOM V2 đã
+  chốt (mục V2-5).
+- **Phạm vi vòng này — đúng 4 ý:** (1) Zalo Hub 3 cột (chỉ giao diện);
+  (2) máy tính BOM trong S13; (3) mẫu nhắc 1 chạm; (4) Dashboard 4 KPI +
+  nhật ký nhắc. KHÔNG làm tính năng ngoài 4 ý này. Không làm: gửi Zalo
+  thật, webhook, bot, tự động Zalo thật (OA/ZNS trả phí để V2.1+ theo
+  quyết đứng); bảo hành QR, ký điện tử (đã có quyết để V2.1+).
+
+### V2-14-0. 8 quyết của Giám đốc (trả lời grill-me vòng 1, 09/12/2026)
+
+1. **Zalo Hub** vào sidebar sau Hợp đồng, trước Cài đặt (cùng nhóm màn
+   quản lý/bán hàng). Sidebar thành 12 mục.
+2. **KPI tồn kho:** số chính đổi thành "Số mã dưới định mức" (app đã
+   tính sẵn ở S8/Cần mua). BỎ HẲN "giá trị tồn kho" khỏi thẻ — vì đơn
+   giá chỉ có ở phiếu nhập gần nhất (có thể null/cũ), tính Σ(tồn × giá
+   phiếu gần nhất) sẽ ra số ước lượng sai lệch, không phải số thật.
+   Dòng dưới thẻ ghi rõ phân loại theo đúng 3 mức cảnh báo S8 đã có.
+3. **Máy tính BOM:** khối "Tính nhanh" trong S13, ngữ cảnh là báo giá
+   đang mở. Ô nhập duy nhất là % hao hụt chung (ghi đè mặc định theo
+   nhóm để ước tính); lượng tinh lấy từ từng dòng BOM đã có trong S13.
+   KHÔNG cần ô "tổng m²" của demo (app không có số đó), KHÔNG cần chọn
+   công trình (đã có ngữ cảnh báo giá đang mở). Đầu ra: bảng nhu cầu
+   mua + nút "Tạo phiếu XK" (theo đúng quy tắc V2: đủ tồn thì sinh
+   phiếu XK, thiếu vào Cần mua).
+4. **Nhật ký nhắc:** Dashboard S7 hiện 5 dòng gần nhất + xem đầy đủ
+   trong Zalo Hub.
+5. **KPI doanh thu:** tổng = DaKy + Hoàn tất thanh toán; dòng dưới đếm
+   riêng DaKy là "đang triển khai".
+6. **KPI tiến độ:** trung bình % tiến độ theo dự án (như BĐ5 S7); quá
+   hạn = số việc quá hạn chưa xong (như S0).
+7. **Zalo Hub:** chỉ Quản lý/Admin (như S11/S14) — liên quan nhắn tin
+   khách hàng/thanh toán, không mở cho Giám sát.
+8. **Mẫu nhắc:** giữ nguyên chữ 3 mẫu demo làm mặc định, sửa được từng
+   mẫu + thêm mẫu mới. Nút "Bật/tắt nhắc tự động" giữ lại với nghĩa:
+   nhóm có được đưa vào lần "Quét & Nhắc" không (quét soạn sẵn bản
+   nháp nhắc + ghi nhật ký, vẫn KHÔNG tự gửi) — NHƯNG nhãn trong giao
+   diện phải ghi rõ nghĩa này (VD: "Đưa nhóm vào Quét & Nhắc"), không
+   để chữ "tự động" gây hiểu là tự gửi.
+
+### V2-14-1. Bảng dữ liệu mới (migration nhỏ)
+
+- **ZaloGroups:** Id, ProjectId (bắt buộc — nhóm gắn 1 công trình),
+  Name (tên nhóm, VD "[CT-2026] Biệt thự Thảo Điền - A.Minh"),
+  CustomerName, CustomerPhone, IncludeInScan (bool, mặc định Bật —
+  nghĩa: đưa nhóm vào Quét & Nhắc), CreatedAtUtc, CreatedById.
+  Không có cột trạng thái "đang hoạt động/không" — nhóm đã tạo thì
+  tính là đang hoạt động; vòng này KHÔNG làm xóa nhóm, KHÔNG làm lưu
+  trữ nhóm.
+- **ZaloGroupMembers:** Id, GroupId, Name, Role (Khách hàng / Kinh
+  doanh / Thiết kế 3D / Giám sát SX / Thi công — đúng 5 lựa chọn của
+  demo), Phone. Xóa thành viên: xóa ngay, không hộp xác nhận (theo
+  demo); việc xóa chỉ xóa bản ghi trong app, không ảnh hưởng nhóm
+  Zalo thật (app không nối Zalo thật).
+- **ZaloMessages:** Id, GroupId, Sender (tên người soạn — VD "Quản lý
+  Dự án", hoặc tên mẫu), Text, Kind (Soạn tay / Mẫu nhắc / Báo cáo
+  tiến độ / Quét nhắc / Hệ thống), State (Đã soạn / Đã gửi bằng Zalo),
+  CreatedAtUtc, CreatedById. Tin "Hệ thống" là ghi chú app tự thêm
+  (VD "➕ Đã thêm ... vào nhóm dự án.") — không phải tin nhắn soạn.
+- **ReminderTemplates:** Id, Name (tên ngắn hiện trên nút — VD "Nhắc
+  lịch đo đạc & chốt 3D"), Text (nội dung đầy đủ), IsDefault (bool),
+  CreatedAtUtc. 3 mẫu mặc định được seed bằng migration với đúng chữ
+  demo (xem V2-14-3).
+- **ReminderLog:** Id, GroupId, Kind (Mẫu nhắc / Báo cáo tiến độ /
+  Quét nhắc), TemplateId (nullable — chỉ khi Kind = Mẫu nhắc),
+  MessageId (trỏ tin đã soạn trong ZaloMessages), Summary (dòng đầu
+  của nội dung, tối đa 80 ký tự — để hiện trên S7), CreatedById,
+  CreatedAtUtc. Trạng thái Đã soạn/Đã gửi lấy từ ZaloMessages.State
+  của MessageId trỏ tới (không lưu trùng).
+- **StockSlips.QuoteId (nullable, migration):** để máy tính BOM tính
+  "nhu cầu còn lại" (xem V2-14-4). Phiếu XK tự sinh từ V2-4 và từ máy
+  tính BOM ghi QuoteId của báo giá; phiếu nhập tay / phiếu xuất tay
+  để null. Backfill 1 lần lúc migration: phiếu XK có ghi chú "Tự sinh
+  từ báo giá BG-xxxxxx" thì gán QuoteId theo mã báo giá đó; phiếu nào
+  không khớp ghi chú thì để null (không đoán) — ghi rõ trong log
+  migration có bao nhiêu phiếu không backfill được.
+
+### V2-14-2. S16 Zalo Hub — màn mới trong sidebar
+
+- **Vị trí sidebar:** thêm nút "Zalo Hub" sau "Hợp đồng", trước "Cài
+  đặt" (`MainWindow.xaml`: giữa `NavContracts` và `NavSettings`).
+  Sidebar thành 12 mục; Cài đặt vẫn là mục cuối cùng. Chỉ Quản lý/
+  Admin thấy mục này (như S11/S14); Giám sát/Thợ không thấy.
+- **Tiêu đề + mô tả 1 dòng (chuẩn P-1):** "Zalo Hub" — "Nhóm Zalo
+  từng công trình — soạn sẵn tin nhắn để tự gửi bằng Zalo của mình."
+  Mô tả này nói thẳng app không gửi thật, tránh hiểu lầm.
+- **Bố cục 3 cột theo đúng demo (lưới 12: trái 4 / giữa 5 / phải 3),
+  khoảng cách 16px, thẻ bo 8px lề trong 16px:**
+  - **Trái — danh sách nhóm:** tiêu đề "Danh sách Nhóm Zalo (N)".
+    Mỗi nhóm 1 hàng: tên nhóm (chữ 14px đậm), huy hiệu "N TV" (số
+    thành viên), tin cuối (1 dòng, chữ phụ 13px, cắt "..." khi dài),
+    "Cập nhật: dd/MM/yyyy HH:mm" (giờ tin cuối cùng). Nhóm đang chọn
+    tô nền khác (như demo: nền xanh nhạt trên theme sáng → trên theme
+    tối nhà mình dùng nền thẻ sáng hơn 1 bậc `#2A2F3F`, không thêm
+    màu mới). Bấm nhóm → đổi khung chat giữa + cột thành viên phải.
+    Không có nhóm nào: trạng thái trống "Chưa có nhóm Zalo nào." +
+    nút chính "+ Tạo nhóm Zalo".
+  - **Giữa — khung chat:** cao cố định 560px (như demo), chia 3 phần:
+    đầu (tên nhóm + dòng "Đưa nhóm vào Quét & Nhắc: Bật/Tắt" + nút
+    chính "Soạn Báo Cáo Tiến Độ"), giữa (danh sách bong bóng, cuộn
+    dọc), cuối (ô nhập + nút "Soạn tin").
+    - Bong bóng: tin mình soạn (Kind = Soạn tay/Mẫu/Báo cáo/Quét)
+      nằm PHẢI, nền tím `#7C3AED` chữ trắng (màu hành động chính nhà
+      mình — demo dùng xanh Zalo, KHÔNG lấy); tin Hệ thống nằm TRÁI,
+      nền thẻ `#1E222D` viền `#2A2F3F`. Mỗi bong bóng: tên người soạn
+      • giờ (HH:mm) ở dòng đầu, nội dung ở dưới (giữ xuống dòng).
+      Mỗi bong bóng tin đã soạn có 2 nút nhỏ bên dưới: "Sao chép"
+      (copy nội dung vào clipboard) và "Đánh dấu đã gửi" (chuyển
+      State thành Đã gửi bằng Zalo; đã đánh dấu rồi thì nút này biến
+      mất, thay bằng chữ nhỏ "✓ Đã gửi bằng Zalo"). Tin Hệ thống
+      không có 2 nút này.
+    - Ô nhập: placeholder "Nhập tin nhắn để soạn sẵn vào nhóm...".
+      Bấm "Soạn tin" (hoặc Enter) thì tin được lưu vào khung chat
+      (Kind = Soạn tay, State = Đã soạn), KHÔNG gửi đi đâu. Ô nhập
+      trống thì nút mờ đi.
+    - Nút "Soạn Báo Cáo Tiến Độ": mở hộp thoại soạn báo cáo (xem
+      dưới). KHÔNG dùng chữ "Gửi" — app không gửi gì đi (theo nguyên
+      tắc nhãn trung thực ở quyết 8).
+  - **Phải — thành viên + mẫu nhắc:** tiêu đề "Thành viên Nhóm (N)"
+    + nút phụ "+ Thêm" (mở hộp thêm thành viên). Mỗi thành viên 1
+    hàng: tên (đậm), "vai trò • SĐT" (chữ phụ), nút chữ "Xóa" màu đỏ
+    nhạt `#F87171` bên phải. Dưới là khối "Mẫu Nhắc việc Nhanh
+    (1 chạm)" — 3 nút mẫu mặc định (xem V2-14-3) + nút phụ "Quản lý
+    mẫu..." mở hộp quản lý mẫu.
+- **Thanh trên Hub (như demo, đã đổi chữ cho trung thực):** tiêu đề
+  "Điều phối Nhóm Zalo Dự án & Soạn Nhắc việc" + mô tả "Tạo nhóm riêng
+  cho từng công trình, thêm nhân sự (Sale, KTS, Xưởng, Thợ, Khách) và
+  soạn sẵn báo cáo tiến độ để tự gửi bằng Zalo." + 2 nút bên phải:
+  "+ Tạo Nhóm Zalo Dự Án Mới" (nút chính tím) và "🔔 Quét & Nhắc Việc
+  Quá Hạn" (nút phụ). KHÔNG có nút quét ở sidebar chung — quét là
+  hành động của Zalo Hub, chỉ nằm trong Hub.
+- **Tạo nhóm mới (hộp thoại):** ô nhập: chọn công trình (ComboBox,
+  bắt buộc — nhóm gắn 1 công trình), tên nhóm (tự điền "[CT-yyyy]
+  {tên công trình}" khi chọn công trình, sửa được), tên chủ đầu tư
+  (tự điền từ báo giá/hợp đồng của công trình đó nếu có, sửa được),
+  SĐT Zalo khách hàng (tự điền tương tự, sửa được). Không tự thêm
+  thành viên nội bộ cố định như demo (demo hardcode 3 người + SĐT —
+  sai với app thật, không có dữ liệu đó). Sau khi tạo: nhóm mới có 1
+  thành viên duy nhất là khách hàng (vai trò Khách hàng, SĐT vừa
+  nhập); quản lý tự thêm nhân sự bằng nút "+ Thêm". Tin Hệ thống đầu
+  tiên trong khung chat: "🎉 Nhóm ... đã được tạo. Soạn tin nhắn ở
+  đây rồi tự gửi bằng Zalo của mình." (không ghi "hệ thống sẽ tự động
+  nhắc" như demo — app không tự động gì).
+- **Thêm thành viên (hộp thoại):** họ tên (bắt buộc), vai trò
+  (ComboBox đúng 5 lựa chọn), SĐT (bắt buộc, chỉ kiểm tra không trống
+  — không kiểm tra định dạng SĐT thật trong vòng này). Lưu xong: thêm
+  vào danh sách + ghi tin Hệ thống "➕ Đã thêm {tên} ({vai trò}) vào
+  nhóm dự án."
+- **Quét & Nhắc Việc Quá Hạn (nút trong Hub):** bấm thì quét việc
+  CHƯA XONG có hạn xong < HÔM NAY (ngày thật của máy, không hardcode
+  như demo) thuộc các công trình có nhóm Zalo với IncludeInScan =
+  Bật. Mỗi việc quá hạn → soạn 1 tin vào khung chat của nhóm đó
+  (Kind = Quét nhắc, State = Đã soạn) + 1 dòng ReminderLog. Nội dung
+  tin (theo mẫu demo, đã bỏ chữ "TỰ ĐỘNG" vì quét là bấm tay):
+  "🔔 [NHẮC VIỆC] Công việc "{tên việc}" (Hạn: dd/MM/yyyy) đang ở
+  trạng thái "{trạng thái}". Nhờ @{người phụ trách} cập nhật tiến độ
+  ngay!" Xong quét: hiện tóm tắt "Đã soạn N bản nháp nhắc cho M
+  nhóm — mở từng nhóm để sao chép và tự gửi bằng Zalo." (không ghi
+  "đã gửi" — chưa gửi gì). Không có việc quá hạn: "Không có đầu việc
+  nào quá hạn cần nhắc." Quét chỉ soạn nháp, không tạo việc mới,
+  không đổi trạng thái việc.
+- **Soạn Báo Cáo Tiến Độ (hộp thoại, từ nút trong khung chat và từ
+  nút header "+ Gửi Báo Cáo Tiến Độ Zalo" — đổi chữ thành "Soạn Báo
+  Cáo Tiến Độ"):** chọn nhóm (ComboBox, mặc định nhóm đang mở) +
+  ô nội dung (textarea, sửa được) ĐÃ ĐIỀN SẴN báo cáo sinh từ dữ liệu
+  thật của công trình đó:
+  ```
+  📊 [BÁO CÁO TIẾN ĐỘ]
+  Công trình: {tên công trình}
+  • {tên việc 1}: {X}%
+  • {tên việc 2}: {Y}%
+  Tiến độ trung bình: {Z}%
+  ```
+  Danh sách việc: tối đa 10 việc, xếp theo 5 bước (Đo đạc → Sản
+  xuất → Vận chuyển → Lắp đặt → Nghiệm thu) rồi theo ngày tạo; mỗi
+  việc "• {tên việc}: {X}%" (X = % checklist của việc). Không có
+  việc nào: 1 dòng "• Đang triển khai hồ sơ kỹ thuật & chuẩn bị vật
+  tư xưởng." (câu dự phòng của demo, giữ nguyên). Bấm "Lưu vào nhóm":
+  lưu tin vào khung chat (Kind = Báo cáo tiến độ, State = Đã soạn) +
+  1 dòng ReminderLog, đóng hộp, hiện toast "Đã soạn báo cáo vào
+  nhóm — sao chép rồi tự gửi bằng Zalo."
+
+### V2-14-3. Mẫu nhắc 1 chạm — 3 mẫu mặc định (giữ nguyên chữ demo)
+
+- **3 mẫu mặc định (seed bằng migration, đúng nguyên văn demo — kể
+  cả emoji đầu dòng):**
+  1. Tên nút: "⏰ Nhắc lịch đo đạc & chốt 3D" — Nội dung: "⏰ [NHẮC
+     LỊCH ĐO ĐẠC] KTS & Giám sát vui lòng có mặt đúng giờ tại công
+     trình để kiểm tra kích thước thực tế trước khi sản xuất."
+  2. Tên nút: "🚚 Báo xuất xưởng & giao hàng" — Nội dung: "🚚 [THÔNG
+     BÁO GIAO HÀNG] Xe tải xưởng đã xuất phát chở hàng nội thất tới
+     công trình. Nhờ đội lắp đặt chuẩn bị mặt bằng!"
+  3. Tên nút: "💰 Nhắc thanh toán theo tiến độ" — Nội dung: "💰 [NHẮC
+     THANH TOÁN ĐỢT 2] Hàng nội thất đã hoàn thiện 100% tại xưởng,
+     kính nhờ Quý khách thanh toán đợt 2 để tiến hành lắp đặt."
+- **Hành vi khi bấm 1 mẫu:** soạn ngay 1 tin vào khung chat của nhóm
+  đang mở (Kind = Mẫu nhắc, State = Đã soạn, Sender = tên mẫu) + 1
+  dòng ReminderLog. Không mở hộp xác nhận, không mở ô sửa — đúng
+  nghĩa "1 chạm". Người dùng đọc lại tin trong khung chat rồi bấm
+  "Sao chép" để tự gửi bằng Zalo của mình.
+- **Giới hạn trung thực (ghi rõ trong thiết kế, không giấu):** nội
+  dung mẫu là chữ CỐ ĐỊNH, app không tự điền số đợt/số tiền/tên khách
+  vào trong mẫu ở vòng này (không có placeholder). Mẫu 3 ghi "đợt 2"
+  và "100%" — nếu công trình đang ở đợt khác hoặc chưa xong 100% thì
+  người dùng phải sửa mẫu (xem dưới) hoặc soạn tay. Trong khối mẫu
+  có 1 dòng chú thích nhỏ (chữ phụ 13px): "Kiểm tra lại nội dung
+  trước khi gửi — số đợt/số tiền trong mẫu là chữ mặc định." Điền
+  tự động theo hợp đồng (số đợt, số tiền đợt) để vòng sau.
+- **Quản lý mẫu (hộp thoại từ nút "Quản lý mẫu..."):** danh sách mẫu
+  (tên + nội dung, mỗi mẫu có nút "Sửa" và "Xóa"), nút "+ Thêm mẫu
+  mới" (tên ngắn + nội dung, cả 2 bắt buộc), nút phụ "Khôi phục mẫu
+  mặc định" (đưa lại 3 mẫu demo nếu đã xóa/sửa — chỉ khôi phục mẫu
+  nào đang thiếu, không ghi đè mẫu người dùng đã sửa). Xóa mẫu mặc
+  định: cho xóa (không khóa); xóa xong vẫn khôi phục được bằng nút
+  trên. Mẫu do người dùng thêm: sửa/xóa như mẫu mặc định.
+- **Quyền:** mẫu nhắc là dữ liệu dùng chung toàn app (không theo
+  nhóm) — chỉ Quản lý/Admin sửa/thêm/xóa (cùng quyền với Zalo Hub).
+
+### V2-14-4. S13 khối "Tính nhanh" — máy tính BOM
+
+- **Vị trí:** khối mới trong S13, nằm GIỮA bảng dòng BOM và khối
+  "Nhu cầu mua" đã có (thứ tự đọc: dòng BOM → ước tính nhanh → nhu
+  cầu đã lưu). Tiêu đề khối: "Tính nhanh vật tư" + mô tả 1 dòng:
+  "Nhập % hao hụt chung để ước tính nhu cầu — phiếu XK tạo theo
+  định mức đã lưu (xem ghi chú dưới bảng)."
+- **Ô nhập duy nhất:** "% hao hụt chung" (ô số, 0–100, tối đa 2 chữ
+  số thập phân, placeholder "Để trống = dùng % hao hụt đã lưu từng
+  dòng"). Đổi số là tính lại bảng xem trước ngay, không có nút
+  "Tính" (theo chuẩn S7: đổi là tính lại ngay). KHÔNG có ô "tổng
+  m²" (app không có số đó — lượng tinh lấy từ từng dòng BOM đã có),
+  KHÔNG có ô chọn công trình/báo giá (S13 đã mở đúng 1 báo giá).
+- **Hộp công thức (thay hộp công thức demo):** ghi đúng quy tắc BOM
+  V2 đã chốt (mục V2-5), KHÔNG ghi số 1,35/12m/4 cặp:
+  "Định mức = Lượng tinh × (1 + % hao hụt). % hao hụt mặc định theo
+  nhóm: Gỗ 10% · Phụ kiện 0% · Sơn 4% · Keo 5% · Điện nước 5% ·
+  Khác 0% (sửa được từng dòng)."
+- **Bảng xem trước (cùng cột với khối "Nhu cầu mua"):** Vật tư ·
+  Định mức (ước tính) · Tồn kho · Đủ/Thiếu. Định mức ước tính = Σ
+  theo mã vật tư của (lượng tinh × (1 + % hao hụt)) — với % hao hụt
+  = số vừa nhập (áp cho TẤT CẢ dòng) hoặc % đã lưu từng dòng (khi
+  để trống). Tồn kho = tồn hiện tại của vật tư (tồn đầu + nhập −
+  xuất). Đủ/Thiếu: định mức ≤ tồn → "Đủ" (xanh lá); định mức > tồn
+  → "Thiếu {số còn thiếu}" (vàng/đỏ theo mức cảnh báo S8). Bảng xem
+  trước là ƯỚC TÍNH, không ghi gì vào DB khi đổi số.
+- **Nút "Tạo phiếu XK" (nút chính tím của khối — S13 chưa có nút
+  chính riêng, nút này là nút chính của khối Tính nhanh):**
+  - **Điều kiện bật:** báo giá đã có dự án liên kết (ProjectId !=
+    null — tức đã "Tạo dự án" ở V2-4, đã có việc để gắn phiếu; phiếu
+    XK bắt buộc gắn việc: `StockSlip.TaskId` bắt buộc). Chưa có dự
+    án: nút mờ + ghi chú "Báo giá chưa tạo dự án — bấm 'Tạo dự án'
+    ở S11/S12 trước (mục V2-4), rồi mới tạo phiếu xuất kho cho các
+    việc của dự án." Nhu cầu còn lại = 0 cho mọi vật tư: nút mờ +
+    ghi chú "Đã xuất đủ theo định mức hiện tại."
+  - **Nhu cầu còn lại (chống xuất trùng):** với mỗi mã vật tư, nhu
+    cầu còn lại = tổng định mức (theo % hao hụt đang dùng trong bảng
+    xem trước) − Σ số lượng phiếu XK đã tạo từ báo giá này
+    (`StockSlips.QuoteId = báo giá hiện tại`, xem V2-14-1). Chỉ tạo
+    phiếu cho phần còn lại; vật tư nào còn lại ≤ 0 thì bỏ qua, hiện
+    "Đã xuất đủ" trong bảng xem trước.
+  - **Hộp xác nhận (theo mẫu V2-4):** liệt kê phiếu sẽ tạo (vật tư
+    × số lượng × việc gắn — việc gắn = việc của nhóm chứa dòng BOM
+    đầu tiên của vật tư đó, đúng quy tắc V2-4) + số vật tư thiếu sẽ
+    vào "Cần mua" + 1 dòng cảnh báo NẾU đã nhập % hao hụt chung:
+    "Áp dụng {X}% hao hụt cho tất cả dòng BOM của báo giá này rồi
+    mới tạo phiếu." 2 nút [Hủy] [Tạo phiếu] (nút chính tím là "Tạo
+    phiếu", focus mặc định ở "Hủy" như N10).
+  - **Khi bấm "Tạo phiếu":** 1 transaction — (a) NẾU đã nhập % hao
+    hụt chung thì ghi % đó vào tất cả dòng BOM của báo giá (để BOM
+    khớp với phiếu vừa tạo); (b) với mỗi vật tư: tồn ≥ nhu cầu còn
+    lại → tạo phiếu XK (`CreateSlipTx`, ghi chú "Tự sinh từ báo giá
+    {mã}", ghi QuoteId); tồn < nhu cầu còn lại → ghi đề xuất Thiếu
+    với TỔNG nhu cầu còn lại (không phải số còn thiếu — đúng quy
+    ước V2-4: Cần mua ở S8 tự tính số còn thiếu = tổng cần − tồn;
+    ghi số còn thiếu sẽ khiến Cần mua trừ tồn 2 lần); nếu đã có đề
+    xuất Thiếu cho cùng việc + vật tư từ báo giá này thì CẬP NHẬT
+    số lượng, không tạo dòng mới. (c) Ghi audit "tạo phiếu XK từ
+    máy tính BOM". Xong: toast "Đã tạo N phiếu XK, M vật tư thiếu
+    vào Cần mua." + bảng xem trước tải lại (phần đã xuất hiện
+    "Đã xuất đủ").
+  - **Không làm trong vòng này:** tạo phiếu XK khi chưa có dự án;
+    sửa/xóa phiếu XK từ khối Tính nhanh (sửa phiếu ở S9/S10 như
+    hiện tại); xuất kho vượt tồn (quy tắc cứng V1.3, giữ nguyên).
+
+### V2-14-5. S7 Dashboard — hàng KPI 4 thẻ + khối nhật ký nhắc
+
+- **Hàng KPI (mới, trên cùng của S7, trước lưới 6 biểu đồ):** 4 thẻ
+  trong 1 hàng (Grid 4 cột, cách nhau 16px), mỗi thẻ cao ~110px
+  (nhỏ gọn — khác thẻ biểu đồ 260px), cùng style thẻ nhà (bo 8px,
+  lề trong 16px, viền `#2A2F3F`, hover đổi viền như ChartCard).
+  Dưới ~900px chuyển 2 cột × 2 hàng (cùng breakpoint với lưới biểu
+  đồ, `ApplyResponsiveLayout` mở rộng sang hàng KPI). Mỗi thẻ: nhãn
+  (13px chữ phụ) + số lớn (24px đậm, màu chữ chính `#F2F4F8`) +
+  dòng dưới (13px). Bấm thẻ (chuột hoặc focus + Enter) thì
+  drill-down sang màn chi tiết (như drill-down biểu đồ đã có).
+  - **KPI 1 — "Doanh thu hợp đồng đã ký":** số = Σ `Contract.
+    TotalValue` với Status ∈ {DaKy, HoanTatThanhToan} (giá trị hợp
+    đồng = tổng cộng báo giá, không nhập tay — mục V2-7). Dòng dưới:
+    "{N} hợp đồng đang triển khai" (N = số hợp đồng DaKy). Không có
+    hợp đồng nào: số "0đ", dòng dưới "Chưa có hợp đồng đã ký".
+    Drill-down → S14 Hợp đồng.
+  - **KPI 2 — "Nhóm Zalo đang hoạt động":** số = số nhóm Zalo đã tạo
+    trong app. Dòng dưới (trung thực, không ghi "tự động"): "Soạn
+    sẵn tin nhắn — tự gửi bằng Zalo". Không có nhóm: số "0", dòng
+    dưới "Chưa có nhóm Zalo". Drill-down → S16 Zalo Hub.
+  - **KPI 3 — "Vật tư dưới định mức":** số = số mã vật tư có trạng
+    thái tồn ∈ {Hết hàng, Nguy cấp, Tồn thấp} theo đúng quy tắc 2
+    mức cảnh báo S8 (tồn = 0 → Hết hàng; 0 < tồn ≤ mức nguy cấp →
+    Nguy cấp; mức nguy cấp < tồn ≤ mức cảnh báo → Tồn thấp).
+    KHÔNG hiện "giá trị tồn kho" ở đâu trên thẻ (quyết 2). Dòng
+    dưới: liệt kê các loại còn > 0, theo thứ tự Hết hàng → Nguy cấp
+    → Tồn thấp, VD "2 mã Hết hàng · 1 mã Nguy cấp · 3 mã Tồn thấp"
+    (màu đỏ nhạt `#F87171` khi có mã dưới định mức); tất cả = 0 thì
+    dòng dưới "✓ Tồn kho an toàn" (xanh lá `#22C55E`). Drill-down
+    → S8 Kho.
+  - **KPI 4 — "Tiến độ thi công trung bình":** số = trung bình %
+    tiến độ theo dự án (mỗi dự án = % checklist như BĐ5 S7; chỉ tính
+    dự án có việc — dự án chưa có việc không tính). Dòng dưới: "{N}
+    việc quá hạn" (màu đỏ nhạt `#F87171` khi N > 0) hoặc "Không có
+    việc quá hạn" (xanh lá). Không có dự án nào có việc: số "—",
+    dòng dưới "Chưa có dự án". Drill-down → S4 Dự án.
+  - **Lọc:** KPI 1, KPI 2, KPI 4 theo bộ lọc Dự án của S7 (khi chọn
+    1 dự án: doanh thu = hợp đồng của dự án đó; nhóm Zalo = nhóm
+    của dự án đó; tiến độ = dự án đó). KPI 3 bỏ qua bộ lọc (tồn kho
+    là toàn xưởng). Bộ lọc Người làm / Khoảng ngày không ảnh hưởng
+    KPI nào (KPI không phải dữ liệu việc theo ngày). Dòng trạng thái
+    nhỏ của S7 vẫn ghi giờ tính như hiện tại.
+- **Khối "Tiến độ công trình trọng điểm" (như demo):** KHÔNG làm
+  khối mới — BĐ5 "Tiến độ theo dự án" trong 6 biểu đồ S7 đã là khối
+  này (mỗi dự án 1 thanh tiến độ + % + drill-down). Ghi rõ để Đội
+  Code không làm trùng.
+- **Khối "Nhật ký nhắc gần đây" (mới, cuối S7, sau lưới 6 biểu đồ,
+  rộng toàn bộ, trong cùng ScrollViewer):** tiêu đề "Nhật ký nhắc
+  gần đây" + nút phụ "Mở Zalo Hub →" ở góc phải tiêu đề. Hiện 5
+  dòng `ReminderLog` mới nhất (toàn app, không theo bộ lọc S7).
+  Mỗi dòng: giờ (HH:mm dd/MM) + tên nhóm + loại (Mẫu nhắc / Báo cáo
+  tiến độ / Quét nhắc) + tóm tắt (dòng đầu nội dung, tối đa 80 ký
+  tự) + trạng thái ("Đã soạn" / "✓ Đã gửi bằng Zalo" — lấy từ tin
+  nhắn trỏ tới). Bấm 1 dòng → mở S16 Zalo Hub với nhóm đó đang
+  chọn. Chưa có dòng nào: trạng thái trống "Chưa có nhắc việc nào —
+  bấm 1 mẫu nhắc trong Zalo Hub để soạn tin đầu tiên." (không có
+  nút trong khối này — nút chính nằm ở Zalo Hub).
+
+### V2-14-6. Quyền, Web, trạng thái trống/lỗi, nghiệm thu
+
+- **Quyền:** Zalo Hub + mẫu nhắc + máy tính BOM chỉ Quản lý/Admin.
+  Thợ/Giám sát không thấy mục "Zalo Hub" trong sidebar, không thấy
+  khối "Tính nhanh" trong S13 (S13 vốn chỉ Quản lý/Admin), không
+  thấy nút quản lý mẫu. Hàng KPI + khối nhật ký trên S7: Quản lý/
+  Admin thấy đủ 4 thẻ; Giám sát/Thợ thấy S7 như hiện tại (6 biểu đồ,
+  không có hàng KPI, không có khối nhật ký — vì KPI 1/2 là dữ liệu
+  bán hàng/khách hàng).
+- **Web (điện thoại):** vòng này CHỈ làm WPF. Zalo Hub không có trên
+  Web (mục sidebar ẩn trên Web); S7 Web giữ nguyên như hiện tại
+  (không thêm hàng KPI, không thêm khối nhật ký); S13 Web giữ nguyên
+  (chỉ xem). Ghi rõ để không ai tự mở rộng sang Web trong vòng này.
+- **Trạng thái trống (chuẩn nhà: 1 câu + 1 nút):** Zalo Hub chưa có
+  nhóm: "Chưa có nhóm Zalo nào." + nút "+ Tạo nhóm Zalo". Nhóm chưa
+  có tin nhắn: "Chưa có tin nhắn — soạn tin nhắn đầu tiên hoặc bấm
+  1 mẫu nhắc." (không nút). Khối mẫu trống (đã xóa hết): "Chưa có
+  mẫu nhắc nào." + nút "Khôi phục mẫu mặc định". S13 chưa có dòng
+  BOM: khối Tính nhanh hiện ghi chú "Chưa có dòng BOM — thêm vật tư
+  vào định mức trước (mục V2-5)." và nút "Tạo phiếu XK" mờ.
+- **Trạng thái lỗi (chuẩn nhà: giữ tiêu đề, ghi đúng lỗi, nút "Thử
+  lại"):** tải nhóm/tin nhắn/KPI lỗi → giữ tiêu đề màn, hiện câu lỗi
+  thật (VD "Không mở được cơ sở dữ liệu."), nút "Thử lại" tải lại
+  cả màn. Sao chép thất bại (clipboard bị khóa): toast "Không sao
+  chép được — thử lại." (không im lặng).
+- **Không làm trong vòng này (ghi rõ để không mở rộng):** gửi Zalo
+  thật / webhook / bot / tự động gửi (V2.1+ OA/ZNS); xóa nhóm Zalo;
+  placeholder tự điền trong mẫu nhắc (số đợt/số tiền/tên khách);
+  tạo nhóm tự động khi ký hợp đồng (như demo); Zalo Hub trên Web;
+  giá trị tồn kho (đã bỏ theo quyết 2); dùng số 1,35/12m/4 cặp của
+  demo làm công thức.
+
+### Nghiệm thu vòng tính năng từ demo (cho Kiểm thử độc lập)
+
+- S16: sidebar thành 12 mục, "Zalo Hub" nằm giữa "Hợp đồng" và "Cài
+  đặt"; thợ/giám sát không thấy mục này; 3 cột đúng tỉ lệ 4/5/3;
+  tạo nhóm → nhóm mới có đúng 1 thành viên là khách hàng + tin Hệ
+  thống đầu tiên đúng chữ; thêm/xóa thành viên đúng; bấm mẫu → tin
+  xuất hiện trong khung chat (State = Đã soạn) + 1 dòng ReminderLog;
+  "Sao chép" copy đúng nội dung; "Đánh dấu đã gửi" đổi trạng thái;
+  không có lời nào trong Hub ghi "đã gửi" khi chưa đánh dấu.
+- Quét & Nhắc: tạo 1 việc quá hạn (hạn hôm qua) + 1 việc chưa quá
+  hạn → quét chỉ soạn nháp cho việc quá hạn, vào đúng nhóm của công
+  trình đó; nhóm tắt "Đưa nhóm vào Quét & Nhắc" thì không được quét;
+  tóm tắt sau quét ghi "Đã soạn N bản nháp", không ghi "đã gửi".
+- Soạn báo cáo: báo cáo sinh đúng từ việc thật của công trình (tên
+  việc + % checklist đúng, tối đa 10 việc, đúng thứ tự 5 bước);
+  công trình chưa có việc thì hiện đúng 1 dòng dự phòng của demo.
+- Mẫu: 3 mẫu mặc định đúng nguyên văn demo (kể cả emoji); sửa/xóa/
+  thêm mẫu được; xóa hết rồi "Khôi phục mẫu mặc định" đưa lại đủ 3.
+- S13 Tính nhanh: nhập % hao hụt chung → bảng xem trước đổi ngay;
+  để trống → dùng % đã lưu từng dòng; hộp công thức ghi đúng quy
+  tắc V2-5, không có số 1,35/12m/4 cặp; báo giá chưa tạo dự án thì
+  nút "Tạo phiếu XK" mờ + đúng ghi chú; tạo phiếu lần 1 đúng số
+  lượng (đủ tồn → phiếu XK gắn đúng việc, thiếu → Cần mua đúng số);
+  tạo lần 2 không xuất trùng (phần đã xuất hiện "Đã xuất đủ").
+- S7: hàng KPI 4 thẻ đúng số thật (doanh thu = Σ TotalValue DaKy +
+  Hoàn tất; nhóm Zalo = số nhóm; dưới định mức = đếm đúng 3 mức S8;
+  tiến độ = trung bình theo dự án); thẻ không có chữ "giá trị tồn
+  kho" ở đâu; bấm thẻ drill-down đúng màn; lọc Dự án đổi KPI 1/2/4,
+  KPI 3 không đổi; khối nhật ký hiện đúng 5 dòng mới nhất, bấm dòng
+  mở đúng nhóm trong S16.

@@ -218,6 +218,267 @@ internal static class Program
         });
     }
 
+    /// <summary>Lái hộp CreateZaloGroupDialog đang mở trên CI (T2): chọn công trình
+    /// theo index (kích SelectionChanged → tự điền tên/khách/SĐT), kiểm tra tự điền
+    /// đúng, rồi bấm "Tạo nhóm" hoặc "Hủy". Luôn bấm 1 nút trước khi thoát
+    /// (kể cả khi assert lỗi) để luồng chính không kẹt trong ShowDialog.</summary>
+    private static Task DriveCreateZaloGroupDialog(int projectIndex, bool save)
+    {
+        return Task.Run(() =>
+        {
+            CreateZaloGroupDialog? dlg = null;
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (dlg is null && DateTime.UtcNow < deadline)
+            {
+                dlg = Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Windows.OfType<CreateZaloGroupDialog>().FirstOrDefault());
+                if (dlg is null) Thread.Sleep(100);
+            }
+            if (dlg is null) throw new TimeoutException("Khong thay hop CreateZaloGroupDialog mo ra (T2).");
+            var ok = false;
+            try
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var combo = FindAll<ComboBox>(dlg).Single();
+                    combo.SelectedIndex = projectIndex;
+                    var boxes = FindAll<TextBox>(dlg);
+                    if (boxes.Count < 3) throw new InvalidOperationException("Hop tao nhom thieu o nhap.");
+                    if (boxes[0].Text != $"[CT-{DateTime.Now.Year}] Nhà mẫu WPF")
+                        throw new InvalidOperationException($"Ten nhom tu dien sai: '{boxes[0].Text}'.");
+                    if (boxes[1].Text != "Khách A")
+                        throw new InvalidOperationException($"Ten chu dau tu tu dien sai: '{boxes[1].Text}'.");
+                    ok = save;
+                });
+            }
+            finally
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo nhóm" : "Hủy")).SingleOrDefault()
+                        ?? throw new InvalidOperationException("Hop tao nhom thieu nut Tao nhom/Huy.");
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+            }
+        });
+    }
+
+    /// <summary>Lái hộp AddZaloMemberDialog đang mở trên CI (T2): điền họ tên + SĐT,
+    /// chọn vai trò theo index, rồi bấm "Thêm" hoặc "Hủy". Luôn bấm 1 nút trước khi thoát.</summary>
+    private static Task DriveAddZaloMemberDialog(string name, int roleIndex, string phone, bool save)
+    {
+        return Task.Run(() =>
+        {
+            AddZaloMemberDialog? dlg = null;
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (dlg is null && DateTime.UtcNow < deadline)
+            {
+                dlg = Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Windows.OfType<AddZaloMemberDialog>().FirstOrDefault());
+                if (dlg is null) Thread.Sleep(100);
+            }
+            if (dlg is null) throw new TimeoutException("Khong thay hop AddZaloMemberDialog mo ra (T2).");
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var boxes = FindAll<TextBox>(dlg);
+                if (boxes.Count < 2) throw new InvalidOperationException("Hop them thanh vien thieu o nhap.");
+                boxes[0].Text = name;
+                boxes[1].Text = phone;
+                var combo = FindAll<ComboBox>(dlg).Single();
+                combo.SelectedIndex = roleIndex;
+                var btn = FindAll<Button>(dlg, b => b.Content as string == (save ? "Thêm" : "Hủy")).SingleOrDefault()
+                    ?? throw new InvalidOperationException("Hop them thanh vien thieu nut Them/Huy.");
+                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+        });
+    }
+
+    /// <summary>Lái hộp QuickCalcConfirmDialog đang mở trên CI (T5): kiểm tra hộp có
+    /// ghi cảnh báo % chung khi expectedWarning khác null, rồi bấm "Tạo phiếu"
+    /// hoặc "Hủy". Luôn bấm 1 nút trước khi thoát để luồng chính không kẹt trong ShowDialog.</summary>
+    private static Task DriveQuickCalcConfirmDialog(bool confirm, string? expectedWarning = null)
+    {
+        return Task.Run(() =>
+        {
+            QuickCalcConfirmDialog? dlg = null;
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (dlg is null && DateTime.UtcNow < deadline)
+            {
+                dlg = Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Windows.OfType<QuickCalcConfirmDialog>().FirstOrDefault());
+                if (dlg is null) Thread.Sleep(100);
+            }
+            if (dlg is null) throw new TimeoutException("Khong thay hop QuickCalcConfirmDialog mo ra (T5).");
+            var ok = false;
+            try
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (expectedWarning is not null && !AllText(dlg).Contains(expectedWarning))
+                        throw new InvalidOperationException($"Hop xac nhan thieu canh bao % chung: '{expectedWarning}'.");
+                    ok = confirm;
+                });
+            }
+            finally
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Tạo phiếu" : "Hủy")).SingleOrDefault()
+                        ?? throw new InvalidOperationException("Hop xac nhan tao phieu thieu nut Tao phieu/Huy.");
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+            }
+        });
+    }
+
+    /// <summary>Lái hộp ManageTemplatesDialog đang mở trên CI (T3) qua 1 lượt đầy đủ:
+    /// xóa mẫu đầu → khôi phục mặc định → thêm mẫu mới → sửa tên mẫu mới → đóng hộp.
+    /// Luôn đóng hộp trước khi thoát để luồng chính không kẹt trong ShowDialog.</summary>
+    private static Task DriveManageTemplatesDialog()
+    {
+        return Task.Run(() =>
+        {
+            T WaitForWindow<T>() where T : Window
+            {
+                T? w = null;
+                var deadline = DateTime.UtcNow.AddSeconds(10);
+                while (w is null && DateTime.UtcNow < deadline)
+                {
+                    w = Application.Current.Dispatcher.Invoke(() =>
+                        Application.Current.Windows.OfType<T>().FirstOrDefault());
+                    if (w is null) Thread.Sleep(100);
+                }
+                // Không bao giờ trả null: hết 10s không thấy hộp thì ném lỗi.
+                return w ?? throw new TimeoutException($"Khong thay hop {typeof(T).Name} mo ra (T3).");
+            }
+
+            void Click(Window dlg, string content)
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var btn = FindAll<Button>(dlg, b => b.Content as string == content).SingleOrDefault()
+                        ?? throw new InvalidOperationException($"Hop {dlg.GetType().Name} thieu nut '{content}'.");
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+            }
+
+            var manage = WaitForWindow<ManageTemplatesDialog>();
+            // Nút "Xóa" phải dùng chữ đỏ #F87171 (RedText) trên nền thẻ, không phải
+            // #EF4444 của DangerTextButton (chỉ đạt 4,22:1 — xem App.xaml).
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var delBtn = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
+                    ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
+                if (delBtn.Foreground is not SolidColorBrush fg || fg.Color.ToString() != "#FFF87171")
+                    throw new InvalidOperationException($"Nut 'Xóa' trong hop quan ly mau phai dung chu do #F87171 (RedText), hien tai: {delBtn.Foreground}.");
+            });
+            // Xóa mẫu đầu tiên trong danh sách.
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var del = FindAll<Button>(manage, b => b.Content as string == "Xóa").FirstOrDefault()
+                    ?? throw new InvalidOperationException("Hop quan ly mau thieu nut 'Xóa'.");
+                del.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+            if (AppState.Zalo.ListTemplates().Count != 2)
+                throw new InvalidOperationException("Xoa 1 mau xong phai con 2 mau.");
+            Click(manage, "Khôi phục mẫu mặc định");
+            if (AppState.Zalo.ListTemplates().Count != 3)
+                throw new InvalidOperationException("Khoi phuc xong phai du 3 mau mac dinh.");
+            // Thêm mẫu mới qua hộp con.
+            Click(manage, "+ Thêm mẫu mới");
+            var add = WaitForWindow<EditTemplateDialog>();
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var boxes = FindAll<TextBox>(add);
+                if (boxes.Count < 2) throw new InvalidOperationException("Hop them mau thieu o nhap.");
+                boxes[0].Text = "Mẫu test T3";
+                boxes[1].Text = "Nội dung test T3";
+            });
+            Click(add, "Lưu");
+            if (AppState.Zalo.ListTemplates().Count != 4)
+                throw new InvalidOperationException("Them mau moi xong phai co 4 mau.");
+            // Sửa tên mẫu vừa thêm.
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var row = FindAll<Border>(manage).FirstOrDefault(b =>
+                        FindAll<TextBlock>(b).Any(tb => tb.Text == "Mẫu test T3"))
+                    ?? throw new InvalidOperationException("Khong tim thay hang mau 'Mẫu test T3'.");
+                var edit = FindButtonByContent(row, "Sửa")
+                    ?? throw new InvalidOperationException("Hang mau thieu nut 'Sửa'.");
+                edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+            var editDlg = WaitForWindow<EditTemplateDialog>();
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                var boxes = FindAll<TextBox>(editDlg);
+                boxes[0].Text = "Mẫu test T3 (sửa)";
+            });
+            Click(editDlg, "Lưu");
+            if (!AppState.Zalo.ListTemplates().Any(t => t.Name == "Mẫu test T3 (sửa)"))
+                throw new InvalidOperationException("Sua xong phai co mau 'Mẫu test T3 (sửa)'.");
+            Click(manage, "Đóng");
+        });
+    }
+
+    /// <summary>Lái hộp ProgressReportDialog đang mở trên CI (T4): kiểm tra nội dung
+    /// điền sẵn đúng báo cáo của nhóm đang chọn, đổi nhóm thì điền lại theo nhóm
+    /// mới, sửa thêm 1 dòng rồi bấm "Lưu vào nhóm" hoặc "Hủy". Luôn bấm 1 nút
+    /// trước khi thoát để luồng chính không kẹt trong ShowDialog.</summary>
+    private static Task DriveProgressReportDialog(string groupName, string projectName, string appendText, bool save)
+    {
+        return Task.Run(() =>
+        {
+            ProgressReportDialog? dlg = null;
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (dlg is null && DateTime.UtcNow < deadline)
+            {
+                dlg = Application.Current.Dispatcher.Invoke(() =>
+                    Application.Current.Windows.OfType<ProgressReportDialog>().FirstOrDefault());
+                if (dlg is null) Thread.Sleep(100);
+            }
+            if (dlg is null) throw new TimeoutException("Khong thay hop ProgressReportDialog mo ra (T4).");
+            var ok = false;
+            try
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var combo = FindAll<ComboBox>(dlg).Single();
+                    if (combo.SelectedItem as string != groupName)
+                        throw new InvalidOperationException($"Hop bao cao phai chon nhom '{groupName}', hien tai: '{combo.SelectedItem}'.");
+                    var box = FindAll<TextBox>(dlg).Single();
+                    if (!box.Text.Contains("📊 [BÁO CÁO TIẾN ĐỘ]") || !box.Text.Contains($"Công trình: {projectName}"))
+                        throw new InvalidOperationException("Hop bao cao thieu noi dung dien san dung du lieu that.");
+                    if (!box.Text.Contains("Tiến độ trung bình:"))
+                        throw new InvalidOperationException("Hop bao cao thieu dong 'Tiến độ trung bình:'.");
+                    // Đổi sang nhóm khác thì nội dung điền lại theo nhóm mới, rồi đổi về.
+                    if (combo.Items.Count > 1)
+                    {
+                        var other = combo.SelectedIndex == 0 ? 1 : 0;
+                        combo.SelectedIndex = other;
+                        var groups = AppState.Zalo.ListGroups();
+                        var otherProject = AppState.Tasks.GetProject(groups[other].Group.ProjectId)?.Name ?? "";
+                        if (!box.Text.Contains($"Công trình: {otherProject}"))
+                            throw new InvalidOperationException("Doi nhom thi noi dung bao cao phai dien lai theo nhom moi.");
+                        combo.SelectedIndex = combo.Items.IndexOf(groupName);
+                        if (!box.Text.Contains($"Công trình: {projectName}"))
+                            throw new InvalidOperationException("Doi ve nhom cu thi noi dung phai dien lai theo nhom cu.");
+                    }
+                    if (save && appendText.Length > 0) box.Text += appendText;
+                    ok = save;
+                });
+            }
+            finally
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    var btn = FindAll<Button>(dlg, b => b.Content as string == (ok ? "Lưu vào nhóm" : "Hủy")).SingleOrDefault()
+                        ?? throw new InvalidOperationException("Hop bao cao thieu nut Luu vao nhom/Huy.");
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                });
+            }
+        });
+    }
+
     /// <summary>Giả lập phím bấm trên 1 control. KeyEventArgs bắt buộc PresentationSource
     /// khác null (truyền null ném ArgumentNullException "inputSource") nên lấy source
     /// từ cửa sổ đang hiện — check này Show MainWindow trước nên element đã có source.</summary>
@@ -282,6 +543,9 @@ internal static class Program
             AppState.Quotes = new QuoteService(db, svc, AppState.Inventory, AppState.Bom);
             AppState.Contracts = new ContractService(db, svc, AppState.Quotes);
             AppState.Gantt = new GanttService(db, svc);
+            // V2-14: dịch vụ Zalo Hub — PHẢI gán trước new MainWindow()
+            // vì MainWindow tạo sẵn ZaloView và RefreshAll() gọi Refresh() của nó.
+            AppState.Zalo = new ZaloService(db, svc);
 
             // Nạp App.xaml (tài nguyên AppBg/CardBg/TextSub...) để TaskRow/MainWindow
             // chạy đúng như app thật: new App() KHÔNG nạp App.xaml — chỉ
@@ -333,6 +597,423 @@ internal static class Program
                 var w = new MainWindow();
                 if (w.Content is null) throw new InvalidOperationException("MainWindow rong sau ctor.");
                 w.RefreshAll();
+            });
+            // T2 (V2-14): sidebar 12 mục, Zalo Hub giữa Hợp đồng và Cài đặt;
+            // chỉ Quản lý thấy — Thợ/Giám sát không thấy.
+            Check("MainWindow sidebar 12 muc, Zalo Hub giua Hop dong va Cai dat + an voi Tho (T2)", () =>
+            {
+                var w = new MainWindow();
+                var expected = new[] { "Today", "Dashboard", "Kanban", "Gantt", "List", "Projects", "Inventory", "Slips", "Quotes", "Contracts", "ZaloHub", "Settings" };
+                var navTags = FindAll<Button>(w)
+                    .Select(b => b.Tag as string)
+                    .Where(t => t is not null && expected.Contains(t))
+                    .ToList();
+                if (!navTags.SequenceEqual(expected))
+                    throw new InvalidOperationException($"Sidebar sai thu tu/so muc: {string.Join(",", navTags)} (can 12 muc, ZaloHub giua Contracts va Settings).");
+                var navZalo = FindAll<Button>(w, b => (b.Tag as string) == "ZaloHub").Single();
+                if (navZalo.Visibility != Visibility.Visible)
+                    throw new InvalidOperationException("Quan ly phai thay nut Zalo Hub.");
+                var tho = svc.AddUser("Thợ A", Role.Tho);
+                AppState.SwitchUser(tho);
+                if (navZalo.Visibility != Visibility.Collapsed)
+                    throw new InvalidOperationException("Tho khong duoc thay nut Zalo Hub.");
+                AppState.SwitchUser(admin);
+                if (navZalo.Visibility != Visibility.Visible)
+                    throw new InvalidOperationException("Doi lai Quan ly thi nut Zalo Hub phai hien lai.");
+            });
+            // T2 (V2-14): Zalo Hub chưa có nhóm — trạng thái trống + nút tạo nhóm;
+            // nút Quét sáng từ T4 (quét được cả khi chưa có nhóm → báo không có việc
+            // quá hạn); nút Báo cáo vẫn mờ vì chưa chọn nhóm.
+            Check("ZaloView trong: 'Chua co nhom Zalo nao.' + nut tao nhom (T2)", () =>
+            {
+                var v = new ZaloView();
+                v.Refresh();
+                if (!AllText(v).Contains("Chưa có nhóm Zalo nào."))
+                    throw new InvalidOperationException("Hub trong phai hien 'Chưa có nhóm Zalo nào.'.");
+                if (FindButtonByContent(v, "+ Tạo nhóm Zalo") is null)
+                    throw new InvalidOperationException("Hub trong thieu nut '+ Tạo nhóm Zalo'.");
+                var scan = FindButtonByContent(v, "🔔 Quét & Nhắc Việc Quá Hạn")
+                    ?? throw new InvalidOperationException("Hub thieu nut Quet & Nhac (T2 dat cho).");
+                if (!scan.IsEnabled) throw new InvalidOperationException("Nut Quet & Nhac phai sang o T4.");
+                var report = FindButtonByContent(v, "Soạn Báo Cáo Tiến Độ")
+                    ?? throw new InvalidOperationException("Khung chat thieu nut Soan Bao Cao Tien Do (T2 dat cho).");
+                if (report.IsEnabled) throw new InvalidOperationException("Chua chon nhom thi nut Soan Bao Cao phai mo.");
+            });
+            // T2 (V2-14): Zalo Hub với nhóm thật — 3 cột, hàng nhóm (tên + huy hiệu TV +
+            // tin cuối + giờ cập nhật), bong bóng tin Hệ thống đầu tiên, cột thành viên.
+            Check("ZaloView voi nhom that: 3 cot + hang nhom + bong bong he thong (T2)", () =>
+            {
+                var g = AppState.Zalo.CreateGroup(project.Id, "[CT-2026] Nhà mẫu WPF", "Khách A", "0900000000");
+                var v = new ZaloView();
+                v.Refresh();
+                var text = AllText(v);
+                if (!text.Contains("Danh sách Nhóm Zalo (1)")) throw new InvalidOperationException("Cot trai thieu tieu de dem nhom.");
+                if (!text.Contains("[CT-2026] Nhà mẫu WPF")) throw new InvalidOperationException("Hang nhom thieu ten nhom.");
+                if (!text.Contains("1 TV")) throw new InvalidOperationException("Hang nhom thieu huy hieu '1 TV'.");
+                if (!text.Contains("🎉 Nhóm [CT-2026] Nhà mẫu WPF đã được tạo. Soạn tin nhắn ở đây rồi tự gửi bằng Zalo của mình."))
+                    throw new InvalidOperationException("Khung chat thieu tin He thong dau tien dung chu.");
+                if (!text.Contains("Cập nhật:")) throw new InvalidOperationException("Hang nhom thieu dong 'Cập nhật:'.");
+                if (!text.Contains("Thành viên Nhóm (1)")) throw new InvalidOperationException("Cot phai thieu tieu de thanh vien.");
+                if (!text.Contains("Đưa nhóm vào Quét & Nhắc: Bật")) throw new InvalidOperationException("Khung chat thieu dong Quet & Nhac: Bat.");
+                if (!text.Contains("Mẫu Nhắc việc Nhanh (1 chạm)")) throw new InvalidOperationException("Cot phai thieu khoi mau nhac (T2 dat cho).");
+                _ = g;
+            });
+            // T2 (V2-14): soạn tay — nhập + bấm "Soạn tin" → tin mới State Đã soạn,
+            // có nút "Sao chép" + "Đánh dấu đã gửi"; bấm đánh dấu → hiện "✓ Đã gửi bằng Zalo".
+            Check("ZaloView soan tay + danh dau da gui (T2)", () =>
+            {
+                var g = AppState.Zalo.ListGroups().First().Group;
+                var v = new ZaloView();
+                v.Refresh(g.Id);
+                var input = FindByName<TextBox>(v, "InputBox")
+                    ?? throw new InvalidOperationException("Khung chat thieu o nhap InputBox.");
+                input.Text = "Chào cả nhóm.";
+                var compose = FindButtonByContent(v, "Soạn tin")
+                    ?? throw new InvalidOperationException("Khung chat thieu nut 'Soạn tin'.");
+                if (!compose.IsEnabled) throw new InvalidOperationException("Nhap chu xong nut 'Soạn tin' phai sang.");
+                compose.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!AllText(v).Contains("Chào cả nhóm."))
+                    throw new InvalidOperationException("Soan xong tin moi phai hien trong khung chat.");
+                var msg = AppState.Zalo.ListMessages(g.Id).Last();
+                if (msg.Text != "Chào cả nhóm." || msg.Kind != ZaloMessageKind.Manual || msg.State != ZaloMessageState.Draft)
+                    throw new InvalidOperationException("Tin soan tay phai la Kind=Soạn tay, State=Đã soạn.");
+                if (FindButtonByContent(v, "Sao chép") is null)
+                    throw new InvalidOperationException("Tin da soan thieu nut 'Sao chép'.");
+                var mark = FindButtonByContent(v, "Đánh dấu đã gửi")
+                    ?? throw new InvalidOperationException("Tin da soan thieu nut 'Đánh dấu đã gửi'.");
+                mark.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (!AllText(v).Contains("✓ Đã gửi bằng Zalo"))
+                    throw new InvalidOperationException("Danh dau xong phai hien '✓ Đã gửi bằng Zalo'.");
+                if (AppState.Zalo.ListMessages(g.Id).Last().State != ZaloMessageState.Sent)
+                    throw new InvalidOperationException("Danh dau xong State phai la Đã gửi bằng Zalo.");
+            });
+            // T2 (V2-14): hộp tạo nhóm — chọn công trình thì tự điền tên/khách/SĐT,
+            // lưu xong nhóm mới được chọn trong Hub.
+            Check("ZaloView hop tao nhom tu dien + luu xong chon nhom moi (T2)", () =>
+            {
+                var before = AppState.Zalo.ListGroups().Count;
+                var v = new ZaloView();
+                v.Refresh();
+                var topBtn = FindButtonByContent(v, "+ Tạo Nhóm Zalo Dự Án Mới")
+                    ?? throw new InvalidOperationException("Thanh tren Hub thieu nut tao nhom.");
+                var driver = DriveCreateZaloGroupDialog(0, save: true);
+                topBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driver.GetAwaiter().GetResult();
+                var after = AppState.Zalo.ListGroups();
+                if (after.Count != before + 1)
+                    throw new InvalidOperationException($"Tao nhom xong phai them 1 nhom ({before} -> {after.Count}).");
+                var newest = after[0].Group;
+                v.Refresh(newest.Id);
+                if (!AllText(v).Contains(newest.Name))
+                    throw new InvalidOperationException("Luu xong Hub phai chon nhom moi tao.");
+            });
+            // T2 (V2-14): thêm thành viên qua hộp — hiện đúng vai trò + SĐT, có tin Hệ thống;
+            // bấm "Xóa" thì thành viên biến mất (không hộp xác nhận).
+            Check("ZaloView them/xoa thanh vien + tin He thong (T2)", () =>
+            {
+                var g = AppState.Zalo.ListGroups().First().Group;
+                var v = new ZaloView();
+                v.Refresh(g.Id);
+                var addBtn = FindButtonByContent(v, "+ Thêm")
+                    ?? throw new InvalidOperationException("Cot phai thieu nut '+ Thêm' thanh vien.");
+                var driver = DriveAddZaloMemberDialog("KTS Lan", 2, "0900000002", save: true);
+                addBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driver.GetAwaiter().GetResult();
+                if (!AllText(v).Contains("Thiết kế 3D • 0900000002"))
+                    throw new InvalidOperationException("Them xong phai hien thanh vien 'Thiết kế 3D • 0900000002'.");
+                if (!AllText(v).Contains("➕ Đã thêm KTS Lan (Thiết kế 3D) vào nhóm dự án."))
+                    throw new InvalidOperationException("Them xong phai co tin He thong 'Đã thêm KTS Lan'.");
+                // Hàng thành viên là Border chứa trực tiếp 1 Grid (tên + nút Xóa);
+                // thẻ phải ngoài cùng cũng chứa "KTS Lan" trong cây con nên phải lọc
+                // theo Child là Grid để không bấm nhầm nút Xóa của thành viên khác.
+                var row = FindAll<Border>(v).FirstOrDefault(b => b.Child is Grid
+                        && FindAll<TextBlock>(b).Any(tb => tb.Text == "KTS Lan"))
+                    ?? throw new InvalidOperationException("Khong tim thay hang thanh vien KTS Lan.");
+                var del = FindButtonByContent(row, "Xóa")
+                    ?? throw new InvalidOperationException("Hang thanh vien thieu nut 'Xóa'.");
+                if (del.Foreground is not SolidColorBrush fgDel || fgDel.Color.ToString() != "#FFF87171")
+                    throw new InvalidOperationException("Nut 'Xóa' thanh vien phai dung chu do #F87171 (RedText, tieu chi T2).");
+                del.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (AllText(v).Contains("Thiết kế 3D • 0900000002"))
+                    throw new InvalidOperationException("Xoa xong thanh vien phai bien mat.");
+            });
+            // T3 (V2-14-3): 3 nút mẫu mặc định nguyên văn demo + chú thích trung thực;
+            // bấm 1 mẫu soạn ngay tin (Mẫu nhắc / Đã soạn, Sender = tên mẫu) + 1 dòng log.
+            Check("ZaloView mau nhac 1 cham: 3 nut + soan tin + log (T3)", () =>
+            {
+                var g = AppState.Zalo.CreateGroup(project.Id, "[CT-2026] Nhóm mẫu T3", "Khách T3", "0900000003");
+                var v = new ZaloView();
+                v.Refresh(g.Id);
+                foreach (var name in new[] { "⏰ Nhắc lịch đo đạc & chốt 3D", "🚚 Báo xuất xưởng & giao hàng", "💰 Nhắc thanh toán theo tiến độ" })
+                {
+                    var btn = FindButtonByContent(v, name)
+                        ?? throw new InvalidOperationException($"Zalo Hub thieu nut mau '{name}'.");
+                    if (!btn.IsEnabled) throw new InvalidOperationException($"Nut mau '{name}' bi mo khi da chon nhom.");
+                }
+                if (!AllText(v).Contains("Kiểm tra lại nội dung trước khi gửi — số đợt/số tiền trong mẫu là chữ mặc định."))
+                    throw new InvalidOperationException("Khoi mau thieu chu thich trung thuc ve so dot/so tien.");
+                var template = AppState.Zalo.ListTemplates().First(t => t.Name == "🚚 Báo xuất xưởng & giao hàng");
+                var btn2 = FindButtonByContent(v, template.Name)!;
+                btn2.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var messages = AppState.Zalo.ListMessages(g.Id);
+                if (messages.Count != 2 || messages[1].Text != template.Text || messages[1].Kind != ZaloMessageKind.Template
+                    || messages[1].State != ZaloMessageState.Draft || messages[1].Sender != template.Name)
+                    throw new InvalidOperationException("Bam mau phai soan ngay tin 'Mẫu nhắc / Đã soạn' vao nhom dang mo.");
+                if (!AllText(v).Contains(template.Text))
+                    throw new InvalidOperationException("Khung chat khong hien tin mau vua soan.");
+                var logs = AppState.Zalo.ListRecentLogs(5);
+                if (logs.Count != 1 || logs[0].Kind != ReminderLogKind.Template || logs[0].TemplateId != template.Id
+                    || logs[0].MessageId != messages[1].Id || logs[0].Summary != template.Text)
+                    throw new InvalidOperationException("Bam mau phai ghi 1 dong ReminderLog (Mẫu nhắc, dung TemplateId/MessageId).");
+            });
+            // T3 (V2-14-3): hộp quản lý mẫu — xóa → khôi phục mặc định → thêm → sửa → đóng;
+            // mẫu vừa sửa hiện thành nút 1 chạm mới và bấm được ngay.
+            Check("ZaloView quan ly mau: xoa/khoi phuc/them/sua/dong (T3)", () =>
+            {
+                var g = AppState.Zalo.CreateGroup(project.Id, "[CT-2026] Nhóm quản lý mẫu", "Khách T3b", "0900000004");
+                var v = new ZaloView();
+                v.Refresh(g.Id);
+                var driver = DriveManageTemplatesDialog();
+                var manageBtn = FindButtonByContent(v, "Quản lý mẫu...")
+                    ?? throw new InvalidOperationException("Zalo Hub thieu nut 'Quản lý mẫu...'.");
+                manageBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driver.GetAwaiter().GetResult();
+                v.Refresh(g.Id);
+                var custom = FindButtonByContent(v, "Mẫu test T3 (sửa)")
+                    ?? throw new InvalidOperationException("Mau vua them/sua phai hien thanh nut 1 cham trong Hub.");
+                custom.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                var messages = AppState.Zalo.ListMessages(g.Id);
+                if (messages.Count != 2 || messages[1].Text != "Nội dung test T3" || messages[1].Sender != "Mẫu test T3 (sửa)")
+                    throw new InvalidOperationException("Nut mau vua sua phai soan tin dung noi dung va ten mau.");
+            });
+            // T4 (V2-14-2): quét — quét lần đầu không có việc quá hạn → dòng xanh
+            // "Không có..."; có việc quá hạn → soạn đúng 1 nháp (đúng chữ mẫu) + log;
+            // nút bật/tắt đổi trạng thái nhóm, nhóm tắt quét thì bỏ qua.
+            Check("ZaloView quet & nhac: tom tat + nhap dung chu + nhom tat bo qua (T4)", () =>
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var pScan = svc.AddProject("Dự án quét T4", "Khách Q", "Quận 1", today, today.AddDays(30), "Quản lý");
+                var gScan = AppState.Zalo.CreateGroup(pScan.Id, "[CT-2026] Dự án quét T4", "Khách Q", "0900000005");
+                // Tắt quét ở mọi nhóm cũ để lần quét này chỉ chạm nhóm mới (DB dùng chung cả Run()).
+                foreach (var old in AppState.Zalo.ListGroups().Where(g => g.Group.Id != gScan.Id))
+                    AppState.Zalo.SetIncludeInScan(old.Group.Id, false);
+                var v = new ZaloView();
+                v.Refresh(gScan.Id);
+                var scan = FindButtonByContent(v, "🔔 Quét & Nhắc Việc Quá Hạn")
+                    ?? throw new InvalidOperationException("Thanh tren Hub thieu nut Quet & Nhac.");
+                if (!scan.IsEnabled) throw new InvalidOperationException("Nut Quet & Nhac phai sang o T4.");
+                var toast = FindByName<TextBlock>(v, "ToastLine")
+                    ?? throw new InvalidOperationException("Khung chat thieu dong ToastLine.");
+                // Chưa có việc quá hạn.
+                scan.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (toast.Visibility != Visibility.Visible || toast.Text != "Không có đầu việc nào quá hạn cần nhắc.")
+                    throw new InvalidOperationException($"Quet khong co viec qua han phai hien dong xanh 'Không có đầu việc nào quá hạn cần nhắc.', hien tai: '{toast.Text}'.");
+                // Thêm việc: 1 quá hạn, 1 hạn hôm nay, 1 hạn mai, 1 đã xong dù quá hạn.
+                svc.AddTask("Lắp tủ bếp T4", pScan.Id, "Phòng khách", admin.Id, today.AddDays(-1), null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+                svc.AddTask("Hạn hôm nay", pScan.Id, "Phòng khách", admin.Id, today, null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+                svc.AddTask("Hạn ngày mai", pScan.Id, "Phòng khách", admin.Id, today.AddDays(1), null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+                var done = svc.AddTask("Đã xong dù quá hạn", pScan.Id, "Phòng khách", admin.Id, today.AddDays(-3), null, Priority.Thuong, Stage.LapDatGo, "", null, null);
+                svc.ForceStatus(done.Id, WorkTaskStatus.HoanThanh);
+                scan = FindButtonByContent(v, "🔔 Quét & Nhắc Việc Quá Hạn")!;
+                scan.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (toast.Text != "Đã soạn 1 bản nháp nhắc cho 1 nhóm — mở từng nhóm để sao chép và tự gửi bằng Zalo.")
+                    throw new InvalidOperationException($"Tom tat sau quet sai: '{toast.Text}'.");
+                var messages = AppState.Zalo.ListMessages(gScan.Id);
+                if (messages.Count != 2)
+                    throw new InvalidOperationException($"Quet phai soan dung 1 nhap (tong 2 tin), hien co {messages.Count}.");
+                var expected = $"🔔 [NHẮC VIỆC] Công việc \"Lắp tủ bếp T4\" (Hạn: {today.AddDays(-1):dd/MM/yyyy}) đang ở trạng thái \"Mới\". Nhờ @{admin.Name} cập nhật tiến độ ngay!";
+                if (messages[1].Text != expected || messages[1].Kind != ZaloMessageKind.ScanReminder || messages[1].State != ZaloMessageState.Draft || messages[1].Sender != "Quét & Nhắc")
+                    throw new InvalidOperationException("Tin nhap quet sai noi dung/loai/trang thai/nguoi soan.");
+                if (!AllText(v).Contains(expected))
+                    throw new InvalidOperationException("Khung chat phai hien tin nhap quet vua soan.");
+                var logs = AppState.Zalo.ListRecentLogs(5);
+                if (logs.Count != 1 || logs[0].Kind != ReminderLogKind.ScanReminder || logs[0].MessageId != messages[1].Id)
+                    throw new InvalidOperationException("Quet phai ghi 1 dong ReminderLog (Quét nhắc).");
+                // Nút bật/tắt: bấm → nhóm tắt quét, quét lại không soạn thêm.
+                var toggle = FindByName<Button>(v, "ChatScanToggle")
+                    ?? throw new InvalidOperationException("Khung chat thieu nut bat/tat Quet & Nhac.");
+                if ((toggle.Content as string) != "Đưa nhóm vào Quét & Nhắc: Bật")
+                    throw new InvalidOperationException($"Nut bat/tat phai ghi 'Đưa nhóm vào Quét & Nhắc: Bật', hien tai: '{toggle.Content}'.");
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                toggle = FindByName<Button>(v, "ChatScanToggle")!;
+                if ((toggle.Content as string) != "Đưa nhóm vào Quét & Nhắc: Tắt")
+                    throw new InvalidOperationException("Bam nut bat/tat xong phai hien '...: Tắt'.");
+                if (AppState.Zalo.GetGroup(gScan.Id)?.IncludeInScan != false)
+                    throw new InvalidOperationException("Bam nut bat/tat phai doi IncludeInScan thanh false.");
+                scan = FindButtonByContent(v, "🔔 Quét & Nhắc Việc Quá Hạn")!;
+                scan.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (toast.Text != "Không có đầu việc nào quá hạn cần nhắc.")
+                    throw new InvalidOperationException("Nhom tat quet thi quet lai phai bao 'Không có đầu việc nào quá hạn cần nhắc.'.");
+                if (AppState.Zalo.ListMessages(gScan.Id).Count != 2)
+                    throw new InvalidOperationException("Nhom tat quet thi quet lai khong duoc soan them nhap.");
+                // Bật lại để các check sau không bị ảnh hưởng.
+                toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            });
+            // T4 (V2-14-2): hộp báo cáo — điền sẵn đúng việc thật + thứ tự 5 bước,
+            // đổi nhóm điền lại, sửa thêm dòng rồi lưu → tin Báo cáo + log + dòng xanh;
+            // bấm Hủy thì không lưu gì.
+            Check("ZaloView hop bao cao tien do: dien san + doi nhom + luu/huy (T4)", () =>
+            {
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var pRep = svc.AddProject("Dự án báo cáo T4", "Khách B", "Quận 2", today, today.AddDays(30), "Quản lý");
+                var gRep = AppState.Zalo.CreateGroup(pRep.Id, "[CT-2026] Dự án báo cáo T4", "Khách B", "0900000006");
+                var lapDat = svc.AddTask("Lắp tủ bếp B", pRep.Id, "Phòng khách", admin.Id, today.AddDays(3), null, Priority.Thuong, Stage.LapDatGo, "", null, new[] { "Lắp theo bản vẽ", "Căn chỉnh" });
+                svc.SetChecklistDone(svc.ListChecklist(lapDat.Id)[0].Id, true);
+                svc.AddTask("Đo kích thước B", pRep.Id, "Phòng khách", admin.Id, today.AddDays(1), null, Priority.Thuong, Stage.KhaoSat, "", null, null);
+                var v = new ZaloView();
+                v.Refresh(gRep.Id);
+                var reportBtn = FindButtonByContent(v, "Soạn Báo Cáo Tiến Độ")
+                    ?? throw new InvalidOperationException("Khung chat thieu nut 'Soạn Báo Cáo Tiến Độ'.");
+                if (!reportBtn.IsEnabled) throw new InvalidOperationException("Da chon nhom thi nut 'Soạn Báo Cáo Tiến Độ' phai sang.");
+                var before = AppState.Zalo.ListMessages(gRep.Id).Count;
+                var driver = DriveProgressReportDialog(gRep.Name, pRep.Name, "\nGhi chú thêm của quản lý.", save: true);
+                reportBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driver.GetAwaiter().GetResult();
+                var messages = AppState.Zalo.ListMessages(gRep.Id);
+                if (messages.Count != before + 1)
+                    throw new InvalidOperationException("Luu bao cao xong phai them 1 tin vao khung chat.");
+                var saved = messages[^1];
+                if (saved.Kind != ZaloMessageKind.ProgressReport || saved.State != ZaloMessageState.Draft || saved.Sender != admin.Name)
+                    throw new InvalidOperationException("Tin bao cao phai la Kind=Báo cáo tiến độ, State=Đã soạn, Sender=người dùng.");
+                if (!saved.Text.Contains("📊 [BÁO CÁO TIẾN ĐỘ]") || !saved.Text.Contains("• Đo kích thước B: 0%")
+                    || !saved.Text.Contains("• Lắp tủ bếp B: 50%") || !saved.Text.Contains("Tiến độ trung bình: 25%")
+                    || !saved.Text.Contains("Ghi chú thêm của quản lý."))
+                    throw new InvalidOperationException("Noi dung bao cao da luu sai (thieu dong/dung thu tu/%/ghi chu them).");
+                if (saved.Text.IndexOf("• Đo kích thước B: 0%") > saved.Text.IndexOf("• Lắp tủ bếp B: 50%"))
+                    throw new InvalidOperationException("Bao cao phai xep viec theo 5 buoc (Đo đạc truoc Lap dat).");
+                var logs = AppState.Zalo.ListRecentLogs(5);
+                if (logs.Count == 0 || logs[0].Kind != ReminderLogKind.ProgressReport || logs[0].MessageId != saved.Id)
+                    throw new InvalidOperationException("Luu bao cao phai ghi 1 dong ReminderLog (Báo cáo tiến độ).");
+                var toast = FindByName<TextBlock>(v, "ToastLine")
+                    ?? throw new InvalidOperationException("Khung chat thieu dong ToastLine.");
+                if (toast.Visibility != Visibility.Visible || toast.Text != "Đã soạn báo cáo vào nhóm — sao chép rồi tự gửi bằng Zalo.")
+                    throw new InvalidOperationException($"Luu bao cao xong phai hien dong xanh 'Đã soạn báo cáo vào nhóm — sao chép rồi tự gửi bằng Zalo.', hien tai: '{toast.Text}'.");
+                // Bấm Hủy thì không lưu gì.
+                reportBtn = FindButtonByContent(v, "Soạn Báo Cáo Tiến Độ")!;
+                var driverCancel = DriveProgressReportDialog(gRep.Name, pRep.Name, "", save: false);
+                reportBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driverCancel.GetAwaiter().GetResult();
+                if (AppState.Zalo.ListMessages(gRep.Id).Count != before + 1)
+                    throw new InvalidOperationException("Huy hop bao cao thi khong duoc luu them tin.");
+            });
+            // T5 (V2-14-4): S13 khối "Tính nhanh" — ô % + hộp công thức + bảng xem trước;
+            // báo giá chưa có dự án thì nút "Tạo phiếu XK" mờ + đúng ghi chú.
+            Check("BomView S13 khoi Tinh nhanh: o % + bang xem truoc + nut mo khi chua co du an (T5)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách T5", "0900000005", "Hà Nội", "Nhà T5");
+                var g = AppState.Quotes.AddGroup(q.Id, "Lắp đặt", TemplateStep.LapDat);
+                var item = AppState.Quotes.AddItem(q.Id, g.Id, "Tủ bếp", 1, "cái", 5_000_000, QuoteItemType.VatLieu);
+                var mat = AppState.Inventory.AddMaterial("GO-T5", "Gỗ sồi T5", "m3", MaterialGroup.Go, 0, 2, 1);
+                AppState.Bom.AddBomLine(q.Id, item.Id, mat.Id, 10, 10, "m3", 0);
+                var v = new BomView();
+                v.Refresh(q.Id);
+                var text = AllText(v);
+                if (!text.Contains("Tính nhanh vật tư")) throw new InvalidOperationException("S13 thieu khoi 'Tính nhanh vật tư'.");
+                if (!text.Contains("Định mức = Lượng tinh × (1 + % hao hụt). % hao hụt mặc định theo nhóm: Gỗ 10% · Phụ kiện 0% · Sơn 4% · Keo 5% · Điện nước 5% · Khác 0% (sửa được từng dòng)."))
+                    throw new InvalidOperationException("Hop cong thuc phai dung chu V2-5, khong co so demo.");
+                if (!text.Contains("Để trống = dùng % hao hụt đã lưu từng dòng."))
+                    throw new InvalidOperationException("Khoi Tinh nhanh thieu ghi chu placeholder % chung.");
+                if (FindByName<TextBox>(v, "CommonWasteBox") is null)
+                    throw new InvalidOperationException("Khoi Tinh nhanh thieu o nhap % hao hut chung.");
+                if (ListRowCellText(v, "Gỗ sồi T5", 1) != "11 m3")
+                    throw new InvalidOperationException("Bang xem truoc: de trong % chung thi dinh muc phai dung % da luu (11 m3).");
+                var btn = FindButtonByContent(v, "Tạo phiếu XK")
+                    ?? throw new InvalidOperationException("Khoi Tinh nhanh thieu nut 'Tạo phiếu XK'.");
+                if (btn.IsEnabled) throw new InvalidOperationException("Chua co du an thi nut 'Tạo phiếu XK' phai mo.");
+                if (!text.Contains("Báo giá chưa tạo dự án — bấm 'Tạo dự án' ở S11/S12 trước (mục V2-4), rồi mới tạo phiếu xuất kho cho các việc của dự án."))
+                    throw new InvalidOperationException("Chua co du an phai hien dung ghi chu V2-14-4.");
+            });
+            // T5 (V2-14-4): nhập % chung → bảng xem trước đổi ngay (không nút "Tính").
+            Check("BomView S13 nhap % chung -> bang xem truoc doi ngay (T5)", () =>
+            {
+                var q = AppState.Quotes.ListQuotes(QuoteFilter.Default).First(x => x.CustomerName == "Khách T5");
+                AppState.Quotes.SendQuote(q.Id);
+                AppState.Quotes.MarkApproved(q.Id);
+                AppState.Quotes.CreateProjectFromQuote(q.Id);
+                var mat = AppState.Inventory.ListMaterials(new MaterialFilter { Search = "Gỗ sồi T5" }).First().Material;
+                AppState.Inventory.CreateSlip(SlipType.Nhap, mat.Id, 100, today);
+                var v = new BomView();
+                v.Refresh(q.Id);
+                if (ListRowCellText(v, "Gỗ sồi T5", 1) != "11 m3")
+                    throw new InvalidOperationException("Truoc khi nhap % chung, dinh muc phai la 11 m3.");
+                var pct = FindByName<TextBox>(v, "CommonWasteBox")
+                    ?? throw new InvalidOperationException("S13 thieu o nhap % chung.");
+                pct.Text = "20";
+                if (ListRowCellText(v, "Gỗ sồi T5", 1) != "12 m3")
+                    throw new InvalidOperationException("Nhap 20% thi dinh muc phai doi ngay thanh 12 m3.");
+                pct.Text = "";
+                if (ListRowCellText(v, "Gỗ sồi T5", 1) != "11 m3")
+                    throw new InvalidOperationException("Xoa % chung thi dinh muc phai ve % da luu (11 m3).");
+            });
+            // Code-review vòng (T7): chữ đỏ trên nền thẻ phải dùng RedText #F87171 (H-1),
+            // không dùng Red #EF4444 — cả dòng lỗi % chung lẫn trạng thái "Thiếu" trong bảng.
+            Check("BomView S13 code-review: chu do H-1 (loi % + trang thai Thieu dung RedText)", () =>
+            {
+                var q = AppState.Quotes.CreateQuote("Khách CR", "0900000009", "Hà Nội", "Nhà CR");
+                var g = AppState.Quotes.AddGroup(q.Id, "Lắp đặt", TemplateStep.LapDat);
+                var item = AppState.Quotes.AddItem(q.Id, g.Id, "Tủ bếp", 1, "cái", 5_000_000, QuoteItemType.VatLieu);
+                var mat = AppState.Inventory.AddMaterial("GO-CR", "Gỗ sồi CR", "m3", MaterialGroup.Go, 0, 2, 1);
+                AppState.Bom.AddBomLine(q.Id, item.Id, mat.Id, 10, 10, "m3", 0);
+                var v = new BomView();
+                v.Refresh(q.Id);
+                var redText = (SolidColorBrush)Application.Current.Resources["RedText"];
+                TextBlock? FindText(DependencyObject root, Func<TextBlock, bool> pred)
+                {
+                    if (root is TextBlock tb && pred(tb)) return tb;
+                    foreach (var child in LogicalTreeHelper.GetChildren(root))
+                        if (child is DependencyObject dep && FindText(dep, pred) is TextBlock found) return found;
+                    return null;
+                }
+                var thieu = FindText(v, tb => tb.Text.StartsWith("Thiếu ", StringComparison.Ordinal))
+                    ?? throw new InvalidOperationException("Bang xem truoc phai co trang thai 'Thiếu ...' khi ton 0.");
+                if (thieu.Foreground is not SolidColorBrush fg1 || fg1.Color != redText.Color)
+                    throw new InvalidOperationException("Trang thai 'Thiếu' phai dung chu do RedText #F87171 (H-1).");
+                var pct = FindByName<TextBox>(v, "CommonWasteBox")!;
+                pct.Text = "abc";
+                var err = FindText(v, tb => tb.Text == "Nhập số 0–100, tối đa 2 chữ số thập phân.")
+                    ?? throw new InvalidOperationException("Nhap % sai phai hien dong loi.");
+                if (err.Visibility != Visibility.Visible) throw new InvalidOperationException("Dong loi % chung phai hien khi nhap sai.");
+                if (err.Foreground is not SolidColorBrush fg2 || fg2.Color != redText.Color)
+                    throw new InvalidOperationException("Dong loi % chung phai dung chu do RedText #F87171 (H-1).");
+            });
+            // T5 (V2-14-4): tạo phiếu lần 1 qua hộp xác nhận (đúng số lượng/việc, có cảnh
+            // báo % chung khi đã nhập) + lần 2 không xuất trùng (nút mờ + service trả 0 phiếu).
+            Check("BomView S13 tao phieu lan 1 dung + lan 2 khong trung (T5)", () =>
+            {
+                var q = AppState.Quotes.ListQuotes(QuoteFilter.Default).First(x => x.CustomerName == "Khách T5");
+                var v = new BomView();
+                v.Refresh(q.Id);
+                var btn = FindButtonByContent(v, "Tạo phiếu XK")
+                    ?? throw new InvalidOperationException("S13 thieu nut 'Tạo phiếu XK'.");
+                if (!btn.IsEnabled) throw new InvalidOperationException("Da co du an + nhu cau con lai > 0 thi nut phai sang.");
+                // Hủy trước: không tạo phiếu nào.
+                var driverCancel = DriveQuickCalcConfirmDialog(confirm: false);
+                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driverCancel.GetAwaiter().GetResult();
+                if (AppState.Bom.AlreadyIssued(q.Id, AppState.Inventory.ListMaterials(new MaterialFilter { Search = "Gỗ sồi T5" }).First().Material.Id) != 0)
+                    throw new InvalidOperationException("Huy hop xac nhan thi khong duoc tao phieu.");
+                // Tạo thật với % chung 20% (hộp phải ghi cảnh báo áp % chung).
+                var pct = FindByName<TextBox>(v, "CommonWasteBox")!;
+                pct.Text = "20";
+                var driver = DriveQuickCalcConfirmDialog(confirm: true,
+                    expectedWarning: "Áp dụng 20% hao hụt cho tất cả dòng BOM của báo giá này rồi mới tạo phiếu.");
+                btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                driver.GetAwaiter().GetResult();
+                var mat = AppState.Inventory.ListMaterials(new MaterialFilter { Search = "Gỗ sồi T5" }).First().Material;
+                if (AppState.Bom.AlreadyIssued(q.Id, mat.Id) != 12)
+                    throw new InvalidOperationException("Tao phieu lan 1 phai xuat 12 m3 (10 × 1,2) cho bao gia nay.");
+                if (!AllText(v).Contains("Đã tạo 1 phiếu XK, 1 vật tư thiếu vào Cần mua."))
+                    throw new InvalidOperationException("Tao xong phai hien ket qua 'Đã tạo 1 phiếu XK, 1 vật tư thiếu vào Cần mua.'.");
+                if (ListRowCellText(v, "Gỗ sồi T5", 3) != "Đã xuất đủ")
+                    throw new InvalidOperationException("Xuat xong hang phai hien 'Đã xuất đủ'.");
+                // Refresh() sau khi tạo đã dựng lại toàn màn — tìm lại nút mới rồi mới kiểm.
+                btn = FindButtonByContent(v, "Tạo phiếu XK")
+                    ?? throw new InvalidOperationException("S13 thieu nut 'Tạo phiếu XK' sau khi tao.");
+                if (btn.IsEnabled) throw new InvalidOperationException("Xuat du roi nut 'Tạo phiếu XK' phai mo.");
+                if (!AllText(v).Contains("Đã xuất đủ theo định mức hiện tại."))
+                    throw new InvalidOperationException("Xuat du roi phai hien ghi chu 'Đã xuất đủ theo định mức hiện tại.'.");
+                var (slips2, _) = AppState.Bom.CreateSlipsFromEstimate(q.Id, null);
+                if (slips2 != 0) throw new InvalidOperationException("Lan 2 khong duoc tao them phieu XK nao.");
             });
             // V1.3: màn kho mới — khởi tạo + Refresh với vật tư thật (bắt lỗi XAML
             // StaticResource ở màn mới ngay trên CI, như vụ TodayView 07/12).
@@ -841,6 +1522,216 @@ internal static class Program
                 {
                     w.Close();
                 }
+            });
+            // T6 (V2-14-5): hàng KPI 4 thẻ + khối nhật ký — giá trị đúng service, không có
+            // "giá trị tồn kho", responsive KPI, Thợ không thấy hàng KPI/khối nhật ký.
+            Check("DashboardView S7 KPI T6: 4 the + gia tri dung + khoi nhat ky + role", () =>
+            {
+                // Thêm 1 vật tư hết hàng để KPI 3 có số chắc chắn (DB dùng chung, số tuyệt đối
+                // đọc từ service chứ không hardcode).
+                AppState.Inventory.AddMaterial("T6-HET", "Vật tư hết T6", "cái", MaterialGroup.Khac, 0, 10, 5);
+                var dash = new DashboardService(db, svc);
+                var expected = dash.GetKpis(null);
+                var v = new DashboardView();
+                v.Refresh();
+                var text = AllText(v);
+                foreach (var label in new[] { "Doanh thu hợp đồng đã ký", "Nhóm Zalo đang hoạt động", "Vật tư dưới định mức", "Tiến độ thi công trung bình", "Nhật ký nhắc gần đây" })
+                    if (!text.Contains(label)) throw new InvalidOperationException($"S7 thieu nhan '{label}' (T6).");
+                if (text.Contains("giá trị tồn kho")) throw new InvalidOperationException("S7 khong duoc hien 'giá trị tồn kho' (quyết 2).");
+                var kpi1 = FindByName<TextBlock>(v, "Kpi1Value") ?? throw new InvalidOperationException("Thieu Kpi1Value.");
+                var expectedMoney = expected.RevenueTotal == 0 ? "0đ" : MoneyFormat.Vnd(expected.RevenueTotal);
+                if (kpi1.Text != expectedMoney) throw new InvalidOperationException($"KPI 1 hien '{kpi1.Text}', can '{expectedMoney}'.");
+                var kpi2 = FindByName<TextBlock>(v, "Kpi2Value") ?? throw new InvalidOperationException("Thieu Kpi2Value.");
+                if (kpi2.Text != expected.ZaloGroupCount.ToString()) throw new InvalidOperationException($"KPI 2 hien {kpi2.Text}, can {expected.ZaloGroupCount}.");
+                var kpi3 = FindByName<TextBlock>(v, "Kpi3Value") ?? throw new InvalidOperationException("Thieu Kpi3Value.");
+                if (kpi3.Text != expected.BelowLevelCount.ToString()) throw new InvalidOperationException($"KPI 3 hien {kpi3.Text}, can {expected.BelowLevelCount}.");
+                var kpi3Sub = FindByName<TextBlock>(v, "Kpi3Sub") ?? throw new InvalidOperationException("Thieu Kpi3Sub.");
+                if (expected.BelowLevelCount > 0)
+                {
+                    if (!kpi3Sub.Text.Contains("mã Hết hàng")) throw new InvalidOperationException("KPI 3 co ma duoi dinh muc phai liet ke 'mã Hết hàng'.");
+                    var redText = (SolidColorBrush)Application.Current.Resources["RedText"];
+                    if (kpi3Sub.Foreground is not SolidColorBrush fg || fg.Color != redText.Color)
+                        throw new InvalidOperationException("Dong duoi KPI 3 co ma duoi dinh muc phai dung chu do #F87171.");
+                }
+                var kpi4 = FindByName<TextBlock>(v, "Kpi4Value") ?? throw new InvalidOperationException("Thieu Kpi4Value.");
+                var expectedP4 = expected.AvgProgress is null ? "—" : $"{expected.AvgProgress}%";
+                if (kpi4.Text != expectedP4) throw new InvalidOperationException($"KPI 4 hien {kpi4.Text}, can {expectedP4}.");
+                // 4 thẻ KPI: style ChartCard, focusable, vòng focus tím, TabIndex 9
+                // (cùng 1 giá trị — thứ tự Tab theo cây, sau nút Tạo việc (8), trước BĐ1 (10)).
+                var chartCard = (Style)v.Resources["ChartCard"];
+                var purpleFocus = Application.Current.Resources["PurpleFocusVisual"];
+                foreach (var name in new[] { "KpiCard1", "KpiCard2", "KpiCard3", "KpiCard4" })
+                {
+                    var card = FindByName<Border>(v, name) ?? throw new InvalidOperationException($"Khong tim thay {name}.");
+                    if (card.Style != chartCard) throw new InvalidOperationException($"{name} khong dung style ChartCard.");
+                    if (!card.Focusable) throw new InvalidOperationException($"{name} khong Focusable (H-2).");
+                    if (card.FocusVisualStyle != purpleFocus) throw new InvalidOperationException($"{name} thieu vong focus tim.");
+                    if (KeyboardNavigation.GetTabIndex(card) != 9) throw new InvalidOperationException($"{name} TabIndex phai la 9.");
+                }
+                // Khối nhật ký: có dòng (T3/T4 đã ghi log trong DB dùng chung) + nút "Mở Zalo Hub →".
+                var logPanel = FindByName<StackPanel>(v, "LogPanel") ?? throw new InvalidOperationException("Thieu LogPanel.");
+                if (logPanel.Children.Count == 0) throw new InvalidOperationException("Khoi nhat ky phai co dong (DB da co log T3/T4).");
+                if (FindButtonByContent(v, "Mở Zalo Hub →") is null) throw new InvalidOperationException("Khoi nhat ky thieu nut 'Mở Zalo Hub →'.");
+                // Dòng nhật ký nhận focus, TabIndex từ 30.
+                var logRows = logPanel.Children.OfType<Border>().Where(b => b.Focusable).ToList();
+                if (logRows.Count == 0) throw new InvalidOperationException("Dong nhat ky phai Focusable.");
+                if (KeyboardNavigation.GetTabIndex(logRows[0]) != 30) throw new InvalidOperationException("Dong nhat ky dau phai TabIndex 30.");
+                // Responsive KPI: 800px → 2 cột × 2 hàng; 1200px → 4 cột × 1 hàng.
+                v.ApplyResponsiveLayout(800);
+                var kpiGrid = FindByName<Grid>(v, "KpiGrid") ?? throw new InvalidOperationException("Thieu KpiGrid.");
+                if (kpiGrid.ColumnDefinitions.Count != 2 || kpiGrid.RowDefinitions.Count != 2) throw new InvalidOperationException("800px: KPI phai 2 cot x 2 hang.");
+                var kpiCard4 = FindByName<Border>(v, "KpiCard4")!;
+                if (Grid.GetRow(kpiCard4) != 1 || Grid.GetColumn(kpiCard4) != 1) throw new InvalidOperationException("800px: KPI 4 phai o hang 2, cot 2.");
+                v.ApplyResponsiveLayout(1200);
+                if (kpiGrid.ColumnDefinitions.Count != 4 || kpiGrid.RowDefinitions.Count != 1) throw new InvalidOperationException("1200px: KPI phai 4 cot x 1 hang.");
+                // Quyền: Thợ không thấy hàng KPI + khối nhật ký; trả lại Quản lý sau khi kiểm.
+                var adminUser = svc.CurrentUser;
+                var tho = svc.AddUser("Thợ test T6", Role.Tho);
+                try
+                {
+                    svc.CurrentUser = tho;
+                    var vTho = new DashboardView();
+                    vTho.Refresh();
+                    if (FindByName<Grid>(vTho, "KpiGrid")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay hang KPI.");
+                    if (FindByName<Border>(vTho, "LogCard")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay khoi nhat ky.");
+                }
+                finally { svc.CurrentUser = adminUser; }
+            });
+            // T6: bấm thẻ KPI drill-down đúng màn; bấm dòng nhật ký mở S16 đúng nhóm.
+            Check("DashboardView S7 KPI T6: drill-down + dong nhat ky mo S16", () =>
+            {
+                var w = new MainWindow();
+                w.Show("Dashboard");
+                w.Show();
+                try
+                {
+                    var view = FindFirst<DashboardView>(w) ?? throw new InvalidOperationException("Khong tim thay DashboardView trong MainWindow.");
+                    var host = FindByName<ContentControl>(w, "MainContent") ?? throw new InvalidOperationException("Khong tim thay MainContent.");
+                    PressMouse(FindByName<Border>(view, "KpiCard1")!, UIElement.MouseLeftButtonUpEvent);
+                    if (host.Content is not ContractsView) throw new InvalidOperationException("Bam KPI 1 phai sang Hop dong.");
+                    w.Show("Dashboard");
+                    view = FindFirst<DashboardView>(w)!;
+                    PressMouse(FindByName<Border>(view, "KpiCard2")!, UIElement.MouseLeftButtonUpEvent);
+                    if (host.Content is not ZaloView) throw new InvalidOperationException("Bam KPI 2 phai sang Zalo Hub.");
+                    w.Show("Dashboard");
+                    view = FindFirst<DashboardView>(w)!;
+                    PressKey(FindByName<Border>(view, "KpiCard3")!, Key.Return);
+                    if (host.Content is not InventoryView) throw new InvalidOperationException("Enter tren KPI 3 phai sang Kho.");
+                    w.Show("Dashboard");
+                    view = FindFirst<DashboardView>(w)!;
+                    PressMouse(FindByName<Border>(view, "KpiCard4")!, UIElement.MouseLeftButtonUpEvent);
+                    if (host.Content is not ProjectOverviewView) throw new InvalidOperationException("Bam KPI 4 phai sang Du an.");
+                    // Dòng nhật ký: bấm dòng đầu → S16 với nhóm đó đang chọn (ChatGroupName).
+                    w.Show("Dashboard");
+                    view = FindFirst<DashboardView>(w)!;
+                    var logPanel = FindByName<StackPanel>(view, "LogPanel")!;
+                    var firstRow = logPanel.Children.OfType<Border>().FirstOrDefault()
+                        ?? throw new InvalidOperationException("Khoi nhat ky khong co dong de bam.");
+                    var firstLog = new DashboardService(db, svc).GetRecentReminderLogs(5)[0];
+                    PressMouse(firstRow, UIElement.MouseLeftButtonUpEvent);
+                    if (host.Content is not ZaloView) throw new InvalidOperationException("Bam dong nhat ky phai sang Zalo Hub.");
+                    var zalo = (ZaloView)host.Content;
+                    var header = FindByName<TextBlock>(zalo, "ChatGroupName") ?? throw new InvalidOperationException("Thieu ChatGroupName trong Zalo Hub.");
+                    if (header.Text != firstLog.GroupName) throw new InvalidOperationException($"Mo S16 tu dong nhat ky phai chon nhom '{firstLog.GroupName}', hien tai: '{header.Text}'.");
+                }
+                finally { w.Close(); }
+            });
+            // T7 (V2-14-6): trạng thái lỗi S16 — DB hỏng thì Hub hiện lỗi thật + nút Thử lại
+            // (giữ tiêu đề màn); sửa DB xong thì Thử lại tải lại được.
+            Check("ZaloView T7: loi tai hien loi that + Thu lai", () =>
+            {
+                var origZalo = AppState.Zalo;
+                var brokenDb = new AppDb(Path.Combine(tmp, "broken-t7.db"));
+                brokenDb.Dispose(); // đóng kết nối: mọi truy vấn sau đó ném lỗi thật
+                try
+                {
+                    AppState.Zalo = new ZaloService(brokenDb, svc);
+                    var v = new ZaloView();
+                    v.Refresh();
+                    var panel = FindByName<StackPanel>(v, "LoadErrorPanel") ?? throw new InvalidOperationException("Thieu LoadErrorPanel.");
+                    if (panel.Visibility != Visibility.Visible) throw new InvalidOperationException("Tai S16 loi phai hien panel loi.");
+                    var errText = FindByName<TextBlock>(v, "LoadErrorText") ?? throw new InvalidOperationException("Thieu LoadErrorText.");
+                    if (string.IsNullOrWhiteSpace(errText.Text)) throw new InvalidOperationException("Panel loi phai hien loi that.");
+                    if (FindByName<Grid>(v, "MainGrid")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tai S16 loi thi noi dung Hub phai an.");
+                    if (!AllText(v).Contains("Zalo Hub")) throw new InvalidOperationException("Tai S16 loi phai giu tieu de man.");
+                    // Thử lại khi DB vẫn hỏng → vẫn lỗi.
+                    var retry = FindButtonByContent(v, "Thử lại") ?? throw new InvalidOperationException("Panel loi thieu nut 'Thử lại'.");
+                    retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (panel.Visibility != Visibility.Visible) throw new InvalidOperationException("Thu lai khi DB van hong phai van hien loi.");
+                    // Sửa DB xong → Thử lại tải lại được.
+                    AppState.Zalo = origZalo;
+                    retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (panel.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Sua DB xong, Thu lai phai tai lai duoc.");
+                    if (FindByName<Grid>(v, "MainGrid")!.Visibility != Visibility.Visible) throw new InvalidOperationException("Sua DB xong, noi dung Hub phai hien lai.");
+                }
+                finally { AppState.Zalo = origZalo; }
+            });
+            // T7: S7 tải KPI lỗi → thẻ lỗi KPI + Thử lại; sửa DB xong thì view mới tải lại được.
+            Check("DashboardView S7 KPI T7: loi tai KPI hien the loi + Thu lai", () =>
+            {
+                var origDb = AppState.Db;
+                var brokenDb = new AppDb(Path.Combine(tmp, "broken-t7-dash.db"));
+                brokenDb.Dispose();
+                try
+                {
+                    AppState.Db = brokenDb;
+                    var v = new DashboardView();
+                    v.Refresh();
+                    var errCard = FindByName<Border>(v, "KpiErrorCard") ?? throw new InvalidOperationException("Thieu KpiErrorCard.");
+                    if (errCard.Visibility != Visibility.Visible) throw new InvalidOperationException("Tai KPI loi phai hien the loi KPI.");
+                    var errText = FindByName<TextBlock>(v, "KpiErrorText") ?? throw new InvalidOperationException("Thieu KpiErrorText.");
+                    if (string.IsNullOrWhiteSpace(errText.Text)) throw new InvalidOperationException("The loi KPI phai hien loi that.");
+                    if (FindByName<Grid>(v, "KpiGrid")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tai KPI loi thi hang KPI phai an.");
+                    var logErr = FindByName<TextBlock>(v, "LogError") ?? throw new InvalidOperationException("Thieu LogError.");
+                    if (logErr.Visibility != Visibility.Visible) throw new InvalidOperationException("Tai KPI loi thi khoi nhat ky phai bao loi.");
+                    // Thử lại khi DB vẫn hỏng → vẫn lỗi (không crash).
+                    var retry = FindByName<Button>(v, "KpiRetryButton") ?? throw new InvalidOperationException("The loi KPI thieu nut 'Thử lại'.");
+                    retry.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    if (errCard.Visibility != Visibility.Visible) throw new InvalidOperationException("Thu lai khi DB van hong phai van hien the loi.");
+                    // Sửa DB xong → view mới (service gắn DB lúc tạo) tải lại được.
+                    AppState.Db = origDb;
+                    var v2 = new DashboardView();
+                    v2.Refresh();
+                    if (FindByName<Border>(v2, "KpiErrorCard")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Sua DB xong, the loi KPI phai an.");
+                    if (FindByName<Grid>(v2, "KpiGrid")!.Visibility != Visibility.Visible) throw new InvalidOperationException("Sua DB xong, hang KPI phai hien lai.");
+                }
+                finally { AppState.Db = origDb; }
+            });
+            // T7: nhóm chưa có tin nhắn → hiện đúng chữ trạng thái trống (không nút).
+            Check("ZaloView T7: nhom chua co tin hien dung chu trong", () =>
+            {
+                var p = svc.ListProjects()[0];
+                var g = AppState.Zalo.CreateGroup(p.Id, "[CT-2026] Nhóm trống T7", "Khách T", "0900000007");
+                using (var cmd = db.Conn.CreateCommand())
+                {
+                    cmd.CommandText = "DELETE FROM ZaloMessages WHERE GroupId = $g;";
+                    cmd.Parameters.AddWithValue("$g", g.Id);
+                    cmd.ExecuteNonQuery();
+                }
+                var v = new ZaloView();
+                v.Refresh(g.Id);
+                if (!AllText(v).Contains("Chưa có tin nhắn — soạn tin nhắn đầu tiên hoặc bấm 1 mẫu nhắc."))
+                    throw new InvalidOperationException("Nhom chua co tin phai hien dung chu trong.");
+            });
+            // T7: Thợ không thấy mục Báo giá/Hợp đồng/Zalo Hub trong sidebar.
+            Check("MainWindow T7: Tho khong thay NavQuotes/NavContracts/NavZaloHub", () =>
+            {
+                var adminUser = svc.CurrentUser;
+                var tho = svc.ListUsers().FirstOrDefault(u => u.Role == Role.Tho)
+                    ?? svc.AddUser("Thợ test T7", Role.Tho);
+                try
+                {
+                    svc.CurrentUser = tho;
+                    var w = new MainWindow();
+                    try
+                    {
+                        if (FindByName<Button>(w, "NavQuotes")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Bao gia.");
+                        if (FindByName<Button>(w, "NavContracts")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Hop dong.");
+                        if (FindByName<Button>(w, "NavZaloHub")!.Visibility != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Zalo Hub.");
+                    }
+                    finally { w.Close(); }
+                }
+                finally { svc.CurrentUser = adminUser; }
             });
             _ = upcoming; // đã dùng để kiểm TodayFor ở trên (upc.Count == 2).
         }

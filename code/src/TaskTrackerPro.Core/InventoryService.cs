@@ -450,10 +450,12 @@ public sealed class InventoryService
     /// <summary>Tạo 1 phiếu trong 1 transaction có sẵn (dùng khi tạo dự án từ báo giá V2:
     /// phiếu xuất tự sinh phải commit hoặc rollback cùng dự án + việc).
     /// Kiểm tra tồn TRONG transaction (cùng kết nối) rồi mới ghi — không cho lưu phiếu âm tồn.
-    /// Ghi AuditLog trong cùng transaction. Không commit — caller commit. Trả về Id phiếu.</summary>
+    /// Ghi AuditLog trong cùng transaction. Không commit — caller commit. Trả về Id phiếu.
+    /// V2-14-1: quoteId = báo giá sinh ra phiếu (phiếu XK tự sinh từ V2-4 / máy tính BOM);
+    /// phiếu nhập tay / xuất tay để null.</summary>
     internal long CreateSlipTx(SlipType type, long materialId, double quantity, DateOnly slipDate,
         long? taskId, long? receiverId, string supplier, double? unitPrice, string note,
-        WorkTask? task, SqliteTransaction tx)
+        WorkTask? task, SqliteTransaction tx, long? quoteId = null)
     {
         var m = GetMaterial(materialId) ?? throw new RuleException("Vật tư không tồn tại.");
         double stock;
@@ -474,8 +476,8 @@ public sealed class InventoryService
             ins.Transaction = tx;
             ins.CommandText = """
                 INSERT INTO StockSlips (Code, Type, MaterialId, Quantity, SlipDate, TaskId, ReceiverId,
-                    Supplier, UnitPrice, Note, CreatedById, CreatedAtUtc)
-                VALUES ($c, $t, $m, $q, $d, $task, $recv, $sup, $price, $n, $by, $at);
+                    Supplier, UnitPrice, Note, CreatedById, CreatedAtUtc, QuoteId)
+                VALUES ($c, $t, $m, $q, $d, $task, $recv, $sup, $price, $n, $by, $at, $qid);
                 SELECT last_insert_rowid();
                 """;
             ins.Parameters.AddWithValue("$c", code);
@@ -490,6 +492,7 @@ public sealed class InventoryService
             ins.Parameters.AddWithValue("$n", note.Trim());
             ins.Parameters.AddWithValue("$by", _svc.CurrentUser.Id);
             ins.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
+            ins.Parameters.AddWithValue("$qid", (object?)quoteId ?? DBNull.Value);
             id = (long)ins.ExecuteScalar()!;
         }
         var detail = $"{code}: {FormatQty(quantity)} {m.Unit} {m.Name}" +

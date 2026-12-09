@@ -80,7 +80,87 @@
     <!-- Lưới 6 thẻ 2 cột × 3 hàng, mỗi thẻ cao ~260px, bo 8px, lề trong 16px, cách nhau 16px.
          Dưới ~900px chuyển 1 cột × 6 hàng (ApplyResponsiveLayout trong .cs). -->
     <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto">
-      <Grid x:Name="ChartGrid">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Hàng KPI 4 thẻ (V2-14-5, T6): chỉ Quản lý/Admin thấy, trên cùng S7, trước lưới 6 biểu đồ.
+             Mỗi thẻ cao ~110px, cùng style ChartCard; bấm thẻ (chuột/Enter) drill-down.
+             Dưới ~900px chuyển 2 cột × 2 hàng (ApplyResponsiveLayout trong .cs). -->
+        <Grid x:Name="KpiGrid">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="110"/>
+            <RowDefinition Height="110"/>
+          </Grid.RowDefinitions>
+
+          <!-- KPI 1: Doanh thu hợp đồng đã ký -->
+          <Border x:Name="KpiCard1" Grid.Column="0" Style="{StaticResource ChartCard}"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
+                  MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
+            <StackPanel>
+              <TextBlock Text="Doanh thu hợp đồng đã ký" FontSize="13" Foreground="{StaticResource TextSub}"/>
+              <TextBlock x:Name="Kpi1Value" Text="0đ" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextMain}" Margin="0,4,0,2"/>
+              <TextBlock x:Name="Kpi1Sub" Text="Chưa có hợp đồng đã ký" FontSize="13" Foreground="{StaticResource TextSub}"/>
+            </StackPanel>
+          </Border>
+
+          <!-- KPI 2: Nhóm Zalo đang hoạt động -->
+          <Border x:Name="KpiCard2" Grid.Column="1" Style="{StaticResource ChartCard}"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
+                  MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
+            <StackPanel>
+              <TextBlock Text="Nhóm Zalo đang hoạt động" FontSize="13" Foreground="{StaticResource TextSub}"/>
+              <TextBlock x:Name="Kpi2Value" Text="0" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextMain}" Margin="0,4,0,2"/>
+              <TextBlock x:Name="Kpi2Sub" Text="Chưa có nhóm Zalo" FontSize="13" Foreground="{StaticResource TextSub}"/>
+            </StackPanel>
+          </Border>
+
+          <!-- KPI 3: Vật tư dưới định mức -->
+          <Border x:Name="KpiCard3" Grid.Column="2" Style="{StaticResource ChartCard}"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
+                  MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
+            <StackPanel>
+              <TextBlock Text="Vật tư dưới định mức" FontSize="13" Foreground="{StaticResource TextSub}"/>
+              <TextBlock x:Name="Kpi3Value" Text="0" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextMain}" Margin="0,4,0,2"/>
+              <TextBlock x:Name="Kpi3Sub" Text="✓ Tồn kho an toàn" FontSize="13" Foreground="{StaticResource TextSub}"/>
+            </StackPanel>
+          </Border>
+
+          <!-- KPI 4: Tiến độ thi công trung bình -->
+          <Border x:Name="KpiCard4" Grid.Column="3" Style="{StaticResource ChartCard}"
+                  Focusable="True" FocusVisualStyle="{StaticResource PurpleFocusVisual}" nav:KeyboardNavigation.TabIndex="9"
+                  KeyDown="Card_KeyDown" MouseLeftButtonDown="Card_MouseDown"
+                  MouseLeftButtonUp="KpiCard_MouseUp" MouseLeave="Card_MouseLeave">
+            <StackPanel>
+              <TextBlock Text="Tiến độ thi công trung bình" FontSize="13" Foreground="{StaticResource TextSub}"/>
+              <TextBlock x:Name="Kpi4Value" Text="—" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextMain}" Margin="0,4,0,2"/>
+              <TextBlock x:Name="Kpi4Sub" Text="Chưa có dự án" FontSize="13" Foreground="{StaticResource TextSub}"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- T7: trạng thái lỗi tải KPI/nhật ký (chuẩn nhà: giữ tiêu đề, hiện lỗi thật,
+             nút "Thử lại" tải lại cả màn). Hiện thay hàng KPI khi tải KPI lỗi. -->
+        <Border x:Name="KpiErrorCard" Grid.Row="0" Style="{StaticResource ChartCard}" Visibility="Collapsed">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="KpiErrorText" FontSize="14" Foreground="{StaticResource TextSub}" TextWrapping="Wrap"/>
+            <Button x:Name="KpiRetryButton" Content="Thử lại" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="KpiRetry_Click"/>
+          </StackPanel>
+        </Border>
+
+        <Grid x:Name="ChartGrid" Grid.Row="1">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
           <ColumnDefinition Width="*"/>
@@ -245,6 +325,22 @@
           </Grid>
         </Border>
 
+        </Grid>
+
+        <!-- Khối "Nhật ký nhắc gần đây" (V2-14-5, T6): cuối S7, sau lưới 6 biểu đồ,
+             rộng toàn bộ, trong cùng ScrollViewer. Chỉ Quản lý/Admin thấy.
+             5 dòng ReminderLog mới nhất toàn app; bấm dòng mở S16 với nhóm đó đang chọn. -->
+        <Border x:Name="LogCard" Grid.Row="2" Style="{StaticResource ChartCard}">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="Nhật ký nhắc gần đây" FontSize="16" FontWeight="Bold"/>
+              <Button Content="Mở Zalo Hub →" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Click="OpenZaloHub_Click"/>
+            </DockPanel>
+            <StackPanel x:Name="LogPanel" Margin="0,8,0,0"/>
+            <TextBlock x:Name="LogError" FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="LogEmpty" Text="Chưa có nhắc việc nào — bấm 1 mẫu nhắc trong Zalo Hub để soạn tin đầu tiên." FontSize="13" Foreground="{StaticResource TextSub}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+          </StackPanel>
+        </Border>
       </Grid>
     </ScrollViewer>
   </Grid>

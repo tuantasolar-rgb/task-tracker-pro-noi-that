@@ -44,6 +44,33 @@ public sealed class WaitingTask { public long TaskId { get; set; } public string
 public sealed class ProjectProgress { public long ProjectId { get; set; } public string ProjectName { get; set; } = ""; public int Percent { get; set; } public int OverdueCount { get; set; } }
 public sealed class MaterialShortageRow { public string Name { get; set; } = ""; public int Count { get; set; } public long TaskId { get; set; } }
 
+/// <summary>V2-14-5 (T6): 4 KPI trên cùng S7. KPI 1/2/4 theo bộ lọc Dự án;
+/// KPI 3 (tồn kho toàn xưởng) bỏ qua lọc. Chỉ Quản lý thấy hàng KPI (view tự ẩn).</summary>
+public sealed class KpiData
+{
+    public long RevenueTotal { get; set; }       // Σ TotalValue (DaKy/HoanTatThanhToan)
+    public int ActiveContracts { get; set; }     // số hợp đồng DaKy
+    public int ZaloGroupCount { get; set; }
+    public int OutOfStock { get; set; }          // Hết hàng
+    public int Critical { get; set; }            // Nguy cấp
+    public int Low { get; set; }                 // Tồn thấp
+    public int BelowLevelCount => OutOfStock + Critical + Low;
+    public int? AvgProgress { get; set; }        // null = không có dự án nào có việc
+    public int OverdueCount { get; set; }
+}
+
+/// <summary>V2-14-5 (T6): 1 dòng trong khối "Nhật ký nhắc gần đây" của S7.</summary>
+public sealed class ReminderLogRow
+{
+    public long GroupId { get; set; }
+    public string GroupName { get; set; } = "";
+    public long MessageId { get; set; }
+    public ReminderLogKind Kind { get; set; }
+    public string Summary { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+    public ZaloMessageState MessageState { get; set; } = ZaloMessageState.Draft;
+}
+
 public sealed class DashboardData
 {
     public DateTime ComputedAtUtc { get; set; }
@@ -71,6 +98,116 @@ public sealed class DashboardService
     {
         _db = db;
         _svc = svc;
+    }
+
+    /// <summary>V2-14-5 (T6): 4 KPI. KPI 1 qua Contracts JOIN Quotes (dự án = Quote.ProjectId);
+    /// KPI 2 đếm ZaloGroups; KPI 3 quét toàn bộ Materials với đúng quy tắc S8
+    /// (InventoryService.StatusOf); KPI 4 trung bình % tiến độ theo dự án.
+    /// % tiến độ của 1 dự án = đúng công thức BĐ5 (việc xong/tổng việc không tính Hủy) —
+    /// KHÔNG phải trung bình % checklist: BĐ5 và GetProjectStats đều dùng công thức này,
+    /// KPI 4 phải khớp đúng số BĐ5 đang hiện ngay dưới nó (spec ghi "% checklist như BĐ5"
+    /// là cách nói của đội Thiết kế về "số tiến độ của BĐ5"; quyết này cần Giám đốc xác nhận).</summary>
+    public KpiData GetKpis(long? projectId)
+    {
+        var k = new KpiData();
+
+        // KPI 1: doanh thu hợp đồng đã ký (DaKy/HoanTatThanhToan).
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                SELECT c.TotalValue, c.Status FROM Contracts c
+                LEFT JOIN Quotes q ON q.Id = c.QuoteId
+                WHERE c.Status IN (1, 2) AND ($p IS NULL OR q.ProjectId = $p);
+                """;
+            cmd.Parameters.AddWithValue("$p", projectId is null ? DBNull.Value : projectId.Value);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                k.RevenueTotal += r.GetInt64(0);
+                if ((ContractStatus)r.GetInt32(1) == ContractStatus.DaKy) k.ActiveContracts++;
+            }
+        }
+
+        // KPI 2: nhóm Zalo đã tạo.
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = "SELECT COUNT(*) FROM ZaloGroups WHERE ($p IS NULL OR ProjectId = $p);";
+            cmd.Parameters.AddWithValue("$p", projectId is null ? DBNull.Value : projectId.Value);
+            k.ZaloGroupCount = (int)(long)cmd.ExecuteScalar()!;
+        }
+
+        // KPI 3: vật tư dưới định mức — toàn xưởng, bỏ qua lọc dự án.
+        using (var cmd = _db.Conn.CreateCommand())
+        {
+            cmd.CommandText = """
+                SELECT m.OpeningStock + COALESCE(
+                    (SELECT SUM(CASE WHEN s.Type = 0 THEN s.Quantity ELSE -s.Quantity END)
+                     FROM StockSlips s WHERE s.MaterialId = m.Id), 0),
+                    m.WarnLevel, m.CriticalLevel
+                FROM Materials m;
+                """;
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                var stock = Convert.ToDouble(r.GetValue(0));
+                switch (InventoryService.StatusOf(stock, r.GetDouble(1), r.GetDouble(2)))
+                {
+                    case StockStatus.HetHang: k.OutOfStock++; break;
+                    case StockStatus.NguyCap: k.Critical++; break;
+                    case StockStatus.TonThap: k.Low++; break;
+                }
+            }
+        }
+
+        // KPI 4: trung bình % tiến độ theo dự án + số việc quá hạn (cùng quy tắc BĐ5/BĐ2:
+        // quá hạn = việc còn mở có hạn < ngày UTC hôm nay; chỉ dự án có việc mới tính).
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var tasks = ListAll(new TaskFilter { ProjectId = projectId, PageSize = 200 });
+        var percents = new List<int>();
+        foreach (var g in tasks.GroupBy(t => t.ProjectId))
+        {
+            var list = g.ToList();
+            var denom = list.Count(t => t.Status != WorkTaskStatus.Huy);
+            var done = list.Count(t => t.Status == WorkTaskStatus.HoanThanh);
+            percents.Add(denom == 0 ? 0 : (int)Math.Round(100.0 * done / denom));
+            k.OverdueCount += list.Count(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)
+                && t.DueDate < today);
+        }
+        k.AvgProgress = percents.Count == 0 ? null : (int)Math.Round(percents.Average());
+
+        return k;
+    }
+
+    /// <summary>V2-14-5 (T6): N dòng ReminderLog mới nhất toàn app (không theo bộ lọc S7),
+    /// kèm tên nhóm + trạng thái tin nhắn trỏ tới. LEFT JOIN tin nhắn: tin đã xóa (không có
+    /// đường xóa trong V2-14) thì mặc định Đã soạn.</summary>
+    public List<ReminderLogRow> GetRecentReminderLogs(int count)
+    {
+        var rows = new List<ReminderLogRow>();
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT l.GroupId, g.Name, l.MessageId, l.Kind, l.Summary, l.CreatedAtUtc, m.State
+            FROM ReminderLog l
+            JOIN ZaloGroups g ON g.Id = l.GroupId
+            LEFT JOIN ZaloMessages m ON m.Id = l.MessageId
+            ORDER BY l.Id DESC LIMIT $n;
+            """;
+        cmd.Parameters.AddWithValue("$n", count);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            rows.Add(new ReminderLogRow
+            {
+                GroupId = r.GetInt64(0),
+                GroupName = r.GetString(1),
+                MessageId = r.IsDBNull(2) ? 0 : r.GetInt64(2),
+                Kind = (ReminderLogKind)r.GetInt32(3),
+                Summary = r.GetString(4),
+                CreatedAtUtc = DateTime.Parse(r.GetString(5)),
+                MessageState = r.IsDBNull(6) ? ZaloMessageState.Draft : (ZaloMessageState)r.GetInt32(6),
+            });
+        }
+        return rows;
     }
 
     public DashboardData GetDashboard(DashboardFilter filter, User? viewerOverride = null)

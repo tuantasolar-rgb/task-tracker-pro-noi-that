@@ -1,4 +1,4 @@
-# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.0.2
+# Task Tracker Pro Nội thất — Hướng dẫn cài đặt v2.1.0
 
 > **Bản này build sẵn bằng GitHub Actions + Inno Setup.** Bộ cài chứa app +
 > runtime .NET 8 đóng gói kèm. Cài offline được, không cần mạng, không cài
@@ -12,7 +12,7 @@
 
 ## Cài đặt
 
-1. Chạy `CaiDat-TaskTrackerPro-v2.0.2.exe`.
+1. Chạy `CaiDat-TaskTrackerPro-v2.1.0.exe`.
 2. Wizard: Welcome → chọn thư mục đích (mặc định `%USERPROFILE%\TaskTrackerPro`,
    đổi được) → chọn có tạo icon Desktop không → Ready → Installing (hiện tiến
    độ + tên từng bước) → Finish.
@@ -121,6 +121,36 @@ phục bản cũ.
 - Màn Việc hôm nay: chip trạng thái của thẻ việc nằm ở mép phải.
 - Màn Kho (S8): tìm vật tư không cần gõ dấu (gõ GIẢM vẫn tìm thấy "giảm chấn").
 
+## Zalo Hub + Tính nhanh vật tư (mới ở v2.1.0)
+
+- Màn Zalo Hub (S16) ở sidebar (sau "Hợp đồng", trước "Cài đặt"), chỉ Quản lý
+  thấy: 3 cột — trái là danh sách nhóm Zalo theo công trình, giữa là khung
+  chat, phải là thành viên nhóm + khối mẫu nhắc. Bấm "+ Tạo nhóm Zalo" để tạo
+  nhóm cho 1 công trình: tên nhóm tự điền theo dạng `[CT-năm] tên công trình`,
+  tên + số điện thoại khách tự điền từ báo giá mới nhất của công trình đó.
+- **App chỉ soạn tin sẵn, không gửi gì:** tin soạn xong nằm trong khung chat
+  của nhóm — bấm "Sao chép" rồi tự gửi bằng Zalo trên điện thoại; xong bấm
+  "Đánh dấu đã gửi" để ghi lại trạng thái. Không có nút "Gửi" nào trong app.
+- Khối "Mẫu Nhắc việc Nhanh (1 chạm)": 3 mẫu nhắc có sẵn (nhắc lịch đo đạc
+  & chốt 3D, báo xuất xưởng & giao hàng, nhắc thanh toán theo tiến độ) — bấm
+  1 lần là soạn ngay tin vào khung chat; bấm "Quản lý mẫu..." để sửa/thêm/
+  xóa mẫu hoặc khôi phục lại 3 mẫu mặc định. Số đợt/số tiền trong mẫu là chữ
+  mặc định — kiểm tra lại nội dung trước khi gửi.
+- Nút "Quét & Nhắc Việc Quá Hạn" ở thanh trên Hub: quét các việc chưa xong
+  đã quá hạn, soạn nháp nhắc vào đúng nhóm Zalo của công trình đó (chỉ nhóm
+  nào đang bật "Đưa nhóm vào Quét & Nhắc" mới được quét). Nút "Soạn Báo Cáo
+  Tiến Độ": soạn báo cáo % hoàn thành của tối đa 10 việc theo đúng thứ tự
+  5 bước (Đo đạc → Sản xuất → Vận chuyển → Lắp đặt → Nghiệm thu).
+- Màn Định mức vật tư (S13): khối "Tính nhanh vật tư" — nhập % hao hụt
+  chung để ước tính nhu cầu vật tư ngay (để trống = dùng % hao hụt đã lưu
+  từng dòng); bấm "Tạo phiếu XK" để tạo phiếu xuất kho theo định mức đã lưu,
+  phiếu tạo lần 2 không xuất trùng số đã xuất đủ.
+- Màn Dashboard (S7): thêm hàng KPI 4 thẻ trên cùng (doanh thu hợp đồng đã
+  ký, nhóm Zalo đang hoạt động, vật tư dưới định mức, tiến độ thi công trung
+  bình — bấm 1 thẻ để xuống xem màn chi tiết) và khối "Nhật ký nhắc gần đây"
+  ở cuối màn (5 dòng nhắc mới nhất, bấm 1 dòng để mở đúng nhóm Zalo đó).
+- Tổng số màn hình: 17 (S0–S16).
+
 ## Web cho thợ trên điện thoại
 
 - App tự mở Web thợ ở `http://localhost:8080/` trên máy tính.
@@ -136,7 +166,7 @@ phục bản cũ.
 - Gỡ cài đặt **giữ lại dữ liệu** ở `%LocalAppData%\TaskTrackerPro`. Muốn xóa
   cả dữ liệu thì xóa tay thư mục đó sau khi gỡ.
 
-## Giới hạn đã biết (v2.0.2)
+## Giới hạn đã biết (v2.1.0)
 
 1. **F3 — POST không Content-Length vẫn trả 411:** đây là hành vi của chính
    HttpListener (nền tảng .NET), không sửa được ở tầng server — đã kiểm chứng bằng
@@ -147,7 +177,7 @@ phục bản cũ.
 2. **Chưa duyệt được nghiệm thu trên Web:** giám sát muốn duyệt phải dùng app desktop (O5, chờ chốt).
 3. **Giám sát tự duyệt được việc của chính mình** (O1, chờ chốt); **thợ kéo-thả Kanban sẽ báo lỗi**
    vì chỉ người giao/quản lý mới được đổi giai đoạn (O2, chờ chốt).
-4. **Chưa kiểm chứng trên Windows thật:** toàn bộ giao diện WPF 16 màn bằng mắt, in/PDF,
+4. **Chưa kiểm chứng trên Windows thật:** toàn bộ giao diện WPF 17 màn bằng mắt, in/PDF,
    chọn + nén ảnh, khôi phục sao lưu đầu-cuối, shortcut thật, gỡ cài đặt thật — nhờ
    Chủ tịch cài thử và báo lại hành vi thực tế.
 

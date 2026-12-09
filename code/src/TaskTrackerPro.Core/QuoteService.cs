@@ -983,8 +983,9 @@ public sealed class QuoteService
                 var task = groupTasks[taskId];
                 if (stock >= required)
                 {
+                    // V2-14-1: phiếu XK tự sinh từ V2-4 ghi QuoteId của báo giá.
                     _inv.CreateSlipTx(SlipType.Xuat, materialId, required, today, taskId,
-                        _svc.CurrentUser.Id, "", null, $"Tự sinh từ báo giá {q.Code}", task, tx);
+                        _svc.CurrentUser.Id, "", null, $"Tự sinh từ báo giá {q.Code}", task, tx, q.Id);
                     slipCount++;
                 }
                 else

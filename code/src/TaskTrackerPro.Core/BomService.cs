@@ -118,15 +118,186 @@ public sealed class BomService
     }
 
     /// <summary>Gom theo mã vật tư: tổng định mức cần cho cả báo giá (để tự sinh phiếu XK / Cần mua).</summary>
-    public List<(long MaterialId, double TotalRequired)> AggregateRequired(long quoteId)
+    public List<(long MaterialId, double TotalRequired)> AggregateRequired(long quoteId) =>
+        AggregateRequired(quoteId, null);
+
+    /// <summary>V2-14-4: gom theo mã vật tư với % hao hụt đang dùng — commonWastePercent
+    /// có giá trị thì áp cho TẤT CẢ dòng, để trống thì dùng % đã lưu từng dòng.</summary>
+    public List<(long MaterialId, double TotalRequired)> AggregateRequired(long quoteId, double? commonWastePercent)
     {
         var byMaterial = new Dictionary<long, double>();
         foreach (var l in ListBomLines(quoteId))
         {
+            var norm = commonWastePercent.HasValue
+                ? l.NetQty * (1 + commonWastePercent.Value / 100.0)
+                : l.NormQty;
             byMaterial.TryGetValue(l.MaterialId, out var cur);
-            byMaterial[l.MaterialId] = cur + l.NormQty;
+            byMaterial[l.MaterialId] = cur + norm;
         }
         return byMaterial.OrderBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value)).ToList();
+    }
+
+    /// <summary>V2-14-4: bảng xem trước của khối "Tính nhanh" — định mức ước tính theo
+    /// % hao hụt đang dùng + tồn kho + số còn thiếu. Chỉ ước tính, không ghi DB.</summary>
+    public List<(Material Material, double Estimated, double Stock, double Shortfall)> PreviewEstimate(long quoteId, double? commonWastePercent)
+    {
+        if (commonWastePercent is not null && (commonWastePercent < 0 || commonWastePercent > 100))
+            throw new RuleException("% hao hụt chung phải từ 0 đến 100.");
+        var list = new List<(Material, double, double, double)>();
+        foreach (var (materialId, required) in AggregateRequired(quoteId, commonWastePercent))
+        {
+            var mat = _inv.GetMaterial(materialId);
+            if (mat is null) continue;
+            var stock = _inv.CurrentStock(materialId);
+            list.Add((mat, required, stock, Math.Max(0, required - stock)));
+        }
+        return list;
+    }
+
+    /// <summary>V2-14-4: Σ số lượng phiếu XK đã tạo từ báo giá này (StockSlips.QuoteId).</summary>
+    public double AlreadyIssued(long quoteId, long materialId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT COALESCE(SUM(Quantity), 0) FROM StockSlips WHERE Type = 1 AND QuoteId = $q AND MaterialId = $m;";
+        cmd.Parameters.AddWithValue("$q", quoteId);
+        cmd.Parameters.AddWithValue("$m", materialId);
+        return Convert.ToDouble(cmd.ExecuteScalar());
+    }
+
+    /// <summary>V2-14-4: 1 dòng trong kế hoạch tạo phiếu — vật tư + nhu cầu còn lại
+    /// + tồn + việc gắn + có thiếu hay không (để hộp xác nhận liệt kê trước khi tạo).</summary>
+    public sealed record QuickCalcPlanItem(Material Material, double Remaining, double Stock, long TaskId, WorkTask Task, bool Shortage);
+
+    /// <summary>V2-14-4: kế hoạch tạo phiếu từ ước tính hiện tại — chỉ vật tư còn
+    /// nhu cầu lại > 0 (đã xuất đủ thì bỏ qua, hiện "Đã xuất đủ" trong bảng xem trước).
+    /// Nhu cầu còn lại = tổng định mức theo % đang dùng − Σ phiếu XK đã tạo từ báo giá này.</summary>
+    public List<QuickCalcPlanItem> PlanSlips(long quoteId, double? commonWastePercent)
+    {
+        var quote = GetQuote(quoteId) ?? throw new RuleException("Báo giá không tồn tại.");
+        if (quote.ProjectId is null)
+            throw new RuleException("Báo giá chưa tạo dự án — bấm 'Tạo dự án' ở S11/S12 trước (mục V2-4), rồi mới tạo phiếu xuất kho cho các việc của dự án.");
+        var plan = new List<QuickCalcPlanItem>();
+        foreach (var (mat, estimated, stock, _) in PreviewEstimate(quoteId, commonWastePercent))
+        {
+            var remaining = estimated - AlreadyIssued(quoteId, mat.Id);
+            if (remaining <= 0) continue;
+            var firstLine = ListBomLines(quoteId).FirstOrDefault(l => l.MaterialId == mat.Id);
+            var task = FindTaskForBomLine(quote, firstLine);
+            plan.Add(new QuickCalcPlanItem(mat, remaining, stock, task.Id, task, stock < remaining));
+        }
+        return plan;
+    }
+
+    /// <summary>Việc gắn phiếu/đề xuất của 1 dòng BOM: việc của nhóm chứa dòng BOM đó.
+    /// Nhóm → việc bằng tên việc (V2-4 tạo việc với tên = tên nhóm); không khớp tên thì
+    /// lấy việc đầu tiên của dự án (cùng dự phòng như V2-4).</summary>
+    private WorkTask FindTaskForBomLine(Quote quote, BomLine? firstLine)
+    {
+        var projectId = quote.ProjectId!.Value;
+        if (firstLine is not null)
+        {
+            string? groupName = null;
+            using (var cmd = _db.Conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT Name FROM QuoteGroups WHERE Id=$g;";
+                cmd.Parameters.AddWithValue("$g", GetItemGroupId(firstLine.QuoteItemId));
+                groupName = cmd.ExecuteScalar() as string;
+            }
+            if (groupName is not null)
+            {
+                using var cmd = _db.Conn.CreateCommand();
+                cmd.CommandText = "SELECT Id FROM Tasks WHERE ProjectId=$p AND Title=$n ORDER BY Id LIMIT 1;";
+                cmd.Parameters.AddWithValue("$p", projectId);
+                cmd.Parameters.AddWithValue("$n", groupName);
+                var v = cmd.ExecuteScalar();
+                if (v is long taskId) return _svc.GetTask(taskId)!;
+            }
+        }
+        using var first = _db.Conn.CreateCommand();
+        first.CommandText = "SELECT Id FROM Tasks WHERE ProjectId=$p ORDER BY Id LIMIT 1;";
+        first.Parameters.AddWithValue("$p", projectId);
+        var firstId = first.ExecuteScalar();
+        return firstId is long id ? _svc.GetTask(id)!
+            : throw new RuleException("Dự án chưa có việc nào — tạo việc cho dự án trước.");
+    }
+
+    /// <summary>V2-14-4: tạo phiếu XK từ máy tính BOM — 1 transaction.
+    /// (a) Nếu có % hao hụt chung thì ghi % đó vào mọi dòng BOM của báo giá.
+    /// (b) Tồn đủ nhu cầu còn lại → tạo phiếu XK (ghi QuoteId, ghi chú "Tự sinh từ báo giá {mã}");
+    ///     tồn thiếu → đề xuất Thiếu với TỔNG nhu cầu còn lại (cập nhật nếu đã có, không tạo dòng mới).
+    /// (c) Ghi audit "tạo phiếu XK từ máy tính BOM". Không xuất vượt tồn (CreateSlipTx kiểm lại trong transaction).</summary>
+    public (int SlipsCreated, int ShortageMaterials) CreateSlipsFromEstimate(long quoteId, double? commonWastePercent)
+    {
+        RequireManager();
+        var quote = GetQuote(quoteId) ?? throw new RuleException("Báo giá không tồn tại.");
+        var plan = PlanSlips(quoteId, commonWastePercent);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        using var tx = _db.Conn.BeginTransaction();
+        try
+        {
+            if (commonWastePercent.HasValue)
+            {
+                using var upd = _db.Conn.CreateCommand();
+                upd.Transaction = tx;
+                upd.CommandText = "UPDATE BomLines SET WastePercent=$wp WHERE QuoteId=$q;";
+                upd.Parameters.AddWithValue("$wp", commonWastePercent.Value);
+                upd.Parameters.AddWithValue("$q", quoteId);
+                upd.ExecuteNonQuery();
+            }
+            var slips = 0;
+            var shortage = 0;
+            foreach (var item in plan)
+            {
+                if (item.Stock >= item.Remaining)
+                {
+                    _inv.CreateSlipTx(SlipType.Xuat, item.Material.Id, item.Remaining, today, item.TaskId,
+                        _svc.CurrentUser.Id, "", null, $"Tự sinh từ báo giá {quote.Code}", item.Task, tx, quoteId);
+                    slips++;
+                }
+                else
+                {
+                    UpsertShortageTx(tx, item.TaskId, item.Material, item.Remaining);
+                    shortage++;
+                }
+            }
+            _svc.AuditTx(tx, null, "tạo phiếu XK từ máy tính BOM",
+                $"{quote.Code} — {slips} phiếu XK, {shortage} vật tư thiếu vào Cần mua");
+            tx.Commit();
+            return (slips, shortage);
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>V2-14-4: đề xuất Thiếu ghi TỔNG nhu cầu còn lại (không phải số còn thiếu —
+    /// Cần mua ở S8 tự tính số còn thiếu = tổng cần − tồn). Đã có đề xuất Thiếu cùng
+    /// việc + vật tư thì cập nhật số lượng, không tạo dòng mới (MaterialRequests không
+    /// lưu QuoteId nên khóa là việc + tên vật tư).</summary>
+    private void UpsertShortageTx(SqliteTransaction tx, long taskId, Material mat, double totalNeeded)
+    {
+        using var find = _db.Conn.CreateCommand();
+        find.Transaction = tx;
+        find.CommandText = "SELECT Id FROM MaterialRequests WHERE TaskId=$t AND Name=$n AND Status=3 ORDER BY Id DESC LIMIT 1;";
+        find.Parameters.AddWithValue("$t", taskId);
+        find.Parameters.AddWithValue("$n", mat.Name);
+        var existing = find.ExecuteScalar();
+        if (existing is long id)
+        {
+            using var upd = _db.Conn.CreateCommand();
+            upd.Transaction = tx;
+            upd.CommandText = "UPDATE MaterialRequests SET Quantity=$q WHERE Id=$id;";
+            upd.Parameters.AddWithValue("$q", totalNeeded);
+            upd.Parameters.AddWithValue("$id", id);
+            upd.ExecuteNonQuery();
+            _svc.AuditTx(tx, taskId, "cập nhật đề xuất thiếu vật tư", $"{mat.Name} x{totalNeeded} {mat.Unit}");
+        }
+        else
+        {
+            _svc.ReportMaterialTx(taskId, mat.Name, totalNeeded, mat.Unit, shortage: true, tx);
+        }
     }
 
     /// <summary>Nhu cầu mua cuối màn BOM (V2-3): gom theo mã vật tư, tổng định mức − tồn kho.

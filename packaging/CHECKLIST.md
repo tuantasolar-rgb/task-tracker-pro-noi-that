@@ -1,4 +1,4 @@
-# Checklist đóng gói CaiDat-TaskTrackerPro-v2.0.2.exe — v2.0.2 (bản Inno Setup, 08/12/2026)
+# Checklist đóng gói CaiDat-TaskTrackerPro-v2.1.0.exe — v2.1.0 (bản Inno Setup, 09/12/2026)
 
 > Bản này THAY THẾ bản build-trên-máy cũ. Đường cũ (stub + setup.bat build)
 > ĐÃ NGỪNG — xem `setup.bat.DEPRECATED`. Không ai được ship lại bản đó.
@@ -10,8 +10,8 @@
   SmokeTest trên Windows → `dotnet publish` WPF win-x64 self-contained
   (KHÔNG `--source` tùy chỉnh, dùng NuGet mặc định) → manifest SHA256 của
   thư mục publish → choco cài Inno Setup 6 → `iscc packaging/TaskTrackerPro.iss`
-  → tạo GitHub Release v2.0.2 (exe + SHA256SUMS + manifest) → commit receipt
-  vào `releases/v2.0.2/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
+  → tạo GitHub Release v2.1.0 (exe + SHA256SUMS + manifest) → commit receipt
+  vào `releases/v2.1.0/` (BUILD-RECEIPT.md, SHA256SUMS.txt, publish-manifest.txt).
 - Bộ cài CHỈ chứa file đã publish + TaskTrackerPro.bat + uninstall.bat +
   HUONG-DAN.md. Không mang mã nguồn, không mang gói NuGet, không gọi winget,
   không cài SDK, không restore/build lúc cài, không cần mạng lúc cài.
@@ -24,7 +24,7 @@
       publish-manifest.txt → kiểm tra shortcut Desktop/Start Menu, khóa registry
       Uninstall, DB tự tạo ở %LocalAppData% → gỡ silent → thư mục cài biến mất,
       shortcut biến mất, **dữ liệu vẫn còn**. Bước này đỏ thì không tạo release.
-- [ ] Release v2.0.2 tồn tại, asset đúng tên + dung lượng, SHA256 trong
+- [ ] Release v2.1.0 tồn tại, asset đúng tên + dung lượng, SHA256 trong
       SHA256SUMS.txt khớp hash tính lại từ file exe đã tải.
 - [ ] innoextract liệt kê nội dung installer, đối chiếu TỪNG file + hash với
       publish-manifest.txt (khớp 100%, không thiếu/thừa file). **Lưu ý:**
@@ -73,6 +73,12 @@
 - F3: POST không Content-Length vẫn 411 ở tầng HttpListener — app.js đã gửi body rỗng tường minh nên trình duyệt thật không gặp. Xem HUONG-DAN.md mục Giới hạn đã biết.
 - global.json khóa SDK 8.0.100+ (rollForward latestFeature) để không bao giờ
   build nhầm dưới SDK 10 như bản cũ (log ttpro_install.log, NU1301).
+
+## ĐÃ SỬA ở 2.1.0 (09/12/2026 — vòng tính năng V2-14 từ demo Nội Thất Pro OS v2.0, việc id 90)
+
+- **Vòng tính năng V2-14 (việc id 90, thiết kế V2-14 đã duyệt, việc id 88):** S16 Zalo Hub — màn mới ở sidebar giữa Hợp đồng và Cài đặt, chỉ Quản lý thấy, bố cục 3 cột (danh sách nhóm / khung chat / thành viên + mẫu nhắc); tạo nhóm tự điền tên `[CT-yyyy]` + tên/SĐT khách từ báo giá mới nhất; soạn tin sẵn trong khung chat rồi tự gửi bằng Zalo (app KHÔNG gửi gì); 3 mẫu nhắc 1 chạm (Nhắc lịch đo đạc & chốt 3D, Báo xuất xưởng & giao hàng, Nhắc thanh toán theo tiến độ); nút "Quét & Nhắc Việc Quá Hạn" soạn nháp nhắc việc quá hạn vào đúng nhóm công trình (chỉ nhóm bật "Đưa nhóm vào Quét & Nhắc"); nút "Soạn Báo Cáo Tiến Độ" soạn báo cáo % checklist tối đa 10 việc theo đúng thứ tự 5 bước. Migration 5 bảng mới (ZaloGroups, ZaloGroupMembers, ZaloMessages, ReminderTemplates, ReminderLog) + `StockSlips.QuoteId`; S13 khối "Tính nhanh vật tư" — nhập % hao hụt chung để ước tính nhu cầu (để trống = dùng % đã lưu từng dòng), nút "Tạo phiếu XK" tạo phiếu xuất kho theo định mức đã lưu, chống xuất trùng; S7 hàng KPI 4 thẻ (doanh thu hợp đồng đã ký, nhóm Zalo đang hoạt động, vật tư dưới định mức, tiến độ thi công trung bình) + khối "Nhật ký nhắc gần đây" (5 dòng mới nhất, bấm mở đúng nhóm Zalo). Chỉ WPF, không Web; chữ "Gửi" đổi thành "Soạn" cho trung thực; không còn chữ "giá trị tồn kho".
+- **Test:** build 0/0, format đạt, xUnit 51/51 (13 cũ + 38 mới V2-14), SmokeTest 263/263, DashboardWebProbe 27/27, WpfSmokeTest build 0/0 (43 check — 36 cũ + 7 mới V2-14, chạy thật trên CI). Kiểm thử độc lập kết luận ĐẠT (việc id 91). Code-review 2 trục xong trước đóng gói (sửa 2 chỗ chữ đỏ H-1 trong khối Tính nhanh sang RedText #F87171 + doc comment mồ côi trong ZaloService).
+- **HUONG-DAN:** thêm mục "Zalo Hub + Tính nhanh vật tư (mới ở v2.1.0)"; số màn hình 17 (S0–S16).
 
 ## ĐÃ SỬA ở 2.0.2 (08/12/2026 — vòng polish N5–N10 + O1/O2/O-3/N2, không tính năng mới)
 

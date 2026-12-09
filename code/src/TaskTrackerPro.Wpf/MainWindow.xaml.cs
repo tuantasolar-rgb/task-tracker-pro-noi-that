@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly QuoteEditView _quoteEdit = new();
     private readonly BomView _bom = new();
     private readonly ContractsView _contracts = new();
+    private readonly ZaloView _zalo = new();
     private readonly GanttView _gantt = new();
     private readonly SettingsView _settings = new();
     private readonly TaskDetailView _detail = new();
@@ -60,9 +61,11 @@ public partial class MainWindow : Window
         UserPicker.SelectedItem = AppState.Tasks.CurrentUser;
         // V2: Báo giá/Hợp đồng chỉ Quản lý (thợ không thấy — ẩn hẳn khỏi sidebar như
         // InventoryView ẩn nút theo quyền). Gantt thì thợ vẫn thấy (chỉ việc của mình).
+        // V2-14: Zalo Hub cũng chỉ Quản lý (liên quan nhắn tin khách hàng/thanh toán).
         var isManager = AppState.Tasks.CurrentUser.Role == Role.QuanLy;
         NavQuotes.Visibility = isManager ? Visibility.Visible : Visibility.Collapsed;
         NavContracts.Visibility = isManager ? Visibility.Visible : Visibility.Collapsed;
+        NavZaloHub.Visibility = isManager ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void RefreshAll()
@@ -79,6 +82,7 @@ public partial class MainWindow : Window
         (_slips as IRefreshable)?.Refresh();
         (_quotes as IRefreshable)?.Refresh();
         (_contracts as IRefreshable)?.Refresh();
+        (_zalo as IRefreshable)?.Refresh();
         (_gantt as IRefreshable)?.Refresh();
         (_settings as IRefreshable)?.Refresh();
     }
@@ -114,7 +118,7 @@ public partial class MainWindow : Window
 
     public void Show(string screen, long? taskId = null, long? projectId = null, bool quickCreate = false)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
             b.Background = Brushes.Transparent;
         switch (screen)
         {
@@ -142,6 +146,8 @@ public partial class MainWindow : Window
                 MainContent.Content = _bom; ScreenTitle.Text = "Định mức vật tư (BOM)"; _bom.Refresh(taskId); break;
             case "Contracts":
                 MainContent.Content = _contracts; ScreenTitle.Text = "Hợp đồng"; NavContracts.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _contracts.Refresh(); break;
+            case "ZaloHub":
+                MainContent.Content = _zalo; ScreenTitle.Text = "Zalo Hub"; NavZaloHub.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _zalo.Refresh(); break;
             case "Settings":
                 MainContent.Content = _settings; ScreenTitle.Text = "Cài đặt & Sao lưu"; NavSettings.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!; _settings.Refresh(); break;
             case "Detail":
@@ -158,7 +164,7 @@ public partial class MainWindow : Window
     /// (để hộp chi tiết gợi ý Xuất kho cho việc đó). Không tên thì mở S8 bình thường.</summary>
     public void ShowInventory(string? name = null, long? taskId = null)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
             b.Background = Brushes.Transparent;
         MainContent.Content = _inventory;
         ScreenTitle.Text = "Kho";
@@ -173,7 +179,7 @@ public partial class MainWindow : Window
     /// type/materialId/taskId chọn sẵn theo nút đã bấm (mặc định Nhập kho).</summary>
     public void ShowSlip(SlipType type, long? materialId = null, long? taskId = null)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
             b.Background = Brushes.Transparent;
         MainContent.Content = _slipEdit;
         ScreenTitle.Text = "Tạo phiếu kho";
@@ -193,7 +199,7 @@ public partial class MainWindow : Window
     /// chỉ vào từ nút ở S12/S4). Dùng Refresh(contractId) để mở đúng chi tiết.</summary>
     public void ShowContract(long contractId)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
             b.Background = Brushes.Transparent;
         MainContent.Content = _contracts;
         ScreenTitle.Text = "Hợp đồng";
@@ -203,11 +209,25 @@ public partial class MainWindow : Window
         RefreshSaveStatus();
     }
 
+    /// <summary>V2-14: mở S16 Zalo Hub, đã chọn sẵn nhóm đó (không có trong sidebar —
+    /// chỉ vào từ drill-down KPI S7 / dòng nhật ký nhắc). groupId null = mở Hub bình thường.</summary>
+    public void ShowZaloHub(long? groupId = null)
+    {
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
+            b.Background = Brushes.Transparent;
+        MainContent.Content = _zalo;
+        ScreenTitle.Text = "Zalo Hub";
+        NavZaloHub.Background = (Brush)new BrushConverter().ConvertFromString("#7C3AED")!;
+        _zalo.Refresh(groupId);
+        AppState.MarkSaved();
+        RefreshSaveStatus();
+    }
+
     /// <summary>V1.2: hiện S1 Danh sách việc với bộ lọc preset sẵn (drill-down từ Dashboard).
     /// Mở S1 từ sidebar vẫn đi qua Show("List") — không preset, hành vi cũ giữ nguyên.</summary>
     public void ShowList(TaskFilter preset)
     {
-        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavSettings })
+        foreach (var b in new[] { NavToday, NavDashboard, NavKanban, NavGantt, NavList, NavProjects, NavInventory, NavSlips, NavQuotes, NavContracts, NavZaloHub, NavSettings })
             b.Background = Brushes.Transparent;
         MainContent.Content = _list;
         ScreenTitle.Text = "Danh sách việc";
