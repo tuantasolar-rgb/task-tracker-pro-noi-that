@@ -80,12 +80,26 @@ jobs:
           if ($info.Length -eq 0) { throw 'File installer rong (0 byte)' }
           $selfcheckLog = Join-Path $env:TEMP 'ttpro_selfcheck.log'
           if (Test-Path $selfcheckLog) { Remove-Item $selfcheckLog -Force }
-          $proc = Start-Process -FilePath $installer -Wait -PassThru
-          Write-Output "Installer exit code: $($proc.ExitCode)"
-          if ($proc.ExitCode -ne 0) {
+          # Cho installer toi da 600s roi that bai nhanh thay vi treo toi gioi han
+          # 6 gio cua GitHub (run 48322294399 ket step 15 20m46s vi setup.bat doi
+          # --selfcheck / pause vo han, Start-Process -Wait khong co timeout).
+          $job = Start-Job -ScriptBlock { param($p) (Start-Process -FilePath $p -Wait -PassThru).ExitCode } -ArgumentList $installer
+          if (-not (Wait-Job $job -Timeout 600)) {
+            Stop-Job $job; Remove-Job $job -Force
+            try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
+            try { Stop-Process -Name 'CaiDat-TaskTrackerPro-v3.0.0' -Force -ErrorAction SilentlyContinue } catch { }
+            throw 'Silent install timeout sau 600 giay (installer khong thoat).'
+          }
+          $exitCode = Receive-Job $job
+          Remove-Job $job
+          Write-Output "Installer exit code: $exitCode"
+          if ($exitCode -ne 0) {
             $innoLog = Join-Path $env:TEMP 'ttpro_install.log'
             if (Test-Path $innoLog) { Write-Output '--- Install log (80 dong cuoi) ---'; Get-Content $innoLog -Tail 80 }
-            throw "Silent install exit code $($proc.ExitCode)"
+            if (Test-Path $selfcheckLog) { Write-Output '--- Selfcheck log ---'; Get-Content $selfcheckLog }
+            $startupErrLog = Join-Path $env:TEMP 'ttpro_startup_error.log'
+            if (Test-Path $startupErrLog) { Write-Output '--- Startup error log (80 dong cuoi) ---'; Get-Content $startupErrLog -Tail 80 }
+            throw "Silent install exit code $exitCode"
           }
           $fail = 0
           foreach ($f in @('app\TaskTrackerPro.exe', 'app\TaskTrackerPro.dll', 'TaskTrackerPro.bat', 'uninstall.bat', 'HUONG-DAN.md', 'LICENSES.md', 'version.txt')) {
