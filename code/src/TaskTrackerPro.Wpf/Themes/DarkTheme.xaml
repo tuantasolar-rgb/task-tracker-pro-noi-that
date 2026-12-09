@@ -30,8 +30,12 @@
     <sys:Double x:Key="FontCardTitle">16</sys:Double>
     <sys:Double x:Key="FontBody">14</sys:Double>
     <sys:Double x:Key="FontSub">13</sys:Double>
-    <sys:Double x:Key="CornerCard">12</sys:Double>
-    <sys:Double x:Key="CornerControl">8</sys:Double>
+    <!-- CornerCard/CornerControl PHẢI là kiểu CornerRadius (không phải sys:Double):
+         Controls.xaml dùng chúng làm giá trị CornerRadius của Border; double đóng hộp
+         không chuyển ngầm sang CornerRadius được -> XamlParseException "'8' is not a
+         valid value for property 'CornerRadius'" lúc Window.Show (CI run 48311641990). -->
+    <CornerRadius x:Key="CornerCard">12</CornerRadius>
+    <CornerRadius x:Key="CornerControl">8</CornerRadius>
     <sys:Double x:Key="CornerChip">6</sys:Double>
     <sys:Double x:Key="PrimaryButtonHeight">48</sys:Double>
     <sys:Double x:Key="CompactButtonHeight">32</sys:Double>
