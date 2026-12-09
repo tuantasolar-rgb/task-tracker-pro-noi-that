@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using TaskTrackerPro.Core;
 
 namespace TaskTrackerPro.Tests;
 
@@ -10,6 +11,14 @@ public static class TestDbHelper
         var dir = Path.Combine(Path.GetTempPath(), "ttpro-r1-tests");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, Guid.NewGuid().ToString("N") + ".db");
+    }
+
+    /// <summary>R4 — seed dữ liệu mẫu V2.1 (Q6) lên DB test đã mở. Cần
+    /// <see cref="AppState.Initialize"/> trước (người hiện tại phải là Quản lý —
+    /// user seed mặc định của DB mới). Dọn bằng <see cref="DeleteDbFiles"/> sau test.</summary>
+    public static SampleBatch SeedSampleV21(AppDb db)
+    {
+        return new SampleDataV21(db).Seed(AppState.Tasks!.CurrentUser);
     }
 
     public static void DeleteDbFiles(string path)

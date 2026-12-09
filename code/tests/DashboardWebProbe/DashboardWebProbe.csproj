@@ -13,4 +13,11 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- R4: probe kiểm wwwroot thật — copy 1 file index.html vào output (như Wpf). -->
+    <Content Include="..\..\src\TaskTrackerPro.Web\wwwroot\index.html">
+      <Link>wwwroot\index.html</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
 </Project>

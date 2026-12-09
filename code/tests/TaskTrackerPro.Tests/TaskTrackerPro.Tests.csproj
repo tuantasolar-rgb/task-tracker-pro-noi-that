@@ -53,5 +53,6 @@
     <Compile Include="R3AuthorizationTests.cs" />
     <Compile Include="R3SampleDataTests.cs" />
     <Compile Include="R3WebApiTests.cs" />
+    <Compile Include="R4HarnessTests.cs" />
   </ItemGroup>
 </Project>

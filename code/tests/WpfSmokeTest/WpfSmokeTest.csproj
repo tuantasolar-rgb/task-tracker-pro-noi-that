@@ -18,5 +18,8 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="CheckRunner.cs" />
+    <Compile Include="WpfDriver.cs" />
+    <Compile Include="MessageBoxWatchdog.cs" />
   </ItemGroup>
 </Project>
