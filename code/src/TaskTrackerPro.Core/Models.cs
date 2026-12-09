@@ -1,7 +1,9 @@
-// Task Tracker Pro Nội thất — V1
-// Mô hình dữ liệu theo KE-HOACH.md mục 6 + mục 11 (đã chốt 02/12/2026).
-// KHÔNG có ChangeNote ở V1 ("Ghi chú thay đổi" để V2).
-// Mã việc TT-000001, trạng thái Mới → Đang làm → Chờ nghiệm thu → Hoàn thành / Hủy.
+// Task Tracker Pro Nội thất — BẢN XÂY LẠI v3.0.0 (nhánh rebuild, việc 112, ticket R1).
+// Mô hình dữ liệu viết lại từ schema 2.1.0 (main): giữ nguyên mọi thực thể V1/V2/V2-14
+// + bổ sung R1 (schema mới §3 kế hoạch 110): AvgCost, Slip Status/UnitCost, VatRate/
+// MaterialId dòng báo giá, LaborCost, Role Sale/ThuKho + bảng Roles/RolePermissions,
+// 4 bảng mới Reservations/ChangeOrders/Suppliers/ContractTemplates, PaymentInstallments
+// mở rộng Percent/Milestone/QuoteId, ChecklistItem.Weight.
 // Ngày so sánh theo ngày UTC (quy ước chung); hiển thị giờ VN.
 
 namespace TaskTrackerPro.Core;
@@ -112,7 +114,7 @@ public static class MaterialStatusNames
     };
 }
 
-public enum Role { QuanLy = 0, GiamSat = 1, Tho = 2 }
+public enum Role { QuanLy = 0, GiamSat = 1, Tho = 2, Sale = 3, ThuKho = 4 }
 
 public static class RoleNames
 {
@@ -121,6 +123,8 @@ public static class RoleNames
         Role.QuanLy => "Quản lý",
         Role.GiamSat => "Giám sát",
         Role.Tho => "Thợ",
+        Role.Sale => "Sale",
+        Role.ThuKho => "Thủ kho",
         _ => r.ToString()
     };
 }
@@ -131,6 +135,9 @@ public sealed class User
     public string Name { get; set; } = "";
     public Role Role { get; set; } = Role.Tho;
     public bool IsActive { get; set; } = true;
+    /// <summary>R1: vai trò theo bảng Roles (null = chưa gán — dùng Role enum).
+    /// Vai trò tự thêm ở S6 chỉ tồn tại ở đây; Role enum không mở rộng được lúc chạy.</summary>
+    public long? RoleId { get; set; }
 }
 
 public sealed class Project
@@ -168,6 +175,9 @@ public sealed class WorkTask
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
+    /// <summary>R1: chi phí nhân công của việc (VNĐ, §C-S3/S5 spec V2.1 — phục vụ P&amp;L S17).
+    /// Nhập tổng tiền trực tiếp theo từng việc.</summary>
+    public double LaborCost { get; set; }
     /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Đánh dấu theo Id, không theo tên.</summary>
     public long? SampleBatchId { get; set; }
     public bool IsSample => SampleBatchId.HasValue;
@@ -194,6 +204,9 @@ public sealed class ChecklistItem
     public bool IsDone { get; set; }
     public DateTime? DoneAtUtc { get; set; }
     public long? DoneById { get; set; }
+    /// <summary>R1 (V2-15 §D4): trọng số bước checklist khi tính % xong theo trọng số.
+    /// Mặc định 1 (mọi bước nặng như nhau); DB cũ migration nhận 1.</summary>
+    public int Weight { get; set; } = 1;
     /// <summary>V1.1: Id đợt mẫu chứa dòng này; null = dữ liệu thật. Kế thừa từ việc cha.</summary>
     public long? SampleBatchId { get; set; }
     public bool IsSample => SampleBatchId.HasValue;
@@ -334,6 +347,9 @@ public sealed class Material
     public double OpeningStock { get; set; }     // Tồn đầu — chỉ nhập lúc tạo mới, không sửa sau đó
     public double WarnLevel { get; set; }        // Mức cảnh báo (Tồn thấp). 0 = không đặt mức này
     public double CriticalLevel { get; set; }    // Mức nguy cấp. 0 = không đặt mức này
+    /// <summary>R1: giá vốn bình quân gia quyền (VNĐ, §D4 spec V2.1 — mẫu KiotViet).
+    /// Tính lại mỗi lần phiếu nhập Hoàn thành; phiếu nhập cũ không đơn giá không tham gia.</summary>
+    public double AvgCost { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
 
@@ -366,6 +382,22 @@ public static class SlipTypeNames
     };
 }
 
+/// <summary>R1: trạng thái phiếu kho (Q-K4 spec V2.1). Lưu tạm = chưa trừ/cộng tồn;
+/// Hoàn thành = đã trừ/cộng tồn; Đã hủy = phiếu hủy (giữ lịch sử).
+/// R1 mặc định tạo mới là Hoàn thành (giữ hành vi cũ); R9 đổi mặc định thành Lưu tạm.</summary>
+public enum SlipStatus { LuuTam = 0, HoanThanh = 1, DaHuy = 2 }
+
+public static class SlipStatusNames
+{
+    public static string NameOf(SlipStatus s) => s switch
+    {
+        SlipStatus.LuuTam => "Lưu tạm",
+        SlipStatus.HoanThanh => "Hoàn thành",
+        SlipStatus.DaHuy => "Đã hủy",
+        _ => s.ToString()
+    };
+}
+
 /// <summary>V1.3-4: 1 phiếu nhập/xuất kho. Mã tự sinh NK-/XK-000001, không sửa tay.
 /// Phiếu đã lưu không sửa/xóa — nhập sai thì tạo phiếu ngược điều chỉnh.
 /// PoCode / QuoteCode luôn null ở pha 1, để dành V2 (không hiện trên form).</summary>
@@ -381,9 +413,17 @@ public sealed class StockSlip
     public long? ReceiverId { get; set; }       // Phiếu xuất: người nhận (bắt buộc)
     public string Supplier { get; set; } = "";  // Phiếu nhập: nhà cung cấp (text, không bắt buộc)
     public double? UnitPrice { get; set; }      // Phiếu nhập: đơn giá VND (số nguyên, không bắt buộc)
+    /// <summary>R1: trạng thái phiếu. Phiếu cũ migration thành Hoàn thành.</summary>
+    public SlipStatus Status { get; set; } = SlipStatus.HoanThanh;
+    /// <summary>R1: snapshot giá vốn tại lúc phiếu xuất Hoàn thành (= AvgCost lúc đó),
+    /// dùng cho P&amp;L, không tính lại sau. Phiếu nhập để null.</summary>
+    public double? UnitCost { get; set; }
     public string Note { get; set; } = "";
     public long CreatedById { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+    /// <summary>V2-14: báo giá sinh ra phiếu XK này (tự sinh từ báo giá / máy tính BOM);
+    /// phiếu nhập tay / xuất tay để null.</summary>
+    public long? QuoteId { get; set; }
     public string? PoCode { get; set; }         // Pha 2 — luôn null ở pha 1
     public string? QuoteCode { get; set; }      // Pha 2 — luôn null ở pha 1
 }
@@ -577,6 +617,10 @@ public sealed class QuoteItem
     public long UnitPrice { get; set; }         // VNĐ, số nguyên
     public QuoteItemType Type { get; set; } = QuoteItemType.VatLieu;
     public int Order { get; set; }
+    /// <summary>R1: VAT theo dòng (10/8, mặc định 10 — Q-B2 spec V2.1). Dòng cũ migration VatRate = 10.</summary>
+    public double VatRate { get; set; } = 10;
+    /// <summary>R1: link kho khi chọn gợi ý vật tư (Q-B4). Null = dòng không gắn vật tư kho.</summary>
+    public long? MaterialId { get; set; }
 
     public long Amount => (long)Math.Round(Quantity * UnitPrice);
 }
@@ -643,11 +687,20 @@ public sealed class Contract
 
 /// <summary>V2-6: 1 đợt thanh toán của hợp đồng. Đợt 1 = đặt cọc (hạn = ngày ký),
 /// đợt còn lại = khi nghiệm thu bàn giao. Sửa được tiền + hạn trước khi ký.</summary>
+/// <summary>R1: 1 đợt thanh toán — của hợp đồng (ContractId) HOẶC của báo giá chưa có
+/// hợp đồng (QuoteId). Đúng 1 trong 2 FK có giá trị (CHECK ở schema).
+/// Đợt 1 = đặt cọc (hạn = ngày ký / ngày báo giá), đợt cuối = khi nghiệm thu bàn giao.
+/// Percent + Amount nhất quán (quyết việc 103 (4)).</summary>
 public sealed class PaymentInstallment
 {
     public long Id { get; set; }
-    public long ContractId { get; set; }
+    public long? ContractId { get; set; }
+    public long? QuoteId { get; set; }
     public int Order { get; set; }
+    /// <summary>% đợt trên tổng giá trị (VD 50). Đợt hợp đồng cũ backfill = Amount/TotalValue.</summary>
+    public double Percent { get; set; }
+    /// <summary>Mốc thi công của đợt (VD "Tạm ứng" / "Nghiệm thu").</summary>
+    public string Milestone { get; set; } = "";
     public long Amount { get; set; }            // VNĐ, số nguyên
     public DateOnly DueDate { get; set; }
     public InstallmentStatus Status { get; set; } = InstallmentStatus.ChuaThu;
@@ -793,4 +846,101 @@ public sealed class ReminderLog
     public string Summary { get; set; } = "";
     public long CreatedById { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+}
+
+// ---------- R1: Bảng mới (§3.1 kế hoạch 110 / §D1 spec V2.1) ----------
+
+/// <summary>R1: nguồn giữ chỗ vật tư — báo giá (khi khách duyệt) hoặc hợp đồng (khi tạo HĐ).</summary>
+public enum ReservationSource { BaoGia = 0, HopDong = 1 }
+
+public static class ReservationSourceNames
+{
+    public static string NameOf(ReservationSource s) => s switch
+    {
+        ReservationSource.BaoGia => "Báo giá",
+        ReservationSource.HopDong => "Hợp đồng",
+        _ => s.ToString()
+    };
+}
+
+/// <summary>R1: 1 dòng giữ chỗ vật tư theo BOM (§D3). Vòng đời giữ chỗ (tạo/chuyển/giải phóng)
+/// thuộc ticket màn (R12/R13/R16); ticket này chỉ CRUD.</summary>
+public sealed class Reservation
+{
+    public long Id { get; set; }
+    public long MaterialId { get; set; }
+    public double Qty { get; set; }
+    public ReservationSource SourceType { get; set; }
+    public long SourceId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+/// <summary>R1: trạng thái phụ lục phát sinh (S14).</summary>
+public enum ChangeOrderStatus { Nhap = 0, ChoDuyet = 1, DaDuyet = 2, TuChoi = 3 }
+
+public static class ChangeOrderStatusNames
+{
+    public static string NameOf(ChangeOrderStatus s) => s switch
+    {
+        ChangeOrderStatus.Nhap => "Nháp",
+        ChangeOrderStatus.ChoDuyet => "Chờ duyệt",
+        ChangeOrderStatus.DaDuyet => "Đã duyệt",
+        ChangeOrderStatus.TuChoi => "Từ chối",
+        _ => s.ToString()
+    };
+}
+
+/// <summary>R1: 1 phụ lục phát sinh của hợp đồng (S14). Mã PL-000001 dãy TOÀN CỤC
+/// (quyết việc 103 (3)), không khởi động lại theo từng hợp đồng. Duyệt/từ chối ở R16.</summary>
+public sealed class ChangeOrder
+{
+    public long Id { get; set; }
+    public long ContractId { get; set; }
+    public string Code { get; set; } = "";      // PL-000001, tự sinh tăng tuần tự toàn cục
+    public string Title { get; set; } = "";
+    public long Amount { get; set; }            // VNĐ, +/− (tăng hoặc giảm so với HĐ gốc)
+    public double VatRate { get; set; } = 10;
+    public ChangeOrderStatus Status { get; set; } = ChangeOrderStatus.Nhap;
+    public string RejectReason { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? ApprovedAtUtc { get; set; }
+}
+
+/// <summary>R1: 1 nhà cung cấp (S6/S8/S10). Tên duy nhất toàn hệ thống.</summary>
+public sealed class Supplier
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Phone { get; set; } = "";
+    public string Note { get; set; } = "";
+}
+
+/// <summary>R1: 1 mẫu hợp đồng A4 (S14/S6). BodyText chứa placeholder {…};
+/// placeholder nào không có dữ liệu thì bỏ cả dòng khi render (theo MAU-HOP-DONG).</summary>
+public sealed class ContractTemplate
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string BodyText { get; set; } = "";
+    public bool IsDefault { get; set; }
+}
+
+/// <summary>R1: 1 vai trò trong bảng Roles. Id khớp enum Role với 5 vai trò built-in
+/// (0 Quản lý, 1 Giám sát, 2 Thợ, 3 Sale, 4 Thủ kho); vai trò tự thêm ở S6 có Id &gt; 4.
+/// Đặt tên RoleDefinition để không đụng enum Role.</summary>
+public sealed class RoleDefinition
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public bool IsBuiltIn { get; set; } = true;
+    public int SortOrder { get; set; }
+}
+
+/// <summary>R1: 1 dòng quyền của 1 vai trò (RolePermissions). Granted = 1 là được phép.
+/// Key quyền xem PermissionKeys (chuỗi cố định, dùng chung cho R2/R3).</summary>
+public sealed class RolePermission
+{
+    public long RoleId { get; set; }
+    public string PermissionKey { get; set; } = "";
+    public bool Granted { get; set; } = true;
 }

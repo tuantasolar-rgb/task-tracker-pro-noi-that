@@ -22,6 +22,8 @@
          Microsoft.NET.Test.Sdk 17.8.0 MIT, coverlet.collector 6.0.0 MIT —
          đã đối chiếu .nuspec trong cache NuGet, đều cho dùng thương mại. -->
     <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <!-- R1: test migration cần mở DB 2.1.0 thô (không qua AppDb) để dựng fixture legacy. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
     <!-- Microsoft.NET.Test.Sdk 17.11.0 MIT — 17.8.0 (mẫu template) bị vstest 17.11
          của SDK 8.0.428 từ chối kết nối testhost sau 90 giây ("outdated package
          reference"); 17.11.0 đã có trong cache NuGet, khớp vstest của SDK. -->
@@ -36,5 +38,9 @@
 
   <ItemGroup>
     <Compile Include="AppInfoTests.cs" />
+    <Compile Include="TestDbHelper.cs" />
+    <Compile Include="R1SchemaTests.cs" />
+    <Compile Include="R1MigrationTests.cs" />
+    <Compile Include="R1ServicesTests.cs" />
   </ItemGroup>
 </Project>

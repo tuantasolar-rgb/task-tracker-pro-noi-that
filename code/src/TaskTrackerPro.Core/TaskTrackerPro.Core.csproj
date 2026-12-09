@@ -26,5 +26,15 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="AppInfo.cs" />
+    <Compile Include="Models.cs" />
+    <Compile Include="AppDb.cs" />
+    <Compile Include="RuleException.cs" />
+    <Compile Include="ContractTemplateDefaults.cs" />
+    <Compile Include="ZaloDefaults.cs" />
+    <Compile Include="RolePermissions.cs" />
+    <Compile Include="SupplierService.cs" />
+    <Compile Include="ContractTemplateService.cs" />
+    <Compile Include="ReservationService.cs" />
+    <Compile Include="ChangeOrderService.cs" />
   </ItemGroup>
 </Project>
