@@ -1852,11 +1852,15 @@ internal static class Program
                 v.ApplyResponsiveLayout(1200);
                 if (kpiGrid.ColumnDefinitions.Count != 4 || kpiGrid.RowDefinitions.Count != 1) throw new InvalidOperationException("1200px: KPI phai 4 cot x 1 hang.");
                 // Quyền: Thợ không thấy hàng KPI + khối nhật ký; trả lại Quản lý sau khi kiểm.
-                var adminUser = svc.CurrentUser;
+                // FIX10 — gốc 2 FAIL T6/T7 ĐÃ RÕ (CI lần 10): các view đọc
+                // AppState.Tasks.CurrentUser, còn test đặt user lên svc cục bộ — 2 instance
+                // khác nhau (trace: sameTasks=False, AppState.Tasks=Quản lý, svc=Thợ) nên
+                // view hiện Visible là đúng với user app đang thấy. Đặt user lên AppState.Tasks.
+                var adminUser = AppState.Tasks.CurrentUser;
                 var tho = svc.AddUser("Thợ test T6", Role.Tho);
                 try
                 {
-                    svc.CurrentUser = tho;
+                    AppState.Tasks.CurrentUser = tho;
                     var vTho = new DashboardView();
                     vTho.Refresh();
                     // FIX9 — trace chẩn đoán T6 (gốc chưa rõ, KHÔNG đoán mò, KHÔNG sửa
@@ -1878,7 +1882,7 @@ internal static class Program
                     if (kpiVis1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay hang KPI.");
                     if (logVis1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay khoi nhat ky.");
                 }
-                finally { svc.CurrentUser = adminUser; }
+                finally { AppState.Tasks.CurrentUser = adminUser; }
             });
             // T6: bấm thẻ KPI drill-down đúng màn; bấm dòng nhật ký mở S16 đúng nhóm.
             Check("DashboardView S7 KPI T6: drill-down + dong nhat ky mo S16", () =>
@@ -1999,12 +2003,14 @@ internal static class Program
             // T7: Thợ không thấy mục Báo giá/Hợp đồng/Zalo Hub trong sidebar.
             Check("MainWindow T7: Tho khong thay NavQuotes/NavContracts/NavZaloHub", () =>
             {
-                var adminUser = svc.CurrentUser;
+                // FIX10 — như check T6 ở trên: đặt user lên AppState.Tasks (instance các
+                // view đọc), không đặt lên svc cục bộ (xem ghi chú FIX10 ở check T6).
+                var adminUser = AppState.Tasks.CurrentUser;
                 var tho = svc.ListUsers().FirstOrDefault(u => u.Role == Role.Tho)
                     ?? svc.AddUser("Thợ test T7", Role.Tho);
                 try
                 {
-                    svc.CurrentUser = tho;
+                    AppState.Tasks.CurrentUser = tho;
                     var w = new MainWindow();
                     // FIX9 — trace chẩn đoán T7 (gốc chưa rõ, KHÔNG đoán mò, KHÔNG sửa
                     // code sản phẩm): CI lần 9 in CurrentUser=Thợ mà NavQuotes/
@@ -2025,14 +2031,14 @@ internal static class Program
                     try
                     {
                         w.RefreshAll();
-                        Console.WriteLine($"[trace] T7-role #2 (sau RefreshAll): CurrentUser={svc.CurrentUser.Name}/{svc.CurrentUser.Role}, NavQuotes={FindByName<Button>(w, "NavQuotes")?.Visibility}, NavContracts={FindByName<Button>(w, "NavContracts")?.Visibility}, NavZaloHub={FindByName<Button>(w, "NavZaloHub")?.Visibility}.");
+                        Console.WriteLine($"[trace] T7-role #2 (sau RefreshAll): CurrentUser={AppState.Tasks.CurrentUser.Name}/{AppState.Tasks.CurrentUser.Role}, NavQuotes={FindByName<Button>(w, "NavQuotes")?.Visibility}, NavContracts={FindByName<Button>(w, "NavContracts")?.Visibility}, NavZaloHub={FindByName<Button>(w, "NavZaloHub")?.Visibility}.");
                         if (navQ1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Bao gia.");
                         if (navC1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Hop dong.");
                         if (navZ1 != Visibility.Collapsed) throw new InvalidOperationException("Tho khong duoc thay muc Zalo Hub.");
                     }
                     finally { w.Close(); }
                 }
-                finally { svc.CurrentUser = adminUser; }
+                finally { AppState.Tasks.CurrentUser = adminUser; }
             });
             _ = upcoming; // đã dùng để kiểm TodayFor ở trên (upc.Count == 2).
         }
