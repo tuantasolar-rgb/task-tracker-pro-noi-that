@@ -72,7 +72,11 @@ jobs:
         # gỡ xong kiểm thư mục cài + shortcut đã mất, dữ liệu %LocalAppData% còn.
         shell: pwsh
         run: |
-          $installDir = 'C:\ttpro-verify-install'
+          # Vong 8 - $installDir PHAI la thu muc setup.bat cai that (%USERPROFILE%\TaskTrackerPro,
+          # setup.bat dong 21, khong co bien moi truong/tham so de doi): ban cu 'C:\ttpro-verify-install'
+          # la thu muc setup.bat khong bao gio dong toi nen 7 file kiem sau cai deu MISSING du installer
+          # thoat ma 0, selfcheck OK, shortcut OK (run #11, step 15 chi 6s, khong timeout).
+          $installDir = Join-Path $env:USERPROFILE 'TaskTrackerPro'
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
           $installer = (Resolve-Path releases\v3.0.0\CaiDat-TaskTrackerPro-v3.0.0.exe -ErrorAction Stop).Path
           $info = Get-Item $installer
