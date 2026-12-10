@@ -80,12 +80,16 @@ jobs:
           if ($info.Length -eq 0) { throw 'File installer rong (0 byte)' }
           $selfcheckLog = Join-Path $env:TEMP 'ttpro_selfcheck.log'
           if (Test-Path $selfcheckLog) { Remove-Item $selfcheckLog -Force }
-          # Cho installer toi da 600s roi that bai nhanh thay vi treo toi gioi han
-          # 6 gio cua GitHub (run 48322294399 ket step 15 20m46s vi setup.bat doi
-          # --selfcheck / pause vo han, Start-Process -Wait khong co timeout).
-          $job = Start-Job -ScriptBlock { param($p) (Start-Process -FilePath $p -Wait -PassThru).ExitCode } -ArgumentList $installer
-          if (-not (Wait-Job $job -Timeout 600)) {
-            Stop-Job $job; Remove-Job $job -Force
+          # Vong 7 - doi installer bang HANDLE (poll HasExited), KHONG dung Start-Process
+          # -Wait / Start-Job: run #9 chung minh installer da thoat het (stub + cmd bien
+          # mat khoi danh sach tien trinh) nhung -Wait van khong tra ve trong 600s - app
+          # :launch ke thua handle stdout/stderr cua chuoi cai dat nen ben doi khong bao
+          # gio thay pipe dong. HasExited chi hoi exit code cua handle tien trinh, mien
+          # nhiem voi pipe. Deadline 600s, poll moi 5s.
+          $proc = Start-Process -FilePath $installer -PassThru
+          $deadline = (Get-Date).AddSeconds(600)
+          while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+          if (-not $proc.HasExited) {
             # Vong 6 — in chan doan TRUOC khi giet tien trinh + throw: run #7 timeout
             # 600s nhung khong in log gi vi dong in log chi co trong nhanh exit code != 0.
             # Thu tu in: selfcheck log, startup error log, startup trace log, install log,
@@ -111,8 +115,7 @@ jobs:
             try { Stop-Process -Name 'CaiDat-TaskTrackerPro-v3.0.0' -Force -ErrorAction SilentlyContinue } catch { }
             throw 'Silent install timeout sau 600 giay (installer khong thoat).'
           }
-          $exitCode = Receive-Job $job
-          Remove-Job $job
+          $exitCode = $proc.ExitCode
           Write-Output "Installer exit code: $exitCode"
           if ($exitCode -ne 0) {
             $innoLog = Join-Path $env:TEMP 'ttpro_install.log'
