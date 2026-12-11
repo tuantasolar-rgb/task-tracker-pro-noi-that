@@ -204,7 +204,7 @@ jobs:
           try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
           Start-Sleep -Seconds 3
           $after1 = ProbeDb 'SAU CAI (lan mo 1)'
-                    Write-Output $after1
+          Write-Output $after1
           if ((GetVal $after1 'user_version') -ne '3') { throw 'DB chua migrate len user_version=3' }
           if ((GetVal $after1 'Users') -ne '2' -or (GetVal $after1 'Projects') -ne '2' -or (GetVal $after1 'Tasks') -ne '2') { throw 'Du lieu nguoi dung mat sau migration' }
           if ((GetVal $after1 'AvgCost_M1') -ne '50000') { throw 'AvgCost M1 khong giu 50000 sau migration' }
@@ -223,7 +223,7 @@ jobs:
           Start-Sleep -Seconds 3
           # 5. Kiem lai sau lan mo 2 — so dong phai khop sau lan mo 1.
           $after2 = ProbeDb 'SAU LAN MO 2'
-                    Write-Output $after2
+          Write-Output $after2
           foreach ($k in @('user_version','Users','Projects','Tasks','ChecklistItems','Materials','StockSlips','Deals','Quotes','PaymentInstallments','ReminderTemplates','SampleBatches','Reservations','AvgCost_M1','SampleBatchesActive')) {
             if ((GetVal $after2 $k) -ne (GetVal $after1 $k)) { throw "So dem $k doi sau lan mo 2: $(GetVal $after1 $k) -> $(GetVal $after2 $k)" }
           }
