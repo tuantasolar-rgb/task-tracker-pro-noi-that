@@ -91,7 +91,7 @@ public sealed class R3SampleDataTests : IDisposable
     [Fact]
     public void Seed_ByTho_Throws()
     {
-        var tho = new UserService(_db).Add("Anh Thợ", (long)Role.Tho);
+        var tho = new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Anh Thợ", (long)Role.Tho);
         Assert.Throws<RuleException>(() => new SampleDataV21(_db).Seed(tho));
     }
 }

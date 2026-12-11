@@ -39,8 +39,10 @@ public sealed class SupplierService
         return new Supplier { Id = r.GetInt64(0), Name = r.GetString(1), Phone = r.GetString(2), Note = r.GetString(3) };
     }
 
-    public Supplier Add(string name, string phone, string note)
+    /// <summary>Thêm nhà cung cấp. Vòng sửa F-A2: chỉ người có <c>settings.manage</c>.</summary>
+    public Supplier Add(User actor, string name, string phone, string note)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         name = (name ?? "").Trim();
         if (name.Length == 0) throw new RuleException("Tên nhà cung cấp không được để trống.");
         if (List().Any(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
@@ -57,8 +59,10 @@ public sealed class SupplierService
         return Get(id)!;
     }
 
-    public void Update(long id, string name, string phone, string note)
+    /// <summary>Sửa nhà cung cấp. Vòng sửa F-A2: chỉ người có <c>settings.manage</c>.</summary>
+    public void Update(User actor, long id, string name, string phone, string note)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         if (Get(id) is null) throw new RuleException("Nhà cung cấp không tồn tại.");
         name = (name ?? "").Trim();
         if (name.Length == 0) throw new RuleException("Tên nhà cung cấp không được để trống.");
@@ -76,8 +80,10 @@ public sealed class SupplierService
         upd.ExecuteNonQuery();
     }
 
-    public void Delete(long id)
+    /// <summary>Xóa nhà cung cấp. Vòng sửa F-A2: chỉ người có <c>settings.manage</c>.</summary>
+    public void Delete(User actor, long id)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         var existing = Get(id) ?? throw new RuleException("Nhà cung cấp không tồn tại.");
         using var count = _db.Conn.CreateCommand();
         count.CommandText = "SELECT COUNT(*) FROM StockSlips WHERE TRIM(Supplier) = $n COLLATE NOCASE;";

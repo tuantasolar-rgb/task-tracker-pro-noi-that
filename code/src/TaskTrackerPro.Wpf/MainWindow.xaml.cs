@@ -130,6 +130,10 @@ public partial class MainWindow : Window
     private SettingsView SettingsScreen()
     {
         _settingsView ??= new SettingsView(_db);
+        // Vòng sửa F-A2: truyền provider người dùng hiện tại — SettingsView đọc live
+        // AppState.Tasks.CurrentUser mỗi lần gọi (không snapshot), vì view này được cache
+        // và UserPicker đổi người trong lúc app chạy.
+        _settingsView.CurrentUser = () => _tasks.CurrentUser;
         // Nối Web thợ (R3): dòng "Web thợ (LAN)" trong S6 đọc WebApi.IsRunning thật.
         _settingsView.Web = _web;
         _settingsView.Refresh();

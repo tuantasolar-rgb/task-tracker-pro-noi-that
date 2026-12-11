@@ -104,7 +104,7 @@ public sealed class R3TestIsolationTests
                     {
                         var tasks = AppState.InitializeForTests(db);
                         var admin = tasks.CurrentUser;
-                        var tho = new UserService(db).Add("Thợ", (long)Role.Tho);
+                        var tho = new UserService(db).Add(admin, "Thợ", (long)Role.Tho);
                         new SampleDataV21(db).Seed(admin);
                         var router = new WebApiRouter(db, tasks);
                         long taskId;

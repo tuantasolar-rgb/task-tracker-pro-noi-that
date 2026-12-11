@@ -165,9 +165,9 @@ public sealed class R1SchemaTests : IDisposable
     public void FreshDb_RolePermissions_SeededPerSpecB2()
     {
         var conn = _db.Conn;
-        // Quản lý: tất cả 11 key.
+        // Quản lý: tất cả 12 key (vòng sửa F-A2 thêm settings.manage).
         var ql = TestDbHelper.ScalarLong(conn, "SELECT COUNT(*) FROM RolePermissions WHERE RoleId = 0 AND Granted = 1;");
-        Assert.Equal(11, ql);
+        Assert.Equal(12, ql);
         // Sale: lập báo giá / chốt hợp đồng / tạo phụ lục / quản lý nhóm Zalo; không BOM/tài chính.
         Assert.Equal(1, TestDbHelper.ScalarLong(conn,
             "SELECT COUNT(*) FROM RolePermissions WHERE RoleId = 3 AND PermissionKey = 'quote.create' AND Granted = 1;"));

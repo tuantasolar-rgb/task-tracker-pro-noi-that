@@ -18,11 +18,15 @@ public static class PermissionKeys
     public const string InventoryManage = "inventory.manage";
     public const string MarginView = "margin.view";
     public const string ZaloManage = "zalo.manage";
+    /// <summary>Vòng sửa F-A2 (11/12/2026, đợt 1): quản trị Cài đặt (S6) — sửa vai trò /
+    /// người dùng / ngưỡng biên / lịch thanh toán / mẫu HĐ / NCC. Chỉ Quản lý mặc định.</summary>
+    public const string SettingsManage = "settings.manage";
 
     public static readonly string[] All =
     {
         QuoteView, QuoteCreate, ContractCreate, ChangeOrderCreate, ChangeOrderApprove,
         BomView, FinanceView, InventoryCostView, InventoryManage, MarginView, ZaloManage,
+        SettingsManage,
     };
 
     /// <summary>Quyền mặc định theo vai trò (§B2): Quản lý tất cả; Sale lập báo giá /

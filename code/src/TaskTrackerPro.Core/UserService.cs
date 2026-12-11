@@ -53,8 +53,11 @@ public sealed class UserService
         };
     }
 
-    public User Add(string name, long roleId)
+    /// <summary>Thêm người dùng mới. Vòng sửa F-A2: chỉ người có
+    /// <c>settings.manage</c> mới thêm được người dùng (kể cả thêm với vai trò Quản lý).</summary>
+    public User Add(User actor, string name, long roleId)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         name = (name ?? "").Trim();
         if (name.Length == 0) throw new RuleException("Tên người dùng không được để trống.");
         if (new RoleService(_db).Get(roleId) is null) throw new RuleException("Vai trò không tồn tại.");

@@ -50,5 +50,6 @@
     <Compile Include="ContractTemplateService.cs" />
     <Compile Include="ReservationService.cs" />
     <Compile Include="ChangeOrderService.cs" />
+    <Compile Include="SettingsService.cs" />
   </ItemGroup>
 </Project>

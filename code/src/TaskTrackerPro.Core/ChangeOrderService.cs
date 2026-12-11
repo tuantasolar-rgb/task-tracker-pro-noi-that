@@ -8,8 +8,11 @@ public sealed class ChangeOrderService
 
     public ChangeOrderService(AppDb db) => _db = db;
 
-    public ChangeOrder Create(long contractId, string title, long amount, double vatRate)
+    /// <summary>Tạo phụ lục phát sinh. Vòng sửa F-A2: chỉ người có <c>changeorder.create</c>
+    /// (Quản lý / Sale mặc định).</summary>
+    public ChangeOrder Create(User actor, long contractId, string title, long amount, double vatRate)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.ChangeOrderCreate);
         using (var check = _db.Conn.CreateCommand())
         {
             check.CommandText = "SELECT COUNT(*) FROM Contracts WHERE Id = $id;";

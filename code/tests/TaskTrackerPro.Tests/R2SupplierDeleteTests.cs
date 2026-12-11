@@ -36,15 +36,17 @@ public sealed class R2SupplierDeleteTests : IDisposable
             $"VALUES ('{code}', 0, 1, 10, '2026-12-09', '{supplier}', '', 1, '2026-12-09T00:00:00Z');");
     }
 
+    private User Manager() => TestDbHelper.SeededManager(_db);
+
     [Fact]
     public void Delete_Blocked_Message_Contains_ReferenceCount()
     {
         SeedMaterial();
         var svc = new SupplierService(_db);
-        var s = svc.Add("NCC A", "", "");
+        var s = svc.Add(Manager(), "NCC A", "", "");
         SeedSlip("NK-000001", "NCC A");
         SeedSlip("NK-000002", "NCC A");
-        var ex = Assert.Throws<RuleException>(() => svc.Delete(s.Id));
+        var ex = Assert.Throws<RuleException>(() => svc.Delete(Manager(), s.Id));
         Assert.Equal("Không xóa được vì còn 2 phiếu tham chiếu.", ex.Message);
         Assert.Single(svc.List());
     }
@@ -54,9 +56,9 @@ public sealed class R2SupplierDeleteTests : IDisposable
     {
         SeedMaterial();
         var svc = new SupplierService(_db);
-        var s = svc.Add("NCC A", "", "");
+        var s = svc.Add(Manager(), "NCC A", "", "");
         SeedSlip("NK-000001", "NCC Khác");
-        svc.Delete(s.Id);
+        svc.Delete(Manager(), s.Id);
         Assert.Empty(svc.List());
     }
 }

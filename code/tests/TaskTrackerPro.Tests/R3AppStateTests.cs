@@ -45,7 +45,7 @@ public sealed class R3AppStateTests : IDisposable
     [Fact]
     public void SingleSource_SwitchUser_IsVisible_FromAppState()
     {
-        var tho = new UserService(_db).Add("Anh Thợ", (long)Role.Tho);
+        var tho = new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Anh Thợ", (long)Role.Tho);
         AppState.Tasks!.SwitchUser(tho.Id);
         Assert.Equal(Role.Tho, AppState.Tasks.CurrentUser.Role);
         Assert.Equal(tho.Id, AppState.Tasks.CurrentUser.Id);
@@ -61,7 +61,7 @@ public sealed class R3AppStateTests : IDisposable
     [Fact]
     public void SingleSource_ListUsers_SeesSeeded_AndAdded()
     {
-        new UserService(_db).Add("Chị Sale", (long)Role.Sale);
+        new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Chị Sale", (long)Role.Sale);
         var names = AppState.Tasks!.ListUsers().Select(u => u.Name).ToList();
         Assert.Contains("Quản lý", names);
         Assert.Contains("Chị Sale", names);

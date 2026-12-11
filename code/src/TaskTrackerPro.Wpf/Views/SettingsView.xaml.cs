@@ -4,6 +4,11 @@
 // Nhóm Tài chính + Nhà cung cấp + vai trò VIẾT LẠI, không copy code cũ (R2).
 // Sao lưu/khôi phục thật + tạo/xóa đợt dữ liệu mẫu thuộc ticket sau (R5 / ticket mẫu) —
 // ở đây chỉ hiện thông tin + nhắc 7 ngày theo AppSettings, không làm giả chức năng.
+// VÒNG SỬA F-A2 (11/12/2026, đợt 1): nhóm nhạy cảm (Thông tin công ty, Tài chính,
+// Người dùng & quyền, Nhà cung cấp) chỉ hiện với người có key settings.manage —
+// đọc live CurrentUser mỗi lần gọi, KHÔNG snapshot lúc dựng (MainWindow cache view này,
+// UserPicker đổi người trong lúc app chạy). Mọi ghi Settings + gọi service nhạy cảm
+// đều qua guard tầng service (SettingsService / RequirePermission) — UI chỉ là lớp phụ.
 
 using System.Globalization;
 using System.Windows;
@@ -16,6 +21,23 @@ namespace TaskTrackerPro.Wpf.Views;
 public partial class SettingsView : UserControl
 {
     private readonly AppDb _db;
+    private readonly SettingsService _settingsSvc;
+
+    /// <summary>Vòng sửa F-A2 — provider người dùng hiện tại, ĐỌC LIVE mỗi lần gọi
+    /// (MainWindow truyền () =&gt; _tasks.CurrentUser). KHÔNG snapshot lúc dựng:
+    /// MainWindow cache view này (_settingsView ??= ...) và UserPicker đổi người trong
+    /// lúc app chạy — snapshot sẽ cũ sau khi đổi người. Null = chưa nối (mặc định:
+    /// không có quyền quản trị, nhóm nhạy cảm ẩn).</summary>
+    public Func<User>? CurrentUser { get; set; }
+
+    /// <summary>Người dùng hiện tại để truyền làm actor cho service (đọc live mỗi lần gọi).
+    /// Chưa nối provider thì chặn luôn — không đoán actor.</summary>
+    private User Actor() => CurrentUser?.Invoke()
+        ?? throw new RuleException("Không xác định được người dùng hiện tại.");
+
+    /// <summary>Có key settings.manage không — đọc live quyền của người hiện tại mỗi lần gọi.</summary>
+    private bool CanManageSettings() => CurrentUser is not null
+        && Authorization.HasPermission(_db, CurrentUser(), PermissionKeys.SettingsManage);
 
     /// <summary>R3 — Web thợ do khung app truyền vào (MainWindow); dòng "Web thợ (LAN)"
     /// đọc <see cref="WebApi.IsRunning"/> thật. Null = chưa có Web (hiện "dừng").</summary>
@@ -36,6 +58,7 @@ public partial class SettingsView : UserControl
     public SettingsView(AppDb db)
     {
         _db = db;
+        _settingsSvc = new SettingsService(db);
         InitializeComponent();
         Refresh();
     }
@@ -48,12 +71,32 @@ public partial class SettingsView : UserControl
         Body.Children.Clear();
         Body.Children.Add(Card(BuildGeneralGroup(settings)));
         Body.Children.Add(Card(BuildInterfaceGroup()));
-        Body.Children.Add(Card(BuildCompanyGroup(settings)));
-        Body.Children.Add(Card(BuildFinanceGroup(settings)));
-        Body.Children.Add(Card(BuildUsersGroup()));
-        Body.Children.Add(Card(BuildSuppliersGroup()));
+        // Vòng sửa F-A2: nhóm nhạy cảm chỉ hiện với người có settings.manage (đọc live).
+        // Không có quyền thì chỉ hiện dòng ghi chú — không hiện ô nhập / nút sửa.
+        if (CanManageSettings())
+        {
+            Body.Children.Add(Card(BuildCompanyGroup(settings)));
+            Body.Children.Add(Card(BuildFinanceGroup(settings)));
+            Body.Children.Add(Card(BuildUsersGroup()));
+            Body.Children.Add(Card(BuildSuppliersGroup()));
+        }
+        else
+        {
+            Body.Children.Add(Card(BuildRestrictedNote()));
+        }
+
         Body.Children.Add(Card(BuildSampleGroup()));
         Body.Children.Add(Card(BuildBackupGroup(settings)));
+    }
+
+    /// <summary>Vòng sửa F-A2: dòng ghi chú thay cho 4 nhóm nhạy cảm khi người hiện tại
+    /// không có key settings.manage.</summary>
+    private StackPanel BuildRestrictedNote()
+    {
+        var g = new StackPanel();
+        g.Children.Add(GroupTitle("Cài đặt quản trị"));
+        g.Children.Add(Info("Các nhóm Thông tin công ty, Tài chính, Người dùng & quyền, Nhà cung cấp chỉ Quản lý mới xem/sửa được."));
+        return g;
     }
 
     // ---------- 1. Chung (giữ nguyên ý V2-15; dòng Web thợ giữ nguyên chữ) ----------
@@ -124,7 +167,7 @@ public partial class SettingsView : UserControl
             settings.CompanyName = nameBox.Text.Trim();
             settings.CompanyAddress = addressBox.Text.Trim();
             settings.CompanyContact = contactBox.Text.Trim();
-            _db.SaveSettings(settings);
+            _settingsSvc.SaveSettings(Actor(), settings);
             MessageBox.Show("Đã lưu thông tin công ty.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
             Refresh();
         })));
@@ -173,7 +216,7 @@ public partial class SettingsView : UserControl
             var settings = _db.LoadSettings();
             settings.MarginWarnPercent = warn;
             settings.MarginRedPercent = red;
-            _db.SaveSettings(settings);
+            _settingsSvc.SaveSettings(Actor(), settings);
             MessageBox.Show($"Đã lưu ngưỡng biên: vàng {warn}%, đỏ {red}%.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
             Refresh();
         })));
@@ -204,7 +247,7 @@ public partial class SettingsView : UserControl
         {
             var error = _scheduleParseError ?? PaymentScheduleSettings.Validate(_scheduleDrafts);
             if (error is not null) throw new RuleException(error);
-            _db.SetSetting(PaymentScheduleSettings.SettingsKey, PaymentScheduleSettings.ToJson(_scheduleDrafts));
+            _settingsSvc.SetSetting(Actor(), PaymentScheduleSettings.SettingsKey, PaymentScheduleSettings.ToJson(_scheduleDrafts));
             MessageBox.Show("Đã lưu lịch thanh toán mặc định.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
             Refresh();
         });
@@ -232,7 +275,7 @@ public partial class SettingsView : UserControl
         templateButtons.Children.Add(ActionButton("Lưu mẫu hợp đồng", () => Run(() =>
         {
             if (def is null) throw new RuleException("Chưa có mẫu hợp đồng mặc định.");
-            templateSvc.Update(def.Id, def.Name, templateBox.Text);
+            templateSvc.Update(Actor(), def.Id, def.Name, templateBox.Text);
             MessageBox.Show("Đã lưu mẫu hợp đồng.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
             Refresh();
         })));
@@ -249,7 +292,7 @@ public partial class SettingsView : UserControl
             if (def is null) throw new RuleException("Chưa có mẫu hợp đồng mặc định.");
             if (MessageBox.Show("Ghi đè mẫu hiện tại bằng mẫu hợp đồng chuẩn? Nội dung đã sửa sẽ mất.",
                     "Khôi phục mẫu chuẩn", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-            templateSvc.Update(def.Id, ContractTemplateDefaults.StandardName, ContractTemplateDefaults.Standard);
+            templateSvc.Update(Actor(), def.Id, ContractTemplateDefaults.StandardName, ContractTemplateDefaults.Standard);
             MessageBox.Show("Đã khôi phục mẫu hợp đồng chuẩn.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
             Refresh();
         }));
@@ -367,14 +410,14 @@ public partial class SettingsView : UserControl
                 var owner = Window.GetWindow(this);
                 var newName = PromptDialog.Show(owner!, "Sửa tên vai trò", "Tên vai trò:", role.Name);
                 if (newName is null) return;
-                roleSvc.RenameRole(role.Id, newName);
+                roleSvc.RenameRole(Actor(), role.Id, newName);
                 Refresh();
             })));
             if (!role.IsBuiltIn)
             {
                 var deleteBtn = ActionButton("[Xóa]", () => Run(() =>
                 {
-                    roleSvc.DeleteRole(role.Id);
+                    roleSvc.DeleteRole(Actor(), role.Id);
                     MessageBox.Show($"Đã xóa vai trò “{role.Name}”.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
                     Refresh();
                 }));
@@ -391,7 +434,7 @@ public partial class SettingsView : UserControl
             var owner = Window.GetWindow(this);
             var result = AddRoleDialog.Show(owner!);
             if (result is null) return;
-            roleSvc.AddRole(result.Value.Name, result.Value.Keys);
+            roleSvc.AddRole(Actor(), result.Value.Name, result.Value.Keys);
             Refresh();
         }));
         addRoleBtn.Margin = new Thickness(0, 8, 0, 0);
@@ -420,7 +463,7 @@ public partial class SettingsView : UserControl
         addRow.Children.Add(ActionButton("Thêm người", () => Run(() =>
         {
             var roleId = (long)((ComboBoxItem)roleBox.SelectedItem!).Tag!;
-            userSvc.Add(nameBox.Text, roleId);
+            userSvc.Add(Actor(), nameBox.Text, roleId);
             Refresh();
         })));
         g.Children.Add(addRow);
@@ -447,12 +490,12 @@ public partial class SettingsView : UserControl
                 var owner = Window.GetWindow(this);
                 var result = SupplierDialog.Show(owner!, "Sửa nhà cung cấp", s.Name, s.Phone, s.Note);
                 if (result is null) return;
-                svc.Update(s.Id, result.Value.Name, result.Value.Phone, result.Value.Note);
+                svc.Update(Actor(), s.Id, result.Value.Name, result.Value.Phone, result.Value.Note);
                 Refresh();
             })));
             var deleteBtn = ActionButton("[Xóa]", () => Run(() =>
             {
-                svc.Delete(s.Id);
+                svc.Delete(Actor(), s.Id);
                 MessageBox.Show($"Đã xóa nhà cung cấp “{s.Name}”.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
                 Refresh();
             }));
@@ -467,7 +510,7 @@ public partial class SettingsView : UserControl
             var owner = Window.GetWindow(this);
             var result = SupplierDialog.Show(owner!, "Thêm nhà cung cấp", "", "", "");
             if (result is null) return;
-            svc.Add(result.Value.Name, result.Value.Phone, result.Value.Note);
+            svc.Add(Actor(), result.Value.Name, result.Value.Phone, result.Value.Note);
             Refresh();
         }));
         addBtn.Margin = new Thickness(0, 8, 0, 0);

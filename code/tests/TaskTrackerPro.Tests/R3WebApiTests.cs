@@ -23,7 +23,7 @@ public sealed class R3WebApiTests : IDisposable
         _db = new AppDb(_path);
         var tasks = AppState.InitializeForTests(_db);
         _admin = tasks.CurrentUser;
-        _tho = new UserService(_db).Add("Anh Thợ", (long)Role.Tho);
+        _tho = new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Anh Thợ", (long)Role.Tho);
         new SampleDataV21(_db).Seed(_admin);
         _router = new WebApiRouter(_db, tasks);
     }
@@ -179,7 +179,7 @@ public sealed class R3WebApiTests : IDisposable
         }
         var thoEl = Body(_router.Route("GET", "/api/inventory", TestDbHelper.Q(("userId", _tho.Id.ToString())), null));
         Assert.False(thoEl.GetProperty("items")[0].TryGetProperty("avgCost", out _));
-        var kho = new UserService(_db).Add("Thủ kho", (long)Role.ThuKho);
+        var kho = new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Thủ kho", (long)Role.ThuKho);
         var khoEl = Body(_router.Route("GET", "/api/inventory", TestDbHelper.Q(("userId", kho.Id.ToString())), null));
         Assert.Equal(5000000, khoEl.GetProperty("items")[0].GetProperty("avgCost").GetDouble());
     }

@@ -25,6 +25,24 @@ public static class TestDbHelper
         return new SampleDataV21(db).Seed(AppState.Tasks!.CurrentUser);
     }
 
+    /// <summary>Vòng sửa F-A2 — user Quản lý seed mặc định của DB mới (dùng làm actor cho
+    /// các service cần quyền). DB test mới luôn có 1 user 'Quản lý' (Role 0) do seed.</summary>
+    public static User SeededManager(AppDb db)
+    {
+        using var cmd = db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT Id, Name, Role, IsActive, RoleId FROM Users WHERE Role = 0 ORDER BY Id LIMIT 1;";
+        using var r = cmd.ExecuteReader();
+        if (!r.Read()) throw new InvalidOperationException("DB test không có user Quản lý seed.");
+        return new User
+        {
+            Id = r.GetInt64(0),
+            Name = r.GetString(1),
+            Role = (Role)r.GetInt32(2),
+            IsActive = r.GetInt32(3) == 1,
+            RoleId = r.IsDBNull(4) ? null : r.GetInt64(4),
+        };
+    }
+
     public static void DeleteDbFiles(string path)
     {
         foreach (var suffix in new[] { "", "-wal", "-shm", "-journal" })

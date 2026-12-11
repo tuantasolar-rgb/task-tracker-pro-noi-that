@@ -22,6 +22,8 @@ public sealed class R2UserServiceTests : IDisposable
         TestDbHelper.DeleteDbFiles(_path);
     }
 
+    private User Manager() => TestDbHelper.SeededManager(_db);
+
     [Fact]
     public void List_Seeded_HasDefaultManager()
     {
@@ -37,7 +39,7 @@ public sealed class R2UserServiceTests : IDisposable
     public void Add_ToBuiltInRole_WritesRoleAndRoleId()
     {
         var svc = new UserService(_db);
-        var added = svc.Add("Anh Thợ", 2);
+        var added = svc.Add(Manager(), "Anh Thợ", 2);
         Assert.True(added.Id > 0);
         Assert.Equal(Role.Tho, added.Role);
         Assert.Equal(2, added.RoleId);
@@ -49,9 +51,9 @@ public sealed class R2UserServiceTests : IDisposable
     public void Add_ToCustomRole_WritesRoleId()
     {
         var roles = new RoleService(_db);
-        var custom = roles.AddRole("Kế toán", Array.Empty<string>());
+        var custom = roles.AddRole(Manager(), "Kế toán", Array.Empty<string>());
         var svc = new UserService(_db);
-        var added = svc.Add("Chị Kế toán", custom.Id);
+        var added = svc.Add(Manager(), "Chị Kế toán", custom.Id);
         Assert.Equal(custom.Id, added.RoleId);
         var listed = svc.List().First(u => u.Id == added.Id);
         Assert.Equal("Kế toán", listed.RoleName);
@@ -61,7 +63,7 @@ public sealed class R2UserServiceTests : IDisposable
     public void Add_EmptyName_OrUnknownRole_Throws()
     {
         var svc = new UserService(_db);
-        Assert.Throws<RuleException>(() => svc.Add("  ", 2));
-        Assert.Throws<RuleException>(() => svc.Add("Người mới", 99));
+        Assert.Throws<RuleException>(() => svc.Add(Manager(), "  ", 2));
+        Assert.Throws<RuleException>(() => svc.Add(Manager(), "Người mới", 99));
     }
 }

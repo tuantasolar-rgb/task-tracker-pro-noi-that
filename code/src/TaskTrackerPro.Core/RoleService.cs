@@ -52,9 +52,11 @@ public sealed class RoleService
         };
     }
 
-    /// <summary>Thêm vai trò mới (Id &gt; 4, IsBuiltIn = 0) + quyền đã chọn vào RolePermissions.</summary>
-    public RoleDefinition AddRole(string name, IEnumerable<string> permissionKeys)
+    /// <summary>Thêm vai trò mới (Id &gt; 4, IsBuiltIn = 0) + quyền đã chọn vào RolePermissions.
+    /// Vòng sửa F-A2: chỉ người có <c>settings.manage</c> mới thêm được vai trò.</summary>
+    public RoleDefinition AddRole(User actor, string name, IEnumerable<string> permissionKeys)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         name = (name ?? "").Trim();
         if (name.Length == 0) throw new RuleException("Tên vai trò không được để trống.");
         if (ListRoles().Any(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)))
@@ -75,13 +77,15 @@ public sealed class RoleService
             id = (long)ins.ExecuteScalar()!;
         }
 
-        SetPermissions(id, keys);
+        SetPermissions(actor, id, keys);
         return Get(id)!;
     }
 
-    /// <summary>Đổi tên vai trò — built-in chỉ sửa tên (không xóa), vai trò tự thêm cũng đổi tên được.</summary>
-    public void RenameRole(long id, string newName)
+    /// <summary>Đổi tên vai trò — built-in chỉ sửa tên (không xóa), vai trò tự thêm cũng đổi tên được.
+    /// Vòng sửa F-A2: chỉ người có <c>settings.manage</c> mới đổi tên được vai trò.</summary>
+    public void RenameRole(User actor, long id, string newName)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         _ = Get(id) ?? throw new RuleException("Vai trò không tồn tại.");
         newName = (newName ?? "").Trim();
         if (newName.Length == 0) throw new RuleException("Tên vai trò không được để trống.");
@@ -98,9 +102,11 @@ public sealed class RoleService
     }
 
     /// <summary>Xóa vai trò tự thêm khi chưa có người gán. Built-in → chặn;
-    /// còn người gán → chặn (quyết việc 103 (9)). Quyền của vai trò xóa theo.</summary>
-    public void DeleteRole(long id)
+    /// còn người gán → chặn (quyết việc 103 (9)). Quyền của vai trò xóa theo.
+    /// Vòng sửa F-A2: chỉ người có <c>settings.manage</c> mới xóa được vai trò.</summary>
+    public void DeleteRole(User actor, long id)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         var role = Get(id) ?? throw new RuleException("Vai trò không tồn tại.");
         if (role.IsBuiltIn) throw new RuleException($"Không xóa được vai trò mặc định “{role.Name}” — chỉ sửa tên.");
         var users = ListRoles().First(r => r.Id == id).UserCount;
@@ -128,9 +134,12 @@ public sealed class RoleService
         return PermissionKeys.All.Where(k => granted.Contains(k)).ToList();
     }
 
-    /// <summary>Ghi đè toàn bộ quyền của vai trò bằng tập key đã cho (key lạ → lỗi).</summary>
-    public void SetPermissions(long roleId, IEnumerable<string> permissionKeys)
+    /// <summary>Ghi đè toàn bộ quyền của vai trò bằng tập key đã cho (key lạ → lỗi).
+    /// Vòng sửa F-A2: ghi quyền cũng là thao tác quản trị — cùng guard <c>settings.manage</c>
+    /// như AddRole (AddRole gọi nội bộ qua đây nên truyền actor theo).</summary>
+    public void SetPermissions(User actor, long roleId, IEnumerable<string> permissionKeys)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.SettingsManage);
         _ = Get(roleId) ?? throw new RuleException("Vai trò không tồn tại.");
         var keys = ValidateKeys(permissionKeys);
         using var del = _db.Conn.CreateCommand();

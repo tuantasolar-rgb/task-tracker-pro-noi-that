@@ -8,8 +8,11 @@ public sealed class ReservationService
 
     public ReservationService(AppDb db) => _db = db;
 
-    public Reservation Create(long materialId, double qty, ReservationSource sourceType, long sourceId)
+    /// <summary>Tạo giữ chỗ vật tư. Vòng sửa F-A2: chỉ người có <c>inventory.manage</c>
+    /// (Quản lý / Giám sát / Thủ kho mặc định).</summary>
+    public Reservation Create(User actor, long materialId, double qty, ReservationSource sourceType, long sourceId)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.InventoryManage);
         if (qty <= 0) throw new RuleException("Số lượng giữ chỗ phải lớn hơn 0.");
         using (var check = _db.Conn.CreateCommand())
         {
@@ -68,8 +71,10 @@ public sealed class ReservationService
         return list;
     }
 
-    public void ReleaseBySource(ReservationSource sourceType, long sourceId)
+    /// <summary>Giải phóng giữ chỗ theo nguồn. Vòng sửa F-A2: cùng guard <c>inventory.manage</c>.</summary>
+    public void ReleaseBySource(User actor, ReservationSource sourceType, long sourceId)
     {
+        Authorization.RequirePermission(_db, actor, PermissionKeys.InventoryManage);
         using var del = _db.Conn.CreateCommand();
         del.CommandText = "DELETE FROM Reservations WHERE SourceType = $t AND SourceId = $s;";
         del.Parameters.AddWithValue("$t", (int)sourceType);
