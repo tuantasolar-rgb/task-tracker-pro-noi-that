@@ -166,7 +166,7 @@ jobs:
           $installer = (Resolve-Path releases\v3.0.0\CaiDat-TaskTrackerPro-v3.0.0.exe -ErrorAction Stop).Path
           function ProbeDb($label) {
             $tmp = Join-Path $env:TEMP 'ttpro_dbprobe.txt'
-            dotnet run --project tools/DbProbe -c Release --nologo -- $dbPath > $tmp 2>&1
+            dotnet run --project tools/DbProbe -c Release -- $dbPath > $tmp 2>&1
             if ($LASTEXITCODE -ne 0) { Get-Content $tmp; throw "DbProbe loi (exit $LASTEXITCODE) o $label" }
             $out = Get-Content $tmp -Raw
             Write-Output "--- DbProbe $label ---"
