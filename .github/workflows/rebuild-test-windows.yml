@@ -4,6 +4,8 @@ name: Rebuild test (Windows)
 # chỉ build + WpfSmokeTest (+ SmokeTest/Probe/publish/đóng gói skeleton),
 # KHÔNG installer/release/main, KHÔNG đụng build-installer.yml trên main
 # (trigger của build-installer.yml chỉ push main + workflow_dispatch).
+# Step 16 (vòng sửa F-A2, 11/12/2026): kiểm restart trên DB đã migrate (§5.2) —
+# fixture DB 2.1.0 + đợt mẫu cũ đang bật -> cài 3.0.0 -> mở lại lần 2 -> đối chiếu counts.
 # GitHub App không có quyền `workflows` nên file này CHỈ LƯU HỒ SƠ trong repo;
 # điều phối viên tạo file thật qua web UI GitHub, rồi mới poll CI.
 on:
@@ -148,3 +150,82 @@ jobs:
           if (Test-Path (Join-Path $shellFolders.Desktop 'Task Tracker Pro.lnk')) { Write-Output 'UNINSTALL FAIL: Desktop shortcut still exists'; $fail++ }
           if ($fail -ne 0) { throw "Kiem tra sau go that bai: $fail muc" }
           Write-Output 'Skeleton cai + go OK.'
+
+      - name: Restart check on migrated DB (F-A2 §5.2)
+        # Vong sua F-A2 (11/12/2026): CI phai chung minh "app restart duoc tren DB da
+        # migrate co du lieu cu" — step 15 chi chung minh cai + mo duoc tren DB trong.
+        # Fixture DB 2.1.0 + dot mau V1.1 dang bat (sinh tu probe nhom B, xem
+        # code/tests/fixtures/legacy-2.1.0-with-sample.db.b64) -> cai 3.0.0 silent -> kiem
+        # counts -> dong app -> mo lai lan 2 -> kiem lai counts + AvgCost + phien ban.
+        # Doc so dem bang tools/DbProbe (chi SELECT, khong migrate/khong ghi).
+        shell: pwsh
+        run: |
+          $dataDir = Join-Path $env:LOCALAPPDATA 'TaskTrackerPro'
+          $dbPath = Join-Path $dataDir 'tasktracker.db'
+          $installDir = Join-Path $env:USERPROFILE 'TaskTrackerPro'
+          $installer = (Resolve-Path releases\v3.0.0\CaiDat-TaskTrackerPro-v3.0.0.exe -ErrorAction Stop).Path
+          function ProbeDb($label) {
+            $tmp = Join-Path $env:TEMP 'ttpro_dbprobe.txt'
+            dotnet run --project tools/DbProbe -c Release --nologo -- $dbPath > $tmp 2>&1
+            if ($LASTEXITCODE -ne 0) { Get-Content $tmp; throw "DbProbe loi (exit $LASTEXITCODE) o $label" }
+            $out = Get-Content $tmp -Raw
+            Write-Output "--- DbProbe $label ---"
+            Write-Output $out
+            return $out
+          }
+          function GetVal($out, $key) {
+            $m = [regex]::Match($out, "(?m)^$key=(.+)$")
+            if (-not $m.Success) { throw "DbProbe khong in $key" }
+            return $m.Groups[1].Value.Trim()
+          }
+          # 1. Dat fixture DB 2.1.0 vao thu muc du lieu TRUOC khi cai (xoa sach du lieu
+          # moi cua step 15 de khong lan voi DB da migrate truoc). Fixture luu dang
+          # base64 trong repo (giong app.ico.b64) — giai ma ra file .db tren runner.
+          if (Test-Path $dataDir) { Remove-Item $dataDir -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          $fixtureB64 = (Resolve-Path code\tests\fixtures\legacy-2.1.0-with-sample.db.b64 -ErrorAction Stop).Path
+          $fixtureBytes = [Convert]::FromBase64String((Get-Content $fixtureB64 -Raw).Trim())
+          [IO.File]::WriteAllBytes($dbPath, $fixtureBytes)
+          $before = ProbeDb 'TRUOC CAI (fixture 2.1.0)'
+          if ((GetVal $before 'user_version') -ne '0') { throw 'Fixture khong phai DB 2.1.0 (user_version != 0)' }
+          if ((GetVal $before 'Users') -ne '2' -or (GetVal $before 'Projects') -ne '2' -or (GetVal $before 'Tasks') -ne '2') { throw 'Fixture sai so dong du lieu nguoi dung' }
+          if ((GetVal $before 'SampleBatchesActive') -ne '1') { throw 'Fixture khong co dot mau cu dang bat' }
+          # 2. Cai 3.0.0 silent (giong step 15: doi bang HANDLE HasExited, deadline 600s).
+          $proc = Start-Process -FilePath $installer -PassThru
+          $deadline = (Get-Date).AddSeconds(600)
+          while (-not $proc.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+          if (-not $proc.HasExited) {
+            try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
+            throw 'Restart check: silent install timeout sau 600 giay.'
+          }
+          if ($proc.ExitCode -ne 0) { throw "Restart check: installer exit code $($proc.ExitCode)" }
+          # 3. Kiem sau lan mo dau (selfcheck + :launch da mo app 1 lan trong luc cai).
+          try { Stop-Process -Name TaskTrackerPro -Force -ErrorAction SilentlyContinue } catch { }
+          Start-Sleep -Seconds 3
+          $after1 = ProbeDb 'SAU CAI (lan mo 1)'
+          if ((GetVal $after1 'user_version') -ne '3') { throw 'DB chua migrate len user_version=3' }
+          if ((GetVal $after1 'Users') -ne '2' -or (GetVal $after1 'Projects') -ne '2' -or (GetVal $after1 'Tasks') -ne '2') { throw 'Du lieu nguoi dung mat sau migration' }
+          if ((GetVal $after1 'AvgCost_M1') -ne '50000') { throw 'AvgCost M1 khong giu 50000 sau migration' }
+          if ((GetVal $after1 'SampleBatchesActive') -ne '1') { throw 'Dot mau cu khong con bat sau migration' }
+          if ((GetVal $after1 'RolePermissions') -ne '21') { throw 'RolePermissions khong phai 21 (thieu key settings.manage seed?)' }
+          $ver = (Get-Content (Join-Path $installDir 'version.txt') -Raw).Trim()
+          Write-Output "version.txt: $ver"
+          if ($ver -ne '3.0.0') { throw "Phien ban cai khong phai 3.0.0 (doc duoc: $ver)" }
+          # 4. Mo lai LAN 2: chay app da cai (khong tham so), cho mo, kiem tien trinh song, dong.
+          $app = Start-Process -FilePath (Join-Path $installDir 'app\TaskTrackerPro.exe') -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw 'App tat ngay sau lan mo 2 (exit truoc 10s)' }
+          $title = (Get-Process -Id $app.Id -ErrorAction SilentlyContinue).MainWindowTitle
+          Write-Output "Lan mo 2: app dang chay, MainWindowTitle='$title'"
+          try { Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue } catch { }
+          Start-Sleep -Seconds 3
+          # 5. Kiem lai sau lan mo 2 — so dong phai khop sau lan mo 1.
+          $after2 = ProbeDb 'SAU LAN MO 2'
+          foreach ($k in @('user_version','Users','Projects','Tasks','ChecklistItems','Materials','StockSlips','Deals','Quotes','PaymentInstallments','ReminderTemplates','SampleBatches','Reservations','AvgCost_M1','SampleBatchesActive')) {
+            if ((GetVal $after2 $k) -ne (GetVal $after1 $k)) { throw "So dem $k doi sau lan mo 2: $(GetVal $after1 $k) -> $(GetVal $after2 $k)" }
+          }
+          # 6. Go cai dat (de runner sach nhu step 15); du lieu %LocalAppData% giu lai theo thiet ke.
+          & "$installDir\uninstall.bat"
+          Start-Sleep -Seconds 5
+          if (Test-Path $installDir) { throw 'UNINSTALL FAIL (restart check): install dir still exists' }
+          Write-Output 'Restart tren DB da migrate OK: user_version=3, du lieu du, AvgCost 50000, dot mau con bat, mo lai lan 2 OK.'
