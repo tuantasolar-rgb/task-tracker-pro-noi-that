@@ -1,16 +1,19 @@
-// R4 — WpfSmokeTest: khung chạy được trên Windows thật (CI runner hoặc máy thật).
-// CHỈ BUILD TRÊN VM LINUX (WPF cần Windows — không chạy thật trên VM).
+// R4 + kiểm lại đợt 1 — WpfSmokeTest: khung chạy được trên Windows thật
+// (CI runner hoặc máy thật). CHỈ BUILD TRÊN VM LINUX (WPF cần Windows —
+// không chạy thật trên VM; check chạy thật trên runner sau khi push).
 // Khung: watchdog 5 phút trong Main + chó canh MessageBox trên luồng riêng +
 // Check() in START trước mỗi check (bài học việc 92, xem WpfDriver.cs).
-// Check tracer bullet W1: app mở được + màn mở mặc định đúng vai trò — dùng
-// PlaceholderView của R3, KHÔNG viết test màn cụ thể (test màn thuộc ticket màn).
-// Cách thêm check mới (ticket sau): thêm 1 dòng gọi runner.Check trong
-// RunChecks — check màn mới lái hộp thoại thì dùng WpfDriver (BeginInvoke /
-// ClickClose + chờ Closed 10s), KHÔNG dùng CloseOpenWindows bắn-quên.
+// W1: app mở được + màn mở mặc định đúng vai trò (PlaceholderView R3).
+// W2–W6 (UiChecks.cs, kiểm lại đợt 1 F-A2 theo kế hoạch 11/12/2026 đã duyệt):
+// S6 gating theo vai trò + đổi UserPicker đọc live + CRUD qua nút bấm S6 +
+// sao lưu chỉ hiện thông báo R5 + app mở trên DB đã migrate có dữ liệu cũ.
+// LUỒNG: check chạy trên luồng driver riêng (Task.Run), KHÔNG chạy trên luồng
+// UI — driver bấm nút mở hộp con/MessageBox modal rồi chờ hộp đóng; chạy ngay
+// trên luồng UI rồi tự chờ sẽ chặn dispatcher và deadlock. Mọi đọc/ghi control
+// + DB trong check đều qua Dispatcher.Invoke về luồng UI (xem UiChecks.cs).
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using TaskTrackerPro.Core;
 using TaskTrackerPro.Wpf;
 using TaskTrackerPro.Wpf.Views;
@@ -24,7 +27,7 @@ internal static class Program
     [STAThread]
     public static int Main()
     {
-        Console.WriteLine("Task Tracker Pro 3.0.0 - WpfSmokeTest (R4)");
+        Console.WriteLine("Task Tracker Pro 3.0.0 - WpfSmokeTest (R4 + kiem lai dot 1 F-A2)");
         // Watchdog 5 phút: treo ở check nào thì thoát mã 2 thay vì kẹt mãi.
         var watchdog = new Thread(() =>
         {
@@ -51,9 +54,19 @@ internal static class Program
         {
             db = new AppDb(path);
             AppState.ResetForTests();
-            AppState.Initialize(db);
+            var tasks = AppState.InitializeForTests(db);
+            // DB mới chỉ seed 1 người Quản lý — tạo sẵn Anh Thợ (vai trò Thợ, Id 2)
+            // TRƯỚC khi dựng MainWindow để UserPicker có đủ người cho W2/W4.
+            // Đây là dữ liệu chuẩn bị, không phải thao tác được kiểm (thêm người
+            // qua UI được kiểm riêng ở W5).
+            new UserService(db).Add(tasks.CurrentUser, "Anh Thợ", (long)Role.Tho);
 
-            var app = new Application();
+            var app = new Application
+            {
+                // W6 mở cửa sổ thứ hai trên DB đã migrate rồi đóng cửa sổ đó —
+                // không để đóng cửa sổ làm tắt app giữa chừng; Main tắt tường minh.
+                ShutdownMode = ShutdownMode.OnExplicitShutdown,
+            };
             // Pack URI dùng TÊN ASSEMBLY (TaskTrackerPro — xem TaskTrackerPro.Wpf.csproj
             // AssemblyName), không phải tên project/namespace (TaskTrackerPro.Wpf):
             // dùng sai tên gây FileNotFoundException trên CI Windows (run 48307703867,
@@ -67,28 +80,28 @@ internal static class Program
                 Source = new Uri("/TaskTrackerPro;component/Themes/Controls.xaml", UriKind.Relative),
             });
 
-            var window = new MainWindow(db, AppState.Tasks!, null);
+            var window = new MainWindow(db, tasks, null);
             window.Show();
-            window.Dispatcher.BeginInvoke(
-                new Action(() =>
+            // Luồng driver riêng lái UI (xem ghi chú đầu file) — luồng UI chỉ chạy
+            // dispatcher + các vòng modal của hộp thoại/MessageBox.
+            _ = Task.Run(() =>
+            {
+                try
                 {
-                    try
-                    {
-                        RunChecks(window, runner);
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine("FAIL: RunChecks (" + ex.GetType().Name + ": " + ex.Message + ")");
-                        runError = true;
-                    }
-                    finally
-                    {
-                        _finished = true;
-                        messageBoxWatchdog.Stop();
-                        app.Shutdown();
-                    }
-                }),
-                DispatcherPriority.Background);
+                    RunChecks(window, runner, db, dir);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("FAIL: RunChecks (" + ex.GetType().Name + ": " + ex.Message + ")");
+                    runError = true;
+                }
+                finally
+                {
+                    _finished = true;
+                    messageBoxWatchdog.Stop();
+                    window.Dispatcher.BeginInvoke(new Action(() => app.Shutdown()));
+                }
+            });
             app.Run(window);
         }
         finally
@@ -113,17 +126,20 @@ internal static class Program
         return runner.Failed == 0 && !runError ? 0 : 1;
     }
 
-    private static void RunChecks(MainWindow window, CheckRunner runner)
+    private static void RunChecks(MainWindow window, CheckRunner runner, AppDb db, string tempDir)
     {
         runner.Check("W1 App mo duoc + man mo mac dinh dung vai tro (Quan ly -> Dashboard)", () =>
-        {
-            if (!window.IsVisible) return false;
-            if (AppState.Tasks!.CurrentUser.Role != Role.QuanLy) return false;
-            if (Navigation.DefaultScreenFor(Role.QuanLy) != Navigation.Dashboard) return false;
-            var title = WpfDriver.FindNamed<TextBlock>(window, "ScreenTitle");
-            if (title is null || title.Text != "Dashboard") return false;
-            var host = WpfDriver.FindNamed<ContentControl>(window, "ContentHost");
-            return host?.Content is PlaceholderView;
-        });
+            window.Dispatcher.Invoke(() =>
+            {
+                if (!window.IsVisible) return false;
+                if (AppState.Tasks!.CurrentUser.Role != Role.QuanLy) return false;
+                if (Navigation.DefaultScreenFor(Role.QuanLy) != Navigation.Dashboard) return false;
+                var title = WpfDriver.FindNamed<TextBlock>(window, "ScreenTitle");
+                if (title is null || title.Text != "Dashboard") return false;
+                var host = WpfDriver.FindNamed<ContentControl>(window, "ContentHost");
+                return host?.Content is PlaceholderView;
+            }));
+        UiChecks.RunSettingsChecks(window, runner, db);
+        UiChecks.RunMigratedDbCheck(window, runner, tempDir);
     }
 }

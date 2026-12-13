@@ -21,5 +21,7 @@
     <Compile Include="CheckRunner.cs" />
     <Compile Include="WpfDriver.cs" />
     <Compile Include="MessageBoxWatchdog.cs" />
+    <Compile Include="UiChecks.cs" />
+    <Compile Include="LegacySchema.cs" />
   </ItemGroup>
 </Project>
