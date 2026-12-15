@@ -1,7 +1,7 @@
 # Task: Rebuild R4 — Test harness mới TDD + check tương phản (Q8)
 
 - **Task ID:** `2026-12-09-rebuild-r4-test-harness`
-- **Trạng thái:** `pending_confirmation`
+- **Trạng thái:** `done` (CI xanh cả 2 workflow — QG #13 run 48538478977 + Windows #12 run 48538478994, commit e0cd147, 10/12/2026 — đóng ticket)
 - **Ngày tạo:** 2026-12-09
 - **Đợt:** 1 — Khung + dữ liệu nền
 - **Blocked by:** R0 (cần nhánh `rebuild` + solution mới + CI)
@@ -20,7 +20,7 @@ Dựng harness kiểm chứng mới cho vòng xây lại trên nhánh `rebuild`:
 - [x] SmokeTest (logic + API service) + DashboardWebProbe (Web thợ HttpListener + wwwroot) chạy được trên VM Linux tại chỗ. — SmokeTest 5/5, DashboardWebProbe 3/3, exit 0 trên VM (router thuần, không socket; `HttpListener.Start` thật chờ Windows/CI).
 - [x] `tools/check_contrast.py` chạy được, ngưỡng ≥ 4,5:1 cả 2 theme; cặp đã biết: F1 (TextSub/CardBg) + việc 108 (SelectedBg: sáng 17,06:1/4,55:1, tối 12,09:1/8,20:1) — biên mỏng 4,55:1 là hệ quả toán học, script kiểm lại sau mỗi lần đổi token. — Script chạy exit 0, mọi cặp ≥ 4,5:1 cả 2 theme. LƯU Ý: số 4,55:1 trong ticket đã cũ — đo trên đĩa hiện SelectedBg sáng TextSub = 4,98:1 (đúng baseline R3); cặp mỏng nhất sáng là TextSub/KanbanColumnBg 4,52:1, tối là CyanText/ChipCyan 4,59:1.
 - [x] Quy tắc đếm: số check/test chỉ ghi sau khi đếm trên đĩa (`grep Check("` / đếm `[Fact]`), không ghi từ trạng thái mong đợi (bài học việc 98). — `[Fact]` = 131, `Check("` = 9 (5 + 1 + 3), đếm trên đĩa ngày 09/12/2026 (xem `docs/HANDOFF-R4.md` §5).
-- [ ] CI chạy đủ: build + format + xUnit + SmokeTest + WebProbe + WpfSmokeTest (Windows) xanh trên skeleton (0 test/check lúc đầu vẫn xanh — số đếm tăng dần theo từng ticket sau). — CHỜ CI: 2 workflow chưa tồn tại trên nhánh `rebuild` (tạo qua web UI — điều phối viên lo riêng, như R0–R3). Trên VM mọi bước tương đương đều xanh (build 0/0, format exit 0, harness 131 pass, SmokeTest 5/5, WebProbe 3/3, check_contrast exit 0).
+- [x] CI chạy đủ: build + format + xUnit + SmokeTest + WebProbe + WpfSmokeTest (Windows) xanh trên skeleton (0 test/check lúc đầu vẫn xanh — số đếm tăng dần theo từng ticket sau). — ĐÃ XONG: CI chạy đủ và xanh trên nhánh `rebuild` (run Windows #12, commit e0cd147, 10/12/2026): build 8s + format 59s + xUnit 4m 24s + SmokeTest 2s + WebProbe 2s + WpfSmokeTest 6s đều PASS, xác nhận trực tiếp trên trang run. Trên VM mọi bước tương đương đều xanh (build 0/0, format exit 0, harness 135 pass, SmokeTest 5/5, WebProbe 3/3, check_contrast exit 0).
 
 ## Plan (kế hoạch)
 
@@ -36,13 +36,13 @@ Dựng harness kiểm chứng mới cho vòng xây lại trên nhánh `rebuild`:
 - [x] WpfSmokeTest khung (driver đúng mẫu việc 92) build 0/0, chạy trên Windows — build 0/0 xong, chạy thật chờ CI
 - [x] SmokeTest + DashboardWebProbe chạy trên VM Linux
 - [x] check_contrast.py chạy được, ngưỡng ≥ 4,5:1
-- [ ] CI xanh trên nhánh rebuild — chờ CI
+- [x] CI xanh trên nhánh rebuild — ĐÃ XONG: QG #13 (Success, 1m 24s) + Windows #12 (Success, 7m 21s), commit e0cd147, xác nhận trực tiếp trên trang run, 10/12/2026.
 
 ## Notes (ghi chú)
 
 - Không làm: test của từng màn (mỗi ticket màn viết test TDD của chính nó); tính năng app.
 - Test cũ không copy — nhưng bài học driver test WPF từ việc 92 (fix2–fix10) PHẢI mang sang (đã ghi trong Acceptance + `AGENTS.md`).
-- Trạng thái giữ `pending_confirmation` (không đổi sang done) vì 2 mục chờ CI còn mở (xem Acceptance + `docs/HANDOFF-R4.md` §7). Hướng dẫn ticket sau dùng harness: `docs/HANDOFF-R4.md` §8.
+- Trạng thái đã đổi sang `done` ngày 10/12/2026: CI xanh cả 2 workflow (QG #13 + Windows #12, commit e0cd147) nên 2 mục chờ CI đã đóng (xem Acceptance). Hướng dẫn ticket sau dùng harness: `docs/HANDOFF-R4.md` §8.
 
 ### Quyết Giám đốc khi duyệt kế hoạch 110 (áp cho ticket này — ĐÃ CHỐT, không hỏi lại)
 

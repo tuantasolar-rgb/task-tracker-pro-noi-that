@@ -22,6 +22,13 @@
     <Compile Include="WpfDriver.cs" />
     <Compile Include="MessageBoxWatchdog.cs" />
     <Compile Include="UiChecks.cs" />
+    <Compile Include="R5UiChecks.cs" />
+    <Compile Include="R6UiChecks.cs" />
+    <Compile Include="R7UiChecks.cs" />
+    <Compile Include="R8UiChecks.cs" />
+    <Compile Include="R9UiChecks.cs" />
+    <Compile Include="R10UiChecks.cs" />
+    <Compile Include="R11UiChecks.cs" />
     <Compile Include="LegacySchema.cs" />
   </ItemGroup>
 </Project>

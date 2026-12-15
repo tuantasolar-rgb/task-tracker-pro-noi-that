@@ -29,10 +29,21 @@ public sealed class AppDb : IDisposable
 
     private readonly SqliteConnection _conn;
 
+    /// <summary>R5: đường dẫn file DB đang mở (BackupService copy/khôi phục đúng file này).</summary>
+    public string DbPath { get; }
+
     public AppDb(string dbPath)
     {
+        DbPath = dbPath;
         Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
-        _conn = new SqliteConnection($"Data Source={dbPath}");
+        // Pooling=False (R5): app chỉ dùng 1 kết nối duy nhất nên pooling không
+        // có ích, mà còn giữ handle + file -wal mở sau Dispose — (a) test mở hàng
+        // trăm DB tạm trong 1 process sẽ rò rỉ -wal (~800KB schema+seed chưa
+        // checkpoint/DB) tới khi tmpfs 512M đầy giữa chừng (SQLITE_FULL ở lần mở
+        // AppDb thứ ~170 của harness); (b) Restore: AppDb mới mở cùng đường dẫn
+        // sẽ nhận lại handle cũ trong pool và thấy dữ liệu TRƯỚC khi khôi phục.
+        // Tắt pooling thì Dispose đóng thật + checkpoint + xóa -wal.
+        _conn = new SqliteConnection($"Data Source={dbPath};Pooling=False");
         _conn.Open();
         using var pragma = _conn.CreateCommand();
         pragma.CommandText = "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;";
@@ -55,6 +66,11 @@ public sealed class AppDb : IDisposable
         var version = GetUserVersion();
         var legacy = version < SchemaVersion && TableExists("Users");
         CreateSchema();
+        // R9: 2 cột ngày/người hoàn thành phiếu kho (§C-S9: hộp chi tiết hiện trạng thái +
+        // ngày hoàn thành + người hoàn thành). Chạy LUÔN trên mọi DB (kể cả DB v3 đã có —
+        // MigrateLegacy chỉ chạy cho DB 2.1.0 nên không chạm được DB v3; EnsureColumn có
+        // guard nên chạy lại không lỗi). DB mới đã có 2 cột này trong CREATE TABLE.
+        EnsureR9Columns();
         // Roles phải có TRƯỚC MigrateLegacy: BackfillUsersRoleId gán Users.RoleId = Role,
         // FK Users.RoleId → Roles(Id) sẽ chết nếu bảng Roles còn trống.
         SeedRoles();
@@ -188,6 +204,7 @@ public sealed class AppDb : IDisposable
                             TaskId INTEGER REFERENCES Tasks(Id), ReceiverId INTEGER REFERENCES Users(Id),
                             Supplier TEXT NOT NULL DEFAULT '', UnitPrice REAL,
                             Status INTEGER NOT NULL DEFAULT 1, UnitCost REAL,
+                            CompletedAtUtc TEXT, CompletedById INTEGER REFERENCES Users(Id),
                             Note TEXT NOT NULL DEFAULT '',
                             QuoteId INTEGER REFERENCES Quotes(Id),
                             CreatedById INTEGER NOT NULL REFERENCES Users(Id), CreatedAtUtc TEXT NOT NULL,
@@ -357,6 +374,23 @@ public sealed class AppDb : IDisposable
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
                             Name TEXT NOT NULL, BodyText TEXT NOT NULL DEFAULT '',
                             IsDefault INTEGER NOT NULL DEFAULT 0);
+                        -- R8 (§D1 spec V2.1 / §2.21 kế hoạch 110): trung tâm thông báo.
+                        -- PHÁT HIỆN: R1 đợt 1 KHÔNG tạo bảng này trong schema xây lại
+                        -- (chỉ tạo Reservations/ChangeOrders/Suppliers/ContractTemplates)
+                        -- dù ticket R8 ghi "Blocked by: R1 (schema Notifications)".
+                        -- Thêm đúng DDL đã duyệt ở V2-15 T1 (không thêm cột mới, không
+                        -- sửa bảng cũ): CREATE TABLE IF NOT EXISTS nên DB cũ mở lên
+                        -- cũng có bảng mà không mất dữ liệu; RelatedId nullable —
+                        -- loại suy ra từ Kind (R1/R2→Task, R3→Quote, R4→Material,
+                        -- R6→không có).
+                        CREATE TABLE IF NOT EXISTS Notifications (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            Kind INTEGER NOT NULL, Title TEXT NOT NULL, Body TEXT NOT NULL DEFAULT '',
+                            RelatedId INTEGER, CreatedAtUtc TEXT NOT NULL,
+                            IsRead INTEGER NOT NULL DEFAULT 0,
+                            UserId INTEGER NOT NULL REFERENCES Users(Id));
+                        CREATE INDEX IF NOT EXISTS IX_Notifications_User ON Notifications(UserId);
+                        CREATE INDEX IF NOT EXISTS IX_Notifications_UserUnread ON Notifications(UserId, IsRead);
             """;
         cmd.ExecuteNonQuery();
     }
@@ -415,6 +449,24 @@ public sealed class AppDb : IDisposable
             BackfillReservations(tx);
             BackfillAvgCost(tx);
             SetSettingTx(tx, "R1.MigratedAtUtc", DateTime.UtcNow.ToString("o"));
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>R9: thêm 2 cột hoàn thành phiếu kho cho DB đã có (xem EnsureSchema).
+    /// Idempotent: cột đã có thì bỏ qua.</summary>
+    private void EnsureR9Columns()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "StockSlips", "CompletedAtUtc", "TEXT");
+            EnsureColumn(tx, "StockSlips", "CompletedById", "INTEGER REFERENCES Users(Id)");
             tx.Commit();
         }
         catch
@@ -897,6 +949,8 @@ public sealed class AppDb : IDisposable
         DefaultVatPercent = double.TryParse(GetSetting("DefaultVatPercent", ""), out var v) && v >= 0 && v <= 100 ? v : 10,
         WarrantyMonthsStructure = ParsePositiveInt(GetSetting("WarrantyMonthsStructure", ""), 24),
         WarrantyMonthsAccessory = ParsePositiveInt(GetSetting("WarrantyMonthsAccessory", ""), 12),
+        // R5 (§D5): ngưỡng tải Workload — giá trị lưu không hợp lệ (< 1) thì về mặc định 3.
+        WorkloadDailyThreshold = ParsePositiveInt(GetSetting("WorkloadDailyThreshold", ""), Workload.DefaultDailyThreshold),
     };
 
     private static int ParseMargin(string raw, int fallback) =>
@@ -921,7 +975,14 @@ public sealed class AppDb : IDisposable
         SetSetting("DefaultVatPercent", s.DefaultVatPercent.ToString());
         SetSetting("WarrantyMonthsStructure", s.WarrantyMonthsStructure.ToString());
         SetSetting("WarrantyMonthsAccessory", s.WarrantyMonthsAccessory.ToString());
+        SetSetting("WorkloadDailyThreshold", s.WorkloadDailyThreshold.ToString());
     }
 
-    public void Dispose() => _conn.Dispose();
+    public void Dispose()
+    {
+        // Ghi WAL vào file chính trước khi đóng để không còn -wal sót lại sau
+        // khi connection đóng (kể cả khi ai đó bật lại pooling sau này).
+        try { WalCheckpoint(); } catch { /* đóng vẫn phải tiếp tục */ }
+        _conn.Dispose();
+    }
 }

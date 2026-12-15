@@ -3,10 +3,16 @@
 // không chạy thật trên VM; check chạy thật trên runner sau khi push).
 // Khung: watchdog 5 phút trong Main + chó canh MessageBox trên luồng riêng +
 // Check() in START trước mỗi check (bài học việc 92, xem WpfDriver.cs).
-// W1: app mở được + màn mở mặc định đúng vai trò (PlaceholderView R3).
+// W1: app mở được + màn mở mặc định đúng vai trò (DashboardView thật từ R11).
 // W2–W6 (UiChecks.cs, kiểm lại đợt 1 F-A2 theo kế hoạch 11/12/2026 đã duyệt):
 // S6 gating theo vai trò + đổi UserPicker đọc live + CRUD qua nút bấm S6 +
-// sao lưu chỉ hiện thông báo R5 + app mở trên DB đã migrate có dữ liệu cũ.
+// sao lưu/khôi phục mở hộp chọn file thật (R5) + app mở trên DB đã migrate có dữ liệu cũ.
+// R5 (R5UiChecks.cs): S0/S1/S2 mở được + AddRoleDialog đủ 12 key +
+// gating nút xóa đợt mẫu + lưu ngưỡng Workload qua UI.
+// R6 (R6UiChecks.cs): S3 chi tiết việc + S5 tạo/sửa việc + F6-S3.
+// R7 (R7UiChecks.cs): S15 Gantt (baseline + cờ Trễ 10pp + trạng thái trống).
+// R8 (R8UiChecks.cs): N1 chuông + badge + panel 360px + "Mở" đi đúng màn +
+// "Xem tất cả" mở S0 lọc attention + "Đánh dấu đã đọc" xóa badge.
 // LUỒNG: check chạy trên luồng driver riêng (Task.Run), KHÔNG chạy trên luồng
 // UI — driver bấm nút mở hộp con/MessageBox modal rồi chờ hộp đóng; chạy ngay
 // trên luồng UI rồi tự chờ sẽ chặn dispatcher và deadlock. Mọi đọc/ghi control
@@ -137,9 +143,16 @@ internal static class Program
                 var title = WpfDriver.FindNamed<TextBlock>(window, "ScreenTitle");
                 if (title is null || title.Text != "Dashboard") return false;
                 var host = WpfDriver.FindNamed<ContentControl>(window, "ContentHost");
-                return host?.Content is PlaceholderView;
+                return host?.Content is DashboardView;
             }));
         UiChecks.RunSettingsChecks(window, runner, db);
+        R5UiChecks.RunR5Checks(window, runner, db);
+        R6UiChecks.RunR6Checks(window, runner, db);
+        R7UiChecks.RunR7Checks(window, runner, db);
+        R8UiChecks.RunR8Checks(window, runner, db);
+        R9UiChecks.RunR9Checks(window, runner, db);
+        R10UiChecks.RunR10Checks(window, runner, db);
+        R11UiChecks.RunR11Checks(window, runner, db);
         UiChecks.RunMigratedDbCheck(window, runner, tempDir);
     }
 }

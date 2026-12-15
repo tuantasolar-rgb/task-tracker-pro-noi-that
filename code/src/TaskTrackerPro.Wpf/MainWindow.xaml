@@ -5,7 +5,7 @@
     <!-- R3 — Khung chung (spec V2-15 §B): top bar 56px + sidebar 200px (5 nhóm cũ +
          nhóm "Tài chính" mới giữa "Bán hàng" và "Zalo") + vùng làm việc cuộn dọc.
          Nút nav cao 44px (§B3); UserPicker cao 32px (§B2). -->
-    <Grid Background="{StaticResource AppBg}">
+    <Grid x:Name="RootGrid" Background="{StaticResource AppBg}">
         <Grid.RowDefinitions>
             <RowDefinition Height="56" />
             <RowDefinition Height="*" />
@@ -22,7 +22,7 @@
                     <TextBlock x:Name="ScreenTitle" Style="{StaticResource ScreenTitle}" />
                     <TextBlock x:Name="ScreenDescription" FontSize="13" Foreground="{StaticResource TextSub}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="TopBarActions" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <ComboBox x:Name="UserPicker" Width="200" Height="32" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" />
                     <Button x:Name="SettingsButton" Content="Cài đặt" Style="{StaticResource CompactButton}" />
                 </StackPanel>

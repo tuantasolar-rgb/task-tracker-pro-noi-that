@@ -22,6 +22,8 @@ public sealed class AddRoleDialog : Window
         (PermissionKeys.InventoryManage, "Quản lý kho"),
         (PermissionKeys.MarginView, "Xem biên lợi nhuận"),
         (PermissionKeys.ZaloManage, "Quản lý nhóm Zalo"),
+        // R5: thêm settings.manage — đủ 12 key, khớp PermissionKeys.All.
+        (PermissionKeys.SettingsManage, "Quản lý cài đặt"),
     };
 
     private readonly TextBox _nameBox;

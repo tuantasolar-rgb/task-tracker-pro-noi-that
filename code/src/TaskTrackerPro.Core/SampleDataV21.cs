@@ -40,11 +40,11 @@ public sealed class SampleDataV21
         };
     }
 
-    /// <summary>Tạo đợt mẫu V2.1 — chỉ Quản lý (như mẫu cũ).</summary>
+    /// <summary>Tạo đợt mẫu V2.1 — chỉ người có quyền <c>settings.manage</c>
+    /// (vai trò tùy chỉnh có key này cũng được, không riêng Quản lý).</summary>
     public SampleBatch Seed(User admin)
     {
-        if (admin.Role != Role.QuanLy)
-            throw new RuleException("Chỉ Quản lý mới được tạo dữ liệu mẫu.");
+        Authorization.RequirePermission(_db, admin, PermissionKeys.SettingsManage);
         if (GetActiveBatch() is not null)
             throw new RuleException("Đã có dữ liệu mẫu, xóa trước khi tạo lại.");
 

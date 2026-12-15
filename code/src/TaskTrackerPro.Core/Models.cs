@@ -187,12 +187,19 @@ public sealed class WorkTask
     public int ChecklistDone { get; set; }
     public int PhotoCount { get; set; }
     public bool HasMaterialShortage { get; set; }
+    /// <summary>R5: tên dự án + tên người làm hiển thị (đọc kèm trong SELECT của
+    /// TaskService để S1 khỏi truy vấn N+1; không lưu DB).</summary>
+    public string ProjectName { get; set; } = "";
+    public string AssigneeName { get; set; } = "";
     public bool IsOverdue => Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)
         && DueDate < DateOnly.FromDateTime(DateTime.UtcNow);
 
-    /// <summary>% xong tính từ checklist, không nhập tay. 0 khi chưa có bước nào.</summary>
-    public int ChecklistPercent => ChecklistTotal == 0 ? 0
-        : (int)Math.Round(100.0 * ChecklistDone / ChecklistTotal);
+    /// <summary>
+    /// % xong tính từ checklist, không nhập tay. 0 khi chưa có bước nào.
+    /// Dùng công thức chung duy nhất <see cref="TaskService.WeightedChecklistPercent(int, int)"/>
+    /// (§D4) — S0/S1/S2/S3/S4 không tính lại.
+    /// </summary>
+    public int ChecklistPercent => TaskService.WeightedChecklistPercent(ChecklistDone, ChecklistTotal);
 }
 
 public sealed class ChecklistItem
@@ -285,6 +292,8 @@ public sealed class AuditLog
     public string Action { get; set; } = "";    // tạo / bắt đầu / hoàn thành / nghiệm thu / hủy / mở lại / ...
     public string Detail { get; set; } = "";
     public DateTime AtUtc { get; set; }
+    /// <summary>R6: tên người thực hiện — chỉ đọc kèm khi liệt kê lịch sử, không lưu DB.</summary>
+    public string UserName { get; set; } = "";
 }
 
 /// <summary>Cài đặt máy (S6): thư mục, giới hạn ảnh, nhắc sao lưu. Số mặc định đã chốt 02/12: ảnh ~500KB–1MB, nhắc sao lưu 7 ngày.</summary>
@@ -331,6 +340,11 @@ public sealed class AppSettings
     /// <summary>Hạn bảo hành tính từ ngày nghiệm thu bàn giao theo loại hạng mục.</summary>
     public DateOnly WarrantyEndDate(DateOnly acceptanceDate, bool structure) =>
         acceptanceDate.AddMonths(structure ? WarrantyMonthsStructure : WarrantyMonthsAccessory);
+
+    /// <summary>R5 (§D5 spec V2-15): ngưỡng tải Workload — số việc Đang làm tối đa
+    /// của 1 người trong 1 ngày trước khi ô lưới vàng (vượt 1,5× thì đỏ).
+    /// Mặc định 3, đổi được trong S6 (nhóm Chung, chỉ Quản lý).</summary>
+    public int WorkloadDailyThreshold { get; set; } = Workload.DefaultDailyThreshold;
 
     /// <summary>R2: validation ngưỡng biên S6 — số nguyên 0–100, mức đỏ &lt; mức vàng.
     /// Trả null khi hợp lệ, ngược lại trả thông báo lỗi tiếng Việt (sai thì lỗi + không lưu).</summary>
@@ -420,7 +434,8 @@ public static class SlipTypeNames
 
 /// <summary>R1: trạng thái phiếu kho (Q-K4 spec V2.1). Lưu tạm = chưa trừ/cộng tồn;
 /// Hoàn thành = đã trừ/cộng tồn; Đã hủy = phiếu hủy (giữ lịch sử).
-/// R1 mặc định tạo mới là Hoàn thành (giữ hành vi cũ); R9 đổi mặc định thành Lưu tạm.</summary>
+/// R9: mặc định tạo mới là Lưu tạm (chưa trừ/cộng tồn — quy tắc K3);
+/// phiếu cũ migration thành Hoàn thành (giữ nguyên số tồn đã tính).</summary>
 public enum SlipStatus { LuuTam = 0, HoanThanh = 1, DaHuy = 2 }
 
 public static class SlipStatusNames
@@ -449,11 +464,17 @@ public sealed class StockSlip
     public long? ReceiverId { get; set; }       // Phiếu xuất: người nhận (bắt buộc)
     public string Supplier { get; set; } = "";  // Phiếu nhập: nhà cung cấp (text, không bắt buộc)
     public double? UnitPrice { get; set; }      // Phiếu nhập: đơn giá VND (số nguyên, không bắt buộc)
-    /// <summary>R1: trạng thái phiếu. Phiếu cũ migration thành Hoàn thành.</summary>
-    public SlipStatus Status { get; set; } = SlipStatus.HoanThanh;
+    /// <summary>R1: trạng thái phiếu. Phiếu cũ migration thành Hoàn thành.
+    /// R9: phiếu mới tạo ở Lưu tạm (chưa trừ/cộng tồn — quy tắc K3).</summary>
+    public SlipStatus Status { get; set; } = SlipStatus.LuuTam;
     /// <summary>R1: snapshot giá vốn tại lúc phiếu xuất Hoàn thành (= AvgCost lúc đó),
     /// dùng cho P&amp;L, không tính lại sau. Phiếu nhập để null.</summary>
     public double? UnitCost { get; set; }
+    /// <summary>R9: ngày hoàn thành phiếu (bấm [Hoàn thành] ở S9) — hộp chi tiết S9
+    /// hiện "ngày hoàn thành + người hoàn thành (nếu có)". Null khi còn Lưu tạm/Đã hủy.</summary>
+    public DateTime? CompletedAtUtc { get; set; }
+    /// <summary>R9: người bấm [Hoàn thành] (Id Users). Null khi chưa hoàn thành.</summary>
+    public long? CompletedById { get; set; }
     public string Note { get; set; } = "";
     public long CreatedById { get; set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -882,6 +903,58 @@ public sealed class ReminderLog
     public string Summary { get; set; } = "";
     public long CreatedById { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+}
+
+// ---------- R8: Trung tâm thông báo N1 + engine nhắc R1–R6 (§2.21 kế hoạch 110 / §D1 spec V2.1) ----------
+
+/// <summary>R8: loại thông báo. RelatedId suy ra từ Kind: Overdue/DueToday/
+/// PendingAcceptance → Task; QuoteExpiring → Quote; StockLow/MaterialShortage →
+/// Material; ContractSigning → Contract; EndOfDayReport → null (nhắc chung).
+/// MaterialShortage + ContractSigning chỉ định tuyến ở panel (R8) — engine tạo
+/// chúng thuộc ticket màn kho/hợp đồng sau này, engine R8 chỉ tạo 5 quy tắc
+/// R1–R5 + R6 (xem <see cref="NotificationEngine"/>).</summary>
+public enum NotificationKind
+{
+    Overdue = 0,
+    DueToday = 1,
+    PendingAcceptance = 2,
+    QuoteExpiring = 3,
+    StockLow = 4,
+    MaterialShortage = 5,
+    ContractSigning = 6,
+    EndOfDayReport = 7,
+}
+
+/// <summary>Tên hiển thị của loại thông báo (dùng ở nhật ký nhắc S7/R11).</summary>
+public static class NotificationKindNames
+{
+    public static string NameOf(NotificationKind k) => k switch
+    {
+        NotificationKind.Overdue => "Việc quá hạn",
+        NotificationKind.DueToday => "Việc hết hạn hôm nay",
+        NotificationKind.PendingAcceptance => "Chờ nghiệm thu",
+        NotificationKind.QuoteExpiring => "Báo giá sắp hết hạn",
+        NotificationKind.StockLow => "Tồn kho thấp",
+        NotificationKind.MaterialShortage => "Vật tư thiếu",
+        NotificationKind.ContractSigning => "Hợp đồng sắp ký",
+        NotificationKind.EndOfDayReport => "Báo cáo cuối ngày",
+        _ => k.ToString(),
+    };
+}
+
+/// <summary>R8: 1 thông báo trong app (chuông ở thanh trên). Giữ tối đa 100
+/// thông báo/tài khoản, cũ hơn tự xóa (<see cref="NotificationService.Prune"/>).
+/// 1 mục = 1 dòng lịch sử — engine chống trùng 1 mục/ngày theo Kind + RelatedId.</summary>
+public sealed class Notification
+{
+    public long Id { get; set; }
+    public NotificationKind Kind { get; set; }
+    public string Title { get; set; } = "";
+    public string Body { get; set; } = "";
+    public long? RelatedId { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public bool IsRead { get; set; }
+    public long UserId { get; set; }
 }
 
 // ---------- R1: Bảng mới (§3.1 kế hoạch 110 / §D1 spec V2.1) ----------

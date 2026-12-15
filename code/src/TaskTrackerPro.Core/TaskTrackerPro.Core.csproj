@@ -47,9 +47,23 @@
     <Compile Include="TaskState.cs" />
     <Compile Include="AppState.cs" />
     <Compile Include="SupplierService.cs" />
+    <Compile Include="StockService.cs" />
+    <Compile Include="ExportTemplates.cs" />
     <Compile Include="ContractTemplateService.cs" />
     <Compile Include="ReservationService.cs" />
     <Compile Include="ChangeOrderService.cs" />
+    <Compile Include="NotificationService.cs" />
+    <Compile Include="NotificationEngine.cs" />
+    <Compile Include="NotificationTarget.cs" />
+    <Compile Include="TaskService.cs" />
+    <Compile Include="GanttService.cs" />
+    <Compile Include="DashboardService.cs" />
+    <Compile Include="DashboardExport.cs" />
+    <Compile Include="KanbanColumns.cs" />
+    <Compile Include="Workload.cs" />
+    <Compile Include="Eisenhower.cs" />
+    <Compile Include="SampleService.cs" />
+    <Compile Include="BackupService.cs" />
     <Compile Include="SettingsService.cs" />
   </ItemGroup>
 </Project>

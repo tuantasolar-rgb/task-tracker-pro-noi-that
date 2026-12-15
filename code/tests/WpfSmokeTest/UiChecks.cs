@@ -23,10 +23,10 @@ namespace WpfSmokeTest;
 
 internal static class UiChecks
 {
-    private static readonly string[] SensitiveGroups =
+    internal static readonly string[] SensitiveGroups =
         { "Thông tin công ty", "Tài chính", "Người dùng & quyền", "Nhà cung cấp" };
 
-    private static readonly string[] AllGroups =
+    internal static readonly string[] AllGroups =
     {
         "Chung", "Giao diện", "Thông tin công ty", "Tài chính",
         "Người dùng & quyền", "Nhà cung cấp", "Dữ liệu mẫu", "Sao lưu / Khôi phục",
@@ -89,7 +89,7 @@ internal static class UiChecks
             return true;
         });
 
-        runner.Check("W5 CRUD qua nut bam S6 + sao luu chi hien thong bao R5", () =>
+        runner.Check("W5 CRUD qua nut bam S6 + sao luu/khoi phuc mo hop chon file that (R5)", () =>
         {
             // Đang là Quản lý, S6 đang mở (cuối W4). Mở lại cho chắc trạng thái sạch.
             var view = OpenSettings(window);
@@ -105,12 +105,12 @@ internal static class UiChecks
             view = CurrentSettings(window);
             PreviewTemplateViaUi(window, view);
             view = CurrentSettings(window);
-            BackupNoticesViaUi(window, view, db);
+            BackupDialogsViaUi(window, view, db);
             return true;
         });
     }
 
-    private static void AddRoleViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void AddRoleViaUi(MainWindow window, SettingsView view, AppDb db)
     {
         var addBtn = FindButton(window, view, "[+ Thêm vai trò]");
         WpfDriver.ClickBeginInvoke(addBtn);
@@ -140,7 +140,7 @@ internal static class UiChecks
             "W5a S6 hiện vai trò KTS 3D sau Refresh");
     }
 
-    private static void AddUserViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void AddUserViaUi(MainWindow window, SettingsView view, AppDb db)
     {
         Ui(window, () =>
         {
@@ -161,7 +161,7 @@ internal static class UiChecks
             "W5b S6 hiện người dùng Chị KTS sau Refresh");
     }
 
-    private static void AddSupplierViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void AddSupplierViaUi(MainWindow window, SettingsView view, AppDb db)
     {
         WpfDriver.ClickBeginInvoke(FindButton(window, view, "[+ Thêm]"));
         var dialog = WaitForWindow<SupplierDialog>(window, "hộp Thêm nhà cung cấp");
@@ -184,7 +184,7 @@ internal static class UiChecks
             "W5c S6 hiện nhà cung cấp sau Refresh");
     }
 
-    private static void SaveThresholdsViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void SaveThresholdsViaUi(MainWindow window, SettingsView view, AppDb db)
     {
         Ui(window, () =>
         {
@@ -198,7 +198,7 @@ internal static class UiChecks
             $"W5d: ngưỡng trong DB là vàng {settings.MarginWarnPercent}/đỏ {settings.MarginRedPercent}, kỳ vọng 25/12");
     }
 
-    private static void SaveScheduleViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void SaveScheduleViaUi(MainWindow window, SettingsView view, AppDb db)
     {
         Ui(window, () =>
         {
@@ -216,7 +216,7 @@ internal static class UiChecks
             $"W5e: lịch trong DB là {string.Join("/", percents)}, kỳ vọng 50/30/20");
     }
 
-    private static void PreviewTemplateViaUi(MainWindow window, SettingsView view)
+    internal static void PreviewTemplateViaUi(MainWindow window, SettingsView view)
     {
         WpfDriver.ClickBeginInvoke(FindButton(window, view, "[Xem trước]"));
         var dialog = WaitForWindow<ContractPreviewWindow>(window, "hộp Xem trước mẫu hợp đồng");
@@ -228,14 +228,42 @@ internal static class UiChecks
             ?? throw new InvalidOperationException("W5f: hộp xem trước thiếu nút Đóng"));
     }
 
-    private static void BackupNoticesViaUi(MainWindow window, SettingsView view, AppDb db)
+    internal static void BackupDialogsViaUi(MainWindow window, SettingsView view, AppDb db)
     {
-        // Sao lưu/khôi phục thật thuộc R5 — đợt 1 chỉ hiện thông báo, không giả chức năng.
-        ClickAndExpectMessageBox(FindButton(window, view, "Sao lưu ngay"), "thuộc ticket sau (R5)");
-        ClickAndExpectMessageBox(FindButton(window, view, "Khôi phục từ file sao lưu"), "thuộc ticket sau (R5)");
+        // R5: sao lưu/khôi phục thật — bấm nút mở hộp chọn file Win32 thật
+        // ("Sao lưu cơ sở dữ liệu" / "Khôi phục từ file sao lưu"); đóng/hủy hộp
+        // thì DB không đổi (LastBackupAtUtc vẫn null, số việc không đổi).
+        var taskCount = Ui(window, () => Scalar(db, "SELECT COUNT(*) FROM Tasks;"));
+        ClickAndCancelNativeDialog(FindButton(window, view, "Sao lưu ngay"), "Sao lưu cơ sở dữ liệu");
         var lastBackup = Ui(window, () => db.LoadSettings().LastBackupAtUtc);
         Assert(lastBackup is null,
-            "W5g: bấm sao lưu mà LastBackupAtUtc đã ghi — app giả vờ sao lưu");
+            "W5g: hủy hộp sao lưu mà LastBackupAtUtc đã ghi — app giả vờ sao lưu");
+        ClickAndCancelNativeDialog(FindButton(window, view, "Khôi phục từ file sao lưu"), "Khôi phục từ file sao lưu");
+        var after = Ui(window, () => Scalar(db, "SELECT COUNT(*) FROM Tasks;"));
+        Assert(after == taskCount,
+            $"W5g: hủy hộp khôi phục mà số việc đổi {taskCount} -> {after}");
+    }
+
+    /// <summary>Bấm nút mở hộp chọn file Win32 thật (SaveFileDialog/OpenFileDialog),
+    /// chờ hộp mở, đóng bằng WM_CLOSE (= Hủy), chờ hộp biến mất.</summary>
+    internal static void ClickAndCancelNativeDialog(Button button, string title)
+    {
+        WpfDriver.ClickBeginInvoke(button);
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            var dlg = FindNativeMessageBox(title);
+            if (dlg is not null)
+            {
+                PostMessage(dlg.Value.Hwnd, WmClose, IntPtr.Zero, IntPtr.Zero);
+                WaitNativeMessageBoxGone(title);
+                return;
+            }
+
+            Thread.Sleep(50);
+        }
+
+        throw new TimeoutException($"Chờ quá 10 giây: hộp chọn file '{title}'");
     }
 
     // ---------- W6: app mở trên DB đã migrate có dữ liệu cũ ----------
@@ -322,7 +350,7 @@ internal static class UiChecks
     /// <summary>Dựng DB legacy 2.1.0 tương đương fixture nhóm B (schema nguyên văn +
     /// dữ liệu người dùng + đợt mẫu cũ V1.1 đang bật) ngay trong check, vì file
     /// fixture của nhóm B không có trên runner. Trả số dòng kỳ vọng từng bảng.</summary>
-    private static Dictionary<string, long> BuildLegacyFixture(string path)
+    internal static Dictionary<string, long> BuildLegacyFixture(string path)
     {
         using var c = new SqliteConnection($"Data Source={path}");
         c.Open();
@@ -375,18 +403,18 @@ internal static class UiChecks
 
     // ---------- Helper lái UI từ luồng driver ----------
 
-    private static T Ui<T>(Window window, Func<T> func) => window.Dispatcher.Invoke(func);
+    internal static T Ui<T>(Window window, Func<T> func) => window.Dispatcher.Invoke(func);
 
-    private static void Ui(Window window, Action action) => window.Dispatcher.Invoke(action);
+    internal static void Ui(Window window, Action action) => window.Dispatcher.Invoke(action);
 
-    private static void Assert(bool condition, string message)
+    internal static void Assert(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
     }
 
     /// <summary>Chờ điều kiện (đánh giá trên luồng UI) tối đa 10s — hết hạn FAIL gọn
     /// kèm tên điều kiện, không treo (watchdog 5 phút là lưới cuối).</summary>
-    private static void WaitFor(Window window, Func<bool> uiCondition, string what)
+    internal static void WaitFor(Window window, Func<bool> uiCondition, string what)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline)
@@ -401,7 +429,7 @@ internal static class UiChecks
         throw new TimeoutException("Chờ quá 10 giây: " + what);
     }
 
-    private static SettingsView OpenSettings(MainWindow window)
+    internal static SettingsView OpenSettings(MainWindow window)
     {
         var button = WpfDriver.FindNamed<Button>(window, "SettingsButton")
             ?? throw new InvalidOperationException("Thiếu nút Cài đặt trên top bar");
@@ -413,10 +441,10 @@ internal static class UiChecks
         return CurrentSettings(window);
     }
 
-    private static SettingsView CurrentSettings(MainWindow window) =>
+    internal static SettingsView CurrentSettings(MainWindow window) =>
         Ui(window, () => (SettingsView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
 
-    private static void SwitchUser(MainWindow window, string name, string expectedScreenTitle)
+    internal static void SwitchUser(MainWindow window, string name, string expectedScreenTitle)
     {
         Ui(window, () =>
         {
@@ -431,21 +459,21 @@ internal static class UiChecks
 
     /// <summary>Tiêu đề nhóm S6 = TextBlock chữ đúng nguyên văn tên nhóm (dòng ghi chú
     /// hạn chế nhắc tên nhóm trong câu dài nên không khớp nguyên văn).</summary>
-    private static HashSet<string> GroupTitles(MainWindow window, SettingsView view) =>
+    internal static HashSet<string> GroupTitles(MainWindow window, SettingsView view) =>
         Ui(window, () => Descendants<TextBlock>(view).Select(t => t.Text).ToHashSet());
 
-    private static List<string> AllTexts(MainWindow window, SettingsView view) =>
+    internal static List<string> AllTexts(MainWindow window, SettingsView view) =>
         Ui(window, () => Descendants<TextBlock>(view).Select(t => t.Text).ToList());
 
-    private static List<string> ButtonTexts(MainWindow window, SettingsView view) =>
+    internal static List<string> ButtonTexts(MainWindow window, SettingsView view) =>
         Ui(window, () => Descendants<Button>(view).Select(b => b.Content?.ToString() ?? "").ToList());
 
-    private static Button FindButton(MainWindow window, SettingsView view, string content) =>
+    internal static Button FindButton(MainWindow window, SettingsView view, string content) =>
         Ui(window, () => Descendants<Button>(view).FirstOrDefault(b => b.Content?.ToString() == content))
         ?? throw new InvalidOperationException($"S6 thiếu nút '{content}'");
 
     /// <summary>Ô nhập nằm cùng hàng với nhãn (ngưỡng biên / đợt thanh toán).</summary>
-    private static TextBox BoxNextToLabel(SettingsView view, string label)
+    internal static TextBox BoxNextToLabel(SettingsView view, string label)
     {
         var labelBlock = Descendants<TextBlock>(view).FirstOrDefault(t => t.Text == label)
             ?? throw new InvalidOperationException($"S6 thiếu nhãn '{label}'");
@@ -455,7 +483,7 @@ internal static class UiChecks
 
     /// <summary>Đi cây logic (không đi cây visual — control headless/chưa measure
     /// vẫn nằm trong cây logic; bài học gom chữ việc 92).</summary>
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         foreach (var child in LogicalTreeHelper.GetChildren(root))
         {
@@ -465,7 +493,7 @@ internal static class UiChecks
         }
     }
 
-    private static T WaitForWindow<T>(MainWindow window, string what) where T : Window
+    internal static T WaitForWindow<T>(MainWindow window, string what) where T : Window
     {
         T? found = null;
         WaitFor(window, () =>
@@ -476,14 +504,14 @@ internal static class UiChecks
         return found!;
     }
 
-    private static long Scalar(AppDb db, string sql)
+    internal static long Scalar(AppDb db, string sql)
     {
         using var cmd = db.Conn.CreateCommand();
         cmd.CommandText = sql;
         return Convert.ToInt64(cmd.ExecuteScalar()!);
     }
 
-    private static string? Text(AppDb db, string sql)
+    internal static string? Text(AppDb db, string sql)
     {
         using var cmd = db.Conn.CreateCommand();
         cmd.CommandText = sql;
@@ -495,7 +523,7 @@ internal static class UiChecks
     /// <summary>Bấm nút rồi chờ hộp MessageBox "Cài đặt", đọc chữ trong hộp, đóng hộp,
     /// đối chiếu nội dung kỳ vọng. Hộp lỗi hiện thay hộp thành công thì FAIL kèm
     /// nguyên văn hộp lỗi — không treo, không đoán.</summary>
-    private static void ClickAndExpectMessageBox(Button button, string expectedText)
+    internal static void ClickAndExpectMessageBox(Button button, string expectedText)
     {
         WpfDriver.ClickBeginInvoke(button);
         var deadline = DateTime.UtcNow.AddSeconds(10);
@@ -522,7 +550,7 @@ internal static class UiChecks
     /// hiện (RuleException bị Run bắt) thì đọc nguyên văn, đóng hộp, FAIL ngay kèm
     /// nội dung lỗi — tránh hộp modal kẹt lại làm bẩn check sau (chó canh không đóng
     /// tiêu đề "Cài đặt"). Chờ ngắn 1s vì handler chạy ngay sau khi hộp con đóng.</summary>
-    private static void FailIfErrorMessageBox(string step)
+    internal static void FailIfErrorMessageBox(string step)
     {
         var deadline = DateTime.UtcNow.AddSeconds(1);
         while (DateTime.UtcNow < deadline)
@@ -540,7 +568,7 @@ internal static class UiChecks
         }
     }
 
-    private static void WaitNativeMessageBoxGone(string title)
+    internal static void WaitNativeMessageBoxGone(string title)
     {
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline)
@@ -552,7 +580,7 @@ internal static class UiChecks
         throw new TimeoutException($"MessageBox '{title}' không đóng sau 10 giây");
     }
 
-    private static (IntPtr Hwnd, string Text)? FindNativeMessageBox(string title)
+    internal static (IntPtr Hwnd, string Text)? FindNativeMessageBox(string title)
     {
         (IntPtr, string)? found = null;
         EnumWindows((hwnd, _) =>
@@ -588,11 +616,11 @@ internal static class UiChecks
     private static extern bool EnumChildWindows(IntPtr hWndParent, EnumWindowsProc lpEnumFunc, IntPtr lParam);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    internal static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+    internal static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 
     [DllImport("user32.dll")]
-    private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+    internal static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 }

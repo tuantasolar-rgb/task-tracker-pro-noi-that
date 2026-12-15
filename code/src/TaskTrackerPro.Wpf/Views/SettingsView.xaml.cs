@@ -2,8 +2,9 @@
 // công ty / Tài chính (ngưỡng biên + lịch thanh toán + mẫu HĐ) / Người dùng & quyền
 // (vai trò từ bảng Roles) / Nhà cung cấp / Dữ liệu mẫu / Sao lưu.
 // Nhóm Tài chính + Nhà cung cấp + vai trò VIẾT LẠI, không copy code cũ (R2).
-// Sao lưu/khôi phục thật + tạo/xóa đợt dữ liệu mẫu thuộc ticket sau (R5 / ticket mẫu) —
-// ở đây chỉ hiện thông tin + nhắc 7 ngày theo AppSettings, không làm giả chức năng.
+// R5 (đợt 2): sao lưu/khôi phục thật (BackupService) + tạo/xóa đợt dữ liệu mẫu thật
+// (SampleService) + ngưỡng tải Workload ở nhóm Chung — các nút nhạy cảm chỉ hiện/cho
+// bấm khi người hiện tại có key settings.manage (đọc live CurrentUser, theo F-A2).
 // VÒNG SỬA F-A2 (11/12/2026, đợt 1): nhóm nhạy cảm (Thông tin công ty, Tài chính,
 // Người dùng & quyền, Nhà cung cấp) chỉ hiện với người có key settings.manage —
 // đọc live CurrentUser mỗi lần gọi, KHÔNG snapshot lúc dựng (MainWindow cache view này,
@@ -14,6 +15,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Win32;
 using TaskTrackerPro.Core;
 
 namespace TaskTrackerPro.Wpf.Views;
@@ -22,6 +24,11 @@ public partial class SettingsView : UserControl
 {
     private readonly AppDb _db;
     private readonly SettingsService _settingsSvc;
+
+    /// <summary>R5 — MainWindow nối callback này: sau khi khôi phục thành công,
+    /// SettingsView giao AppDb mới cho MainWindow để mở lại toàn bộ app
+    /// (AppDb cũ đã bị BackupService.Restore dispose — view này cũng bị bỏ cache).</summary>
+    public Action<AppDb>? ReopenDatabase { get; set; }
 
     /// <summary>Vòng sửa F-A2 — provider người dùng hiện tại, ĐỌC LIVE mỗi lần gọi
     /// (MainWindow truyền () =&gt; _tasks.CurrentUser). KHÔNG snapshot lúc dựng:
@@ -111,6 +118,26 @@ public partial class SettingsView : UserControl
         g.Children.Add(Info($"Ảnh nén tối đa: {s.MaxPhotoBytes / 1024} KB/ảnh (đã chốt ~500KB–1MB). Cảnh báo tổng ảnh/dự án khi vượt {s.ProjectPhotoWarnBytes / 1024 / 1024} MB."));
         g.Children.Add(Info($"Nhắc sao lưu khi chưa sao lưu {s.BackupWarnDays} ngày. Lần sao lưu cuối: " +
             (s.LastBackupAtUtc is null ? "chưa sao lưu lần nào" : s.LastBackupAtUtc.Value.ToString("dd/MM/yyyy HH:mm") + " UTC")));
+        // R5: ngưỡng tải Workload (S2) — số việc Đang làm tối đa mỗi người mỗi ngày
+        // trước khi ô vàng/đỏ. Chỉ người có settings.manage sửa/lưu được; người
+        // khác vẫn thấy giá trị hiện tại (ô nhập tắt + không có nút Lưu).
+        g.Children.Add(Info("Ngưỡng tải Workload (S2): số việc Đang làm tối đa mỗi người mỗi ngày trước khi ô vàng (vượt ngưỡng) / đỏ (vượt 1,5× ngưỡng)."));
+        g.Children.Add(new TextBlock { Text = "Ngưỡng tải Workload (việc/ngày):", FontSize = 14, Foreground = SubBrush() });
+        var thresholdBox = new TextBox { Text = s.WorkloadDailyThreshold.ToString(CultureInfo.InvariantCulture), Margin = new Thickness(0, 8, 0, 4), IsEnabled = CanManageSettings() };
+        g.Children.Add(thresholdBox);
+        if (CanManageSettings())
+        {
+            g.Children.Add(ActionButton("Lưu ngưỡng tải", () => Run(() =>
+            {
+                if (!int.TryParse(thresholdBox.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) || v < 1)
+                    throw new RuleException("Ngưỡng tải phải là số nguyên ≥ 1.");
+                var settings = _db.LoadSettings();
+                settings.WorkloadDailyThreshold = v;
+                _settingsSvc.SaveSettings(Actor(), settings);
+                MessageBox.Show("Đã lưu ngưỡng tải Workload.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+                Refresh();
+            })));
+        }
         // Dòng Web thợ giữ nguyên chữ spec V2-15 §B2 — trạng thái đọc WebApi.IsRunning
         // thật (R3 nối ở MainWindow; F5 việc 104). Chưa có Web thì hiện "dừng".
         g.Children.Add(new TextBlock
@@ -525,23 +552,68 @@ public partial class SettingsView : UserControl
         var g = new StackPanel();
         g.Children.Add(GroupTitle("Dữ liệu mẫu"));
         g.Children.Add(Info("Dữ liệu mẫu V2.1 (mẫu mới — Q6): khách hàng “Nguyễn Văn Mẫu”, tổng 120.000.000đ, lịch 40/40/20 — dùng cho [Xem trước] mẫu hợp đồng ở nhóm Tài chính."));
-        // Chưa có SampleService ở bản xây lại: tạo/xóa đợt dữ liệu mẫu thuộc ticket sau.
-        g.Children.Add(Info("Chức năng tạo/xóa đợt dữ liệu mẫu thuộc ticket sau (chưa có bộ sinh dữ liệu mẫu ở bản xây lại)."));
+        // R5: tạo/xóa đợt mẫu thật (SampleService/DeleteBatch + Seed V2.1).
+        // Nút chỉ hiện khi người hiện tại có settings.manage (đọc live CurrentUser);
+        // Thợ chỉ thấy thông tin đợt đang bật, không thấy nút tạo/xóa.
+        var svc = new SampleService(_db);
+        var batch = svc.GetActiveBatch();
+        if (batch is null)
+        {
+            g.Children.Add(Info("Chưa có đợt dữ liệu mẫu nào đang bật."));
+            if (CanManageSettings())
+                g.Children.Add(ActionButton("Tạo dữ liệu mẫu", () => Run(() =>
+                {
+                    if (MessageBox.Show("Tạo đợt dữ liệu mẫu V2.1?", "Dữ liệu mẫu", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                    new SampleDataV21(_db).Seed(Actor());
+                    MessageBox.Show("Đã tạo dữ liệu mẫu V2.1.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+                    Refresh();
+                })));
+        }
+        else
+        {
+            g.Children.Add(Info($"Đợt đang bật: {batch.Code} — tạo {batch.CreatedAtUtc:dd/MM/yyyy HH:mm} UTC."));
+            if (CanManageSettings())
+                g.Children.Add(ActionButton("Xóa đợt mẫu", () => Run(() =>
+                {
+                    if (MessageBox.Show($"Xóa đợt dữ liệu mẫu {batch.Code}? Toàn bộ dòng mẫu thuộc đợt này sẽ bị xóa; dữ liệu thật không đổi.",
+                            "Xóa đợt mẫu", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                    svc.DeleteBatch(Actor());
+                    MessageBox.Show("Đã xóa đợt dữ liệu mẫu.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+                    Refresh();
+                })));
+        }
+
         return g;
     }
 
-    // ---------- 8. Sao lưu / Khôi phục (giữ nguyên ý V2-15; sao lưu thật thuộc R5) ----------
+    // ---------- 8. Sao lưu / Khôi phục (giữ nguyên ý V2-15; sao lưu thật — R5) ----------
 
     private StackPanel BuildBackupGroup(AppSettings s)
     {
         var g = new StackPanel();
         g.Children.Add(GroupTitle("Sao lưu / Khôi phục"));
         g.Children.Add(Info($"Sao lưu copy file DB + ghi rõ ngày giờ. Nhắc sao lưu khi chưa sao lưu {s.BackupWarnDays} ngày. Khôi phục sẽ GHI ĐÈ dữ liệu hiện tại — hỏi xác nhận trước."));
-        g.Children.Add(ActionButton("Khôi phục từ file sao lưu", () => Run(() =>
+        // R5: khôi phục thật (BackupService.Restore) — chỉ người có settings.manage
+        // (ghi đè toàn bộ dữ liệu). Nút "Sao lưu ngay" trên đầu màn vẫn hiện cho mọi
+        // vai trò (sao lưu chỉ đọc DB, theo hành vi S6 hiện tại).
+        if (CanManageSettings())
         {
-            MessageBox.Show("Khôi phục từ file sao lưu thuộc ticket sau (R5) — bản xây lại chưa có chức năng sao lưu/khôi phục.",
-                "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
-        })));
+            g.Children.Add(ActionButton("Khôi phục từ file sao lưu", () => Run(() =>
+            {
+                var dlg = new OpenFileDialog { Filter = "Cơ sở dữ liệu (*.db)|*.db|Mọi file (*.*)|*.*", Title = "Khôi phục từ file sao lưu" };
+                if (dlg.ShowDialog() != true) return;
+                if (MessageBox.Show("Khôi phục sẽ GHI ĐÈ toàn bộ dữ liệu hiện tại bằng file sao lưu này. Tiếp tục?",
+                        "Khôi phục", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                var reopened = new BackupService(_db).Restore(Actor(), dlg.FileName);
+                MessageBox.Show("Đã khôi phục dữ liệu từ file sao lưu.", "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+                ReopenDatabase?.Invoke(reopened);
+            })));
+        }
+        else
+        {
+            g.Children.Add(Info("Chỉ Quản lý mới khôi phục được dữ liệu (nút Sao lưu ngay ở trên vẫn dùng được)."));
+        }
+
         return g;
     }
 
@@ -587,9 +659,24 @@ public partial class SettingsView : UserControl
         }
     }
 
+    /// <summary>R5 — Sao lưu thật: copy file DB đang dùng ra file người dùng chọn,
+    /// ghi rõ ngày giờ, cập nhật LastBackupAtUtc (BackupService.Backup).
+    /// Không yêu cầu settings.manage (chỉ đọc DB, theo hành vi S6 hiện tại).</summary>
     private void Backup_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show("Sao lưu ngay thuộc ticket sau (R5) — bản xây lại chưa có chức năng sao lưu.",
-            "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+        Run(() =>
+        {
+            var dlg = new SaveFileDialog
+            {
+                Filter = "Cơ sở dữ liệu (*.db)|*.db",
+                Title = "Sao lưu cơ sở dữ liệu",
+                FileName = "tasktracker-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture) + ".db",
+            };
+            if (dlg.ShowDialog() != true) return;
+            var (path, bytes, atUtc) = new BackupService(_db).Backup(dlg.FileName);
+            MessageBox.Show($"Đã sao lưu cơ sở dữ liệu lúc {atUtc:dd/MM/yyyy HH:mm} UTC.\nFile: {path}\nKích thước: {bytes / 1024} KB.",
+                "Cài đặt", MessageBoxButton.OK, MessageBoxImage.Information);
+            Refresh();
+        });
     }
 }

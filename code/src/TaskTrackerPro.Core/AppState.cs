@@ -38,6 +38,22 @@ public static class AppState
         }
     }
 
+    /// <summary>
+    /// R5 — Mở lại DB sau khôi phục sao lưu: thay AppDb + TaskState đang chạy bằng
+    /// DB vừa mở lại (đọc live CurrentUser từ TaskState mới). Chỉ MainWindow gọi,
+    /// trên luồng UI, sau khi AppDb cũ đã Dispose. Không dùng trong test thường
+    /// (test dùng <see cref="InitializeForTests"/>).
+    /// </summary>
+    public static TaskState Reinitialize(AppDb db)
+    {
+        lock (_sync)
+        {
+            Db = db;
+            Tasks = new TaskState(db);
+            return Tasks;
+        }
+    }
+
     /// <summary>Chỉ dùng trong test (harness tạo DB tạm mới mỗi test) — reset static state.</summary>
     public static void ResetForTests()
     {

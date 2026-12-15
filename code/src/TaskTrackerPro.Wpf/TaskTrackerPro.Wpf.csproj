@@ -52,10 +52,24 @@
     <Compile Include="Views\SettingsView.xaml.cs">
       <DependentUpon>SettingsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\NotificationPanel.cs" />
     <Compile Include="Views\PromptDialog.cs" />
     <Compile Include="Views\SupplierDialog.cs" />
     <Compile Include="Views\AddRoleDialog.cs" />
     <Compile Include="Views\ContractPreviewWindow.cs" />
+    <Compile Include="Views\TaskCard.cs" />
+    <Compile Include="Views\SlipsView.cs" />
+    <Compile Include="Views\InventoryView.cs" />
+    <Compile Include="Views\SlipFormView.cs" />
+    <Compile Include="Views\PrintService.cs" />
+    <Compile Include="Views\TaskDetailView.cs" />
+    <Compile Include="Views\DashboardView.cs" />
+    <Compile Include="Views\ProjectOverviewView.cs" />
+    <Compile Include="Views\TaskFormView.cs" />
+    <Compile Include="Views\TodayView.cs" />
+    <Compile Include="Views\TaskListView.cs" />
+    <Compile Include="Views\KanbanView.cs" />
+    <Compile Include="Views\GanttView.cs" />
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>

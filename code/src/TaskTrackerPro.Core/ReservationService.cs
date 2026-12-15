@@ -44,6 +44,33 @@ public sealed class ReservationService
         };
     }
 
+    /// <summary>R10 — giữ chỗ của 1 vật tư (ô chi tiết S8, tab "Giữ chỗ").</summary>
+    public List<Reservation> ListByMaterial(long materialId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id, MaterialId, Qty, SourceType, SourceId, CreatedAtUtc FROM Reservations
+            WHERE MaterialId = $m ORDER BY Id;
+            """;
+        cmd.Parameters.AddWithValue("$m", materialId);
+        using var r = cmd.ExecuteReader();
+        var list = new List<Reservation>();
+        while (r.Read())
+        {
+            list.Add(new Reservation
+            {
+                Id = r.GetInt64(0),
+                MaterialId = r.GetInt64(1),
+                Qty = r.GetDouble(2),
+                SourceType = (ReservationSource)r.GetInt32(3),
+                SourceId = r.GetInt64(4),
+                CreatedAtUtc = DateTime.Parse(r.GetString(5), System.Globalization.CultureInfo.InvariantCulture),
+            });
+        }
+
+        return list;
+    }
+
     public List<Reservation> ListBySource(ReservationSource sourceType, long sourceId)
     {
         using var cmd = _db.Conn.CreateCommand();

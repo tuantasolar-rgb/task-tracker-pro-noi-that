@@ -56,5 +56,14 @@
     <Compile Include="R3WebApiTests.cs" />
     <Compile Include="R3TestIsolationTests.cs" />
     <Compile Include="R4HarnessTests.cs" />
+    <Compile Include="R5TaskServiceTests.cs" />
+    <Compile Include="R5SampleBackupTests.cs" />
+    <Compile Include="R6TaskServiceTests.cs" />
+    <Compile Include="R7GanttServiceTests.cs" />
+    <Compile Include="R8NotificationTests.cs" />
+    <Compile Include="R9StockServiceTests.cs" />
+    <Compile Include="R9ExportTemplatesTests.cs" />
+    <Compile Include="R10InventoryTests.cs" />
+    <Compile Include="R11DashboardTests.cs" />
   </ItemGroup>
 </Project>

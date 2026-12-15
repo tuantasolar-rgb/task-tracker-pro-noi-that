@@ -94,4 +94,24 @@ public sealed class R3SampleDataTests : IDisposable
         var tho = new UserService(_db).Add(TestDbHelper.SeededManager(_db), "Anh Thợ", (long)Role.Tho);
         Assert.Throws<RuleException>(() => new SampleDataV21(_db).Seed(tho));
     }
+
+    [Fact]
+    public void Seed_ByCustomRoleWithSettingsManage_Succeeds()
+    {
+        var manager = TestDbHelper.SeededManager(_db);
+        var role = new RoleService(_db).AddRole(manager, "Vai trò mẫu", new[] { PermissionKeys.SettingsManage });
+        var user = new UserService(_db).Add(manager, "Người mẫu", role.Id);
+        Assert.NotEqual(Role.QuanLy, user.Role);
+        var batch = new SampleDataV21(_db).Seed(user);
+        Assert.NotNull(batch);
+    }
+
+    [Fact]
+    public void Seed_ByCustomRoleWithoutSettingsManage_Throws()
+    {
+        var manager = TestDbHelper.SeededManager(_db);
+        var role = new RoleService(_db).AddRole(manager, "Vai trò kho", new[] { PermissionKeys.InventoryManage });
+        var user = new UserService(_db).Add(manager, "Người kho", role.Id);
+        Assert.Throws<RuleException>(() => new SampleDataV21(_db).Seed(user));
+    }
 }
