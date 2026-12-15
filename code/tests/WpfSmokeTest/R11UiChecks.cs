@@ -97,8 +97,12 @@ internal static class R11UiChecks
             UiChecks.Ui(window, () => window.Show(Navigation.Projects));
             var view = UiChecks.Ui(window, () =>
                 (ProjectOverviewView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
+            // ProjectOverviewView dựng nhiều TextBlock bằng Inlines (dòng 158, 161,
+            // 165, 167, 238-246) — .Text rỗng với các TextBlock đó; đọc bằng
+            // UiChecks.FullText (nối chữ các Run). CI 43d12fab: R11c FAIL thiếu
+            // "Tiến độ tổng:" / "Chưa chốt kế hoạch." / "TT-R11A1/A2".
             var texts = UiChecks.Ui(window, () =>
-                UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+                UiChecks.Descendants<TextBlock>(view).Select(UiChecks.FullText).ToList());
             foreach (var label in new[]
             {
                 "Dự án R11", "Tiến độ tổng:", "Chưa chốt kế hoạch.",
@@ -119,14 +123,14 @@ internal static class R11UiChecks
             });
             UiChecks.Ui(window, () => window.Show(Navigation.Projects));
             texts = UiChecks.Ui(window, () =>
-                UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+                UiChecks.Descendants<TextBlock>(view).Select(UiChecks.FullText).ToList());
             UiChecks.Assert(texts.Any(t => t.Contains("Kế hoạch", StringComparison.Ordinal)),
                 "R11c: S4 sau khi chốt baseline phải hiện 'Kế hoạch'");
             // Thợ: vẫn thấy dự án + danh sách việc, nhưng ẩn dải tiền nhân công.
             UiChecks.SwitchUser(window, "Anh Thợ", "Việc hôm nay");
             UiChecks.Ui(window, () => window.Show(Navigation.Projects));
             texts = UiChecks.Ui(window, () =>
-                UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+                UiChecks.Descendants<TextBlock>(view).Select(UiChecks.FullText).ToList());
             UiChecks.Assert(!texts.Any(t => t.Contains("Chi phí nhân công:", StringComparison.Ordinal)),
                 "R11c: Thợ vẫn thấy dải tiền nhân công ở S4");
             UiChecks.Assert(texts.Any(t => t.Contains("Dự án R11", StringComparison.Ordinal)),

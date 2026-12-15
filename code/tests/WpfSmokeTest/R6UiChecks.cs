@@ -52,12 +52,22 @@ internal static class R6UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("ảnh sau", StringComparison.OrdinalIgnoreCase)), "R6a: S3 thiếu lý do chặn gửi nghiệm thu (thiếu ảnh Sau)");
             var buttons = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Button>(view).ToList());
-            UiChecks.Assert(buttons.Any(b => b.Content?.ToString() == "Kiểm tra kho"), "R6a: S3 thiếu nút 'Kiểm tra kho'");
-            var stock = buttons.First(b => b.Content?.ToString() == "Kiểm tra kho");
-            UiChecks.Assert(ReferenceEquals(stock.Style, TaskCard.TryStyle("CompactButton")), "R6a: nút 'Kiểm tra kho' phải dùng CompactButton");
-            var submit = buttons.FirstOrDefault(b => b.Content?.ToString() == "Gửi nghiệm thu")
-                ?? throw new InvalidOperationException("R6a: S3 thiếu nút 'Gửi nghiệm thu'");
-            UiChecks.Assert(!submit.IsEnabled, "R6a: nút 'Gửi nghiệm thu' phải khóa khi thiếu ảnh Sau");
+            // Đọc Content/Style/IsEnabled phải ở trên luồng UI — đọc trên luồng
+            // driver ném "The calling thread cannot access this object..." (CI 43d12fab:
+            // R6a FAIL luồng). Gom các giá trị cần kiểm vào 1 lần Ui(...).
+            var (hasStockBtn, stockUsesCompact, hasSubmitBtn, submitEnabled) = UiChecks.Ui(window, () =>
+            {
+                var stockBtn = buttons.FirstOrDefault(b => b.Content?.ToString() == "Kiểm tra kho");
+                var submitBtn = buttons.FirstOrDefault(b => b.Content?.ToString() == "Gửi nghiệm thu");
+                return (stockBtn is not null,
+                    stockBtn is not null && ReferenceEquals(stockBtn.Style, TaskCard.TryStyle("CompactButton")),
+                    submitBtn is not null,
+                    submitBtn?.IsEnabled ?? false);
+            });
+            UiChecks.Assert(hasStockBtn, "R6a: S3 thiếu nút 'Kiểm tra kho'");
+            UiChecks.Assert(stockUsesCompact, "R6a: nút 'Kiểm tra kho' phải dùng CompactButton");
+            UiChecks.Assert(hasSubmitBtn, "R6a: S3 thiếu nút 'Gửi nghiệm thu'");
+            UiChecks.Assert(!submitEnabled, "R6a: nút 'Gửi nghiệm thu' phải khóa khi thiếu ảnh Sau");
             var root = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Grid>(view).FirstOrDefault(g => Math.Abs(g.MaxWidth - 1100) < 0.01));
             UiChecks.Assert(root is not null, "R6a: S3 phải có lưới MaxWidth 1100px căn giữa");
@@ -101,9 +111,12 @@ internal static class R6UiChecks
             var laborLabel = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(form).FirstOrDefault(t => t.Text == "Chi phí nhân công (VNĐ):"));
             UiChecks.Assert(laborLabel is not null, "R6c: S5 thiếu ô 'Chi phí nhân công (VNĐ):'");
-            UiChecks.Assert(Math.Abs(laborLabel!.FontSize - 14) < 0.01, "R6c: nhãn S5 phải 14px");
-            UiChecks.Assert(ReferenceEquals(laborLabel.Foreground, TaskCard.Brush("TextSub", "#5E6E83")),
-                "R6c: nhãn S5 phải dùng TextSub");
+            // Đọc FontSize/Foreground phải ở trên luồng UI (CI 43d12fab: R6c FAIL luồng).
+            var (laborSize, laborUsesTextSub) = UiChecks.Ui(window, () =>
+                (laborLabel!.FontSize,
+                 ReferenceEquals(laborLabel.Foreground, TaskCard.Brush("TextSub", "#5E6E83"))));
+            UiChecks.Assert(Math.Abs(laborSize - 14) < 0.01, "R6c: nhãn S5 phải 14px");
+            UiChecks.Assert(laborUsesTextSub, "R6c: nhãn S5 phải dùng TextSub");
             var buttons = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Button>(form).Select(b => b.Content?.ToString() ?? "").ToList());
             UiChecks.Assert(buttons.Contains("Lưu việc") && buttons.Contains("Hủy"), "R6c: S5 thiếu nút [Lưu việc] + [Hủy]");

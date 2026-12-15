@@ -5,6 +5,7 @@
 // Dùng chung helper lái UI của UiChecks (internal static) + WpfDriver.
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using TaskTrackerPro.Core;
 using TaskTrackerPro.Wpf;
 using TaskTrackerPro.Wpf.Views;
@@ -33,8 +34,13 @@ internal static class R9UiChecks
                 (SlipsView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
-            foreach (var label in new[] { "Phiếu kho", "Mã phiếu", "Trạng thái", "Lưu tạm", "Gỗ sồi R9a", "+ Tạo phiếu" })
+            foreach (var label in new[] { "Phiếu kho", "Mã phiếu", "Trạng thái", "Lưu tạm", "Gỗ sồi R9a" })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R9a: S9 thiếu '{label}'");
+            // "+ Tạo phiếu" là Button Content (SlipsView.cs:57), không phải TextBlock —
+            // tìm trong danh sách TextBlock sẽ không bao giờ thấy (CI 43d12fab: R9a FAIL).
+            var buttons = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(view).Select(b => b.Content?.ToString() ?? "").ToList());
+            UiChecks.Assert(buttons.Contains("+ Tạo phiếu"), "R9a: S9 thiếu nút '+ Tạo phiếu'");
             var statusItems = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<ComboBox>(view).SelectMany(c => c.Items.OfType<string>()).ToList());
             foreach (var item in new[] { "Tất cả", "Lưu tạm", "Hoàn thành", "Đã hủy" })
@@ -56,9 +62,12 @@ internal static class R9UiChecks
             UiChecks.WaitFor(window, () =>
             {
                 var svc = new StockService(db);
+                // §D4 (StockService.ApplyCompletion): AvgCost mới là trung bình có trọng
+                // số, không làm tròn — (10×0 + 5×100.000)/15 = 100.000/3 ≈ 33.333,33,
+                // không phải 100.000. So sánh có dung sai (CI 43d12fab: R9b FAIL).
                 return svc.CurrentStock(materialId) == 15
-                    && svc.GetMaterial(materialId)!.AvgCost == 100_000;
-            }, "Hoàn thành phiếu nhập R9a: tồn 10 -> 15, AvgCost = 100.000");
+                    && Math.Abs(svc.GetMaterial(materialId)!.AvgCost - 100_000.0 / 3) < 0.01;
+            }, "Hoàn thành phiếu nhập R9a: tồn 10 -> 15, AvgCost = 33.333");
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
             UiChecks.Assert(texts.Any(t => t.Contains("Hoàn thành", StringComparison.Ordinal)), "R9b: phiếu phải hiện 'Hoàn thành' sau khi bấm");
@@ -79,8 +88,13 @@ internal static class R9UiChecks
                 (SlipFormView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(form).Select(t => t.Text).ToList());
-            foreach (var label in new[] { "Tạo phiếu kho", "Vật tư", "Số lượng", "Đơn giá nhập (VNĐ)", "Nhà cung cấp", "Lưu phiếu tạm" })
+            foreach (var label in new[] { "Tạo phiếu kho", "Vật tư", "Số lượng", "Đơn giá nhập (VNĐ)", "Nhà cung cấp" })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R9c: S10 thiếu '{label}'");
+            // "Lưu phiếu tạm" là Button Content (SlipFormView.cs:39), không phải TextBlock —
+            // tìm trong danh sách TextBlock sẽ không bao giờ thấy (CI 43d12fab: R9c FAIL).
+            var formButtons = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(form).Select(b => b.Content?.ToString() ?? "").ToList());
+            UiChecks.Assert(formButtons.Contains("Lưu phiếu tạm"), "R9c: S10 thiếu nút 'Lưu phiếu tạm'");
             var save = WpfDriver.FindButton(form, "Lưu phiếu tạm")!;
             UiChecks.Assert(!UiChecks.Ui(window, () => save.IsEnabled),
                 "R9c: nút 'Lưu phiếu tạm' phải mờ khi phiếu nhập chưa có đơn giá");
@@ -123,12 +137,29 @@ internal static class R9UiChecks
             UiChecks.Ui(window, () => window.Show(Navigation.Slips));
             var view = UiChecks.Ui(window, () =>
                 (SlipsView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
-            // Lọc "Hoàn thành" để phiếu R9d (mới nhất) được chọn — phiếu Lưu tạm R9c
-            // vẫn đang được chọn từ check trước.
+            // Lọc "Hoàn thành" CHƯA đủ để phiếu R9d được chọn: SlipsView.Refresh()
+            // GIỮ _selected cũ nếu nó vẫn còn trong danh sách đã lọc (SlipsView.cs),
+            // và MainWindow cache SlipsView nên _selected vẫn là phiếu R9a (đã Hoàn
+            // thành từ R9b) — bấm "Hủy" sẽ hủy nhầm phiếu R9a, tồn GO-R9D vẫn 10,
+            // không có phiếu ngược đúng Note → timeout (CI 43d12fab: R9d FAIL).
+            // Phân loại ghi "tìm phiếu ngược bằng Search" là SAI về code trên đĩa:
+            // WaitFor dưới đây ĐÃ tìm theo Note "Hoàn tác phiếu {mã gốc}" — phần
+            // tìm đúng, lỗi nằm ở PHIẾU ĐƯỢC CHỌN. Sửa bằng cách bấm đúng dòng
+            // phiếu R9d trước khi bấm "Hủy" (mẫu R10c).
             UiChecks.Ui(window, () => ControlAfterLabel<ComboBox>(view, "Trạng thái:").SelectedIndex = 2);
             UiChecks.WaitFor(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains(slipCode, StringComparison.Ordinal)),
                 "S9 lọc Hoàn thành hiện phiếu R9d");
+            UiChecks.Ui(window, () =>
+            {
+                var row = UiChecks.Descendants<Grid>(view).First(g =>
+                    UiChecks.Descendants<TextBlock>(g).Any(t => t.Text == slipCode));
+                row.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+            });
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text == $"Mã phiếu: {slipCode}"),
+                "S9 đã chọn đúng phiếu R9d trước khi Hủy");
             var cancel = WpfDriver.FindButton(view, "Hủy")
                 ?? throw new InvalidOperationException("R9d: S9 thiếu nút 'Hủy' trên phiếu Hoàn thành");
             WpfDriver.ClickBeginInvoke(cancel);

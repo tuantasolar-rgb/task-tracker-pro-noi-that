@@ -47,12 +47,21 @@ internal static class R8UiChecks
                 "panel chuông hiện sau khi bấm chuông");
             var panel = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<NotificationPanel>(window).First(p => p.IsVisible));
-            UiChecks.Assert(Math.Abs(panel.Width - 360) < 0.01, "R8a: panel chuông phải rộng 360px");
+            // Đọc Width phải ở trên luồng UI (CI 43d12fab: R8a FAIL luồng).
+            var panelWidth = UiChecks.Ui(window, () => panel.Width);
+            UiChecks.Assert(Math.Abs(panelWidth - 360) < 0.01, "R8a: panel chuông phải rộng 360px");
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(panel).Select(t => t.Text).ToList());
+            // "Đánh dấu đã đọc" / "Xem tất cả" là Button Content (NotificationPanel.cs),
+            // không phải TextBlock — tìm trong danh sách TextBlock sẽ fail tiếp sau khi
+            // sửa lỗi luồng (lỗi ẩn thứ 2 của R8a). Chỉ giữ các nhãn TextBlock thật ở đây.
             foreach (var label in new[] { "Thông báo", "Việc quá hạn: TT-R8A — Lắp tủ bếp R8a",
-                "Việc hết hạn hôm nay: TT-R8A2 — Sơn cửa R8a", "Đánh dấu đã đọc", "Xem tất cả" })
+                "Việc hết hạn hôm nay: TT-R8A2 — Sơn cửa R8a" })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R8a: panel thiếu '{label}'");
+            var panelButtons = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(panel).Select(b => b.Content?.ToString() ?? "").ToList());
+            UiChecks.Assert(panelButtons.Contains("Đánh dấu đã đọc"), "R8a: panel thiếu nút 'Đánh dấu đã đọc'");
+            UiChecks.Assert(panelButtons.Contains("Xem tất cả"), "R8a: panel thiếu nút 'Xem tất cả'");
             UiChecks.Assert(WpfDriver.FindButton(panel, "Mở") is not null, "R8a: mục panel thiếu nút 'Mở'");
             return true;
         });
@@ -150,8 +159,16 @@ internal static class R8UiChecks
 
     private static void OpenPanel(MainWindow window)
     {
+        // Panel đã mở từ check trước (R8a) vẫn hiện nhưng KHÔNG Refresh:
+        // ToggleNotificationPanel chỉ Refresh khi mở từ trạng thái ẩn, nên nút
+        // "Mở" đầu tiên thuộc về thông báo cũ (R8a) thay vì thông báo mới
+        // (R8b). Refresh tường minh trước khi dùng (CI 43d12fab: R8b mở nhầm S1).
         var visible = UiChecks.Ui(window, () =>
-            UiChecks.Descendants<NotificationPanel>(window).Any(p => p.IsVisible));
+        {
+            var panel = UiChecks.Descendants<NotificationPanel>(window).FirstOrDefault(p => p.IsVisible);
+            if (panel is not null) panel.Refresh();
+            return panel is not null;
+        });
         if (visible) return;
         var bell = WpfDriver.FindButton(window, "Thông báo")
             ?? throw new InvalidOperationException("R8: top bar thiếu nút 'Thông báo'");

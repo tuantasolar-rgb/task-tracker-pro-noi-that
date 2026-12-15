@@ -42,8 +42,13 @@ internal static class R10UiChecks
             // Ô khả dụng -3 phải dùng RedText (đỏ khi ≤ 0).
             var negative = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).First(t => t.Text == "-3"));
-            var red = UiChecks.Ui(window, () => TaskCard.Brush("RedText", "#DC2626"));
-            UiChecks.Assert(negative.Foreground is SolidColorBrush nb && red is SolidColorBrush rb && nb.Color == rb.Color,
+            // Đọc Foreground phải ở trên luồng UI (CI 43d12fab: R10a FAIL luồng).
+            var negativeIsRed = UiChecks.Ui(window, () =>
+            {
+                var red = TaskCard.Brush("RedText", "#DC2626");
+                return negative.Foreground is SolidColorBrush nb && red is SolidColorBrush rb && nb.Color == rb.Color;
+            });
+            UiChecks.Assert(negativeIsRed,
                 "R10a: ô tồn khả dụng -3 phải hiện màu RedText");
             return true;
         });

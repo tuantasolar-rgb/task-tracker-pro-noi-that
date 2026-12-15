@@ -60,13 +60,20 @@ internal static class R7UiChecks
                 UiChecks.Descendants<TextBlock>(view).FirstOrDefault(t =>
                     Regex.IsMatch(t.Text, @"^\d{2}/\d{2}$")));
             UiChecks.Assert(weekLabel is not null, "R7a: S15 thiếu nhãn tuần 'dd/MM'");
-            UiChecks.Assert(Math.Abs(weekLabel!.FontSize - 13) < 0.01, "R7a: nhãn tuần S15 phải 13px");
-            var baselineBtn = WpfDriver.FindButton(view, "Chốt kế hoạch")
-                ?? throw new InvalidOperationException("R7a: S15 thiếu nút 'Chốt kế hoạch'");
-            UiChecks.Assert(baselineBtn.IsEnabled, "R7a: nút 'Chốt kế hoạch' phải sáng với Quản lý");
-            UiChecks.Assert(ReferenceEquals(baselineBtn.Style, TaskCard.TryStyle("PrimaryButton")),
-                "R7a: nút 'Chốt kế hoạch' phải dùng PrimaryButton");
-            WpfDriver.ClickBeginInvoke(baselineBtn);
+            // Đọc FontSize/IsEnabled/Style phải ở trên luồng UI (CI 43d12fab: R7a FAIL luồng).
+            var (weekSize, baselineEnabled, baselineUsesPrimary, baselineBtn) = UiChecks.Ui(window, () =>
+            {
+                var btn = WpfDriver.FindButton(view, "Chốt kế hoạch");
+                return (weekLabel!.FontSize,
+                    btn?.IsEnabled ?? false,
+                    btn is not null && ReferenceEquals(btn.Style, TaskCard.TryStyle("PrimaryButton")),
+                    btn);
+            });
+            UiChecks.Assert(Math.Abs(weekSize - 13) < 0.01, "R7a: nhãn tuần S15 phải 13px");
+            UiChecks.Assert(baselineEnabled, "R7a: nút 'Chốt kế hoạch' phải sáng với Quản lý");
+            UiChecks.Assert(baselineUsesPrimary, "R7a: nút 'Chốt kế hoạch' phải dùng PrimaryButton");
+            WpfDriver.ClickBeginInvoke(baselineBtn
+                ?? throw new InvalidOperationException("R7a: S15 thiếu nút 'Chốt kế hoạch'"));
             UiChecks.WaitFor(window, () =>
                 UiChecks.Descendants<TextBlock>(view).All(t =>
                     !t.Text.Contains("Chưa chốt kế hoạch — bấm", StringComparison.Ordinal)),
@@ -104,19 +111,25 @@ internal static class R7UiChecks
             var late = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).FirstOrDefault(t => t.Text == "Trễ"));
             UiChecks.Assert(late is not null, "R7b: S15 thiếu cờ 'Trễ' khi thực tế thấp hơn kế hoạch hơn 10pp");
-            UiChecks.Assert(ReferenceEquals(late!.Foreground, TaskCard.Brush("RedText", "#DC2626")),
-                "R7b: cờ 'Trễ' phải dùng RedText theo theme");
+            // Đọc Foreground phải ở trên luồng UI (CI 43d12fab: R7b FAIL luồng).
+            var lateUsesRedText = UiChecks.Ui(window, () =>
+                ReferenceEquals(late!.Foreground, TaskCard.Brush("RedText", "#DC2626")));
+            UiChecks.Assert(lateUsesRedText, "R7b: cờ 'Trễ' phải dùng RedText theo theme");
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
             UiChecks.Assert(texts.Any(t => t.Contains("Thực tế 20% · Kế hoạch 50%", StringComparison.Ordinal)),
                 "R7b: S15 thiếu dòng 'Thực tế 20% · Kế hoạch 50%'");
-            var bars = UiChecks.Ui(window, () => UiChecks.Descendants<Border>(view).ToList());
-            UiChecks.Assert(bars.Any(b => Math.Abs(b.Height - 10) < 0.01
-                    && ReferenceEquals(b.BorderBrush, TaskCard.Brush("PrimaryText", "#7C3AED"))),
-                "R7b: S15 thiếu thanh baseline viền tím cao 10px");
-            UiChecks.Assert(bars.Any(b => Math.Abs(b.Height - 10) < 0.01
-                    && ReferenceEquals(b.Background, TaskCard.Brush("CyanText", "#0E7490"))),
-                "R7b: S15 thiếu thanh thực tế cyan cao 10px");
+            // Đọc Height/BorderBrush/Background phải ở trên luồng UI (CI 43d12fab: R7b FAIL luồng).
+            var (hasBaselineBar, hasActualBar) = UiChecks.Ui(window, () =>
+            {
+                var bars = UiChecks.Descendants<Border>(view).ToList();
+                return (bars.Any(b => Math.Abs(b.Height - 10) < 0.01
+                        && ReferenceEquals(b.BorderBrush, TaskCard.Brush("PrimaryText", "#7C3AED"))),
+                    bars.Any(b => Math.Abs(b.Height - 10) < 0.01
+                        && ReferenceEquals(b.Background, TaskCard.Brush("CyanText", "#0E7490"))));
+            });
+            UiChecks.Assert(hasBaselineBar, "R7b: S15 thiếu thanh baseline viền tím cao 10px");
+            UiChecks.Assert(hasActualBar, "R7b: S15 thiếu thanh thực tế cyan cao 10px");
             return true;
         });
 

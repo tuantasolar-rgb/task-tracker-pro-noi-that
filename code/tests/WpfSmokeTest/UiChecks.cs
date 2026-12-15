@@ -14,6 +14,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using Microsoft.Data.Sqlite;
 using TaskTrackerPro.Core;
 using TaskTrackerPro.Wpf;
@@ -492,6 +493,14 @@ internal static class UiChecks
             foreach (var nested in Descendants<T>(dep)) yield return nested;
         }
     }
+
+    /// <summary>Nội dung chữ đầy đủ của một TextBlock — kể cả TextBlock dựng
+    /// bằng Inlines (ProjectOverviewView là view DUY NHẤT dùng Inlines):
+    /// .Text rỗng với các TextBlock đó vì chữ nằm trong các Run, không nằm
+    /// trong property Text. Với TextBlock đặt Text trực tiếp, WPF cũng tạo
+    /// 1 Run chứa đúng chuỗi đó nên kết quả giống .Text.</summary>
+    internal static string FullText(TextBlock t) =>
+        string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text));
 
     internal static T WaitForWindow<T>(MainWindow window, string what) where T : Window
     {
