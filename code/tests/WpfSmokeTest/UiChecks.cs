@@ -50,8 +50,16 @@ internal static class UiChecks
             foreach (var b in new[] { "[+ Thêm vai trò]", "Lưu ngưỡng biên", "Lưu lịch thanh toán", "[+ Thêm]", "Thêm người" })
                 Assert(!buttons.Contains(b), $"W2: Thợ vẫn thấy nút sửa '{b}'");
             Assert(buttons.Contains("Sao lưu ngay"), "W2: thiếu nút 'Sao lưu ngay'");
-            var texts = AllTexts(window, view);
-            Assert(texts.Contains("Sáng") && texts.Contains("Tối"), "W2: Thợ không thấy chọn theme Sáng/Tối");
+            // Sửa W2 (13/12/2026): chữ "Sáng"/"Tối" nằm ở RadioButton.Content
+            // (SettingsView.xaml.cs:134-135), KHÔNG phải TextBlock — AllTexts chỉ gom
+            // TextBlock.Text nên assert cũ không bao giờ pass được (CI e138bafb:
+            // W2 FAIL "Tho khong thay chon theme Sang/Toi" dù nhóm Giao diện vẫn hiện
+            // đủ cho Thợ). Kiểm trực tiếp 2 radio nhóm "Theme".
+            var themeRadios = Ui(window, () => Descendants<RadioButton>(view)
+                .Where(r => r.GroupName == "Theme")
+                .Select(r => r.Content?.ToString() ?? "").ToList());
+            Assert(themeRadios.Count == 2 && themeRadios.Contains("Sáng") && themeRadios.Contains("Tối"),
+                "W2: Thợ không thấy chọn theme Sáng/Tối");
             return true;
         });
 
