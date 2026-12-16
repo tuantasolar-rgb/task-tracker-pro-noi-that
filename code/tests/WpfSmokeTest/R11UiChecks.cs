@@ -91,10 +91,14 @@ internal static class R11UiChecks
                     .First(c => c.Items.Count == 9);
                 stageBox.SelectedIndex = 0;
             });
-            // Thợ không thấy dòng phụ tiền.
+            // Thợ không thấy dòng phụ tiền: DashboardView.Refresh() chỉ Collapsed
+            // dòng phụ, không xóa .Text (đúng thiết kế) — assert theo Visibility
+            // thay vì assert chữ là null (CI cda01c23: R11b phần Thợ FAIL).
             UiChecks.SwitchUser(window, "Anh Thợ", "Việc hôm nay");
             UiChecks.Ui(window, () => window.Show(Navigation.Dashboard));
-            UiChecks.Assert(StockSubText(window, view) is null, "R11b: Thợ vẫn thấy dòng phụ giá trị tồn kho");
+            var subVisibility = StockSubVisibility(window, view);
+            UiChecks.Assert(subVisibility == Visibility.Collapsed,
+                $"R11b: Thợ vẫn thấy dòng phụ giá trị tồn kho (Visibility={subVisibility?.ToString() ?? "<không có dòng phụ>"})");
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
             return true;
         });
@@ -137,11 +141,20 @@ internal static class R11UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("Kế hoạch", StringComparison.Ordinal)),
                 "R11c: S4 sau khi chốt baseline phải hiện 'Kế hoạch'");
             // Thợ: vẫn thấy dự án + danh sách việc, nhưng ẩn dải tiền nhân công.
+            // Dải tiền chỉ Collapsed với Thợ, .Text vẫn còn trong cây logic
+            // (ProjectOverviewView.cs:177-184) — assert theo Visibility, không
+            // assert chữ biến mất (CI cda01c23: R11c phần Thợ FAIL).
             UiChecks.SwitchUser(window, "Anh Thợ", "Việc hôm nay");
             UiChecks.Ui(window, () => window.Show(Navigation.Projects));
             texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(UiChecks.FullText).ToList());
-            UiChecks.Assert(!texts.Any(t => t.Contains("Chi phí nhân công:", StringComparison.Ordinal)),
+            var moneyVisibilities = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<TextBlock>(view)
+                    .Where(t => UiChecks.FullText(t).Contains("Chi phí nhân công:", StringComparison.Ordinal))
+                    .Select(t => t.Visibility)
+                    .ToList());
+            UiChecks.Assert(moneyVisibilities.Count > 0
+                    && moneyVisibilities.All(v => v == Visibility.Collapsed),
                 "R11c: Thợ vẫn thấy dải tiền nhân công ở S4");
             UiChecks.Assert(texts.Any(t => t.Contains("Dự án R11", StringComparison.Ordinal)),
                 "R11c: Thợ phải vẫn thấy S4");
@@ -195,6 +208,17 @@ internal static class R11UiChecks
             return texts.FirstOrDefault(t =>
                 t.StartsWith("Giá trị tồn kho:", StringComparison.Ordinal)
                 || t == "Chưa đủ dữ liệu đơn giá nhập");
+        });
+
+    /// <summary>Visibility của TextBlock dòng phụ giá trị tồn kho (null nếu
+    /// không có dòng nào khớp — để assert FAIL rõ thay vì pass ảo).</summary>
+    private static Visibility? StockSubVisibility(MainWindow window, DashboardView view) =>
+        UiChecks.Ui(window, () =>
+        {
+            var tb = UiChecks.Descendants<TextBlock>(view).FirstOrDefault(t =>
+                t.Text.StartsWith("Giá trị tồn kho:", StringComparison.Ordinal)
+                || t.Text == "Chưa đủ dữ liệu đơn giá nhập");
+            return tb?.Visibility;
         });
 
     /// <summary>Seed dữ liệu R11 trên DB smoke (chạy trên luồng UI — AppDb 1 connection).</summary>

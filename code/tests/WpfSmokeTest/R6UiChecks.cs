@@ -166,8 +166,15 @@ internal static class R6UiChecks
             var laborEnabled = UiChecks.Ui(window, () => laborBox.IsEnabled);
             UiChecks.Assert(laborEnabled, "R6d: Quản lý phải sửa được ô chi phí nhân công");
             UiChecks.Ui(window, () => laborBox.Text = "2500000");
-            WpfDriver.ClickBeginInvoke(WpfDriver.FindButton(mgrView, "Lưu")
-                ?? throw new InvalidOperationException("R6d: S3 thiếu nút 'Lưu' chi phí nhân công"));
+            // Tìm nút "Lưu" bằng cây logic (Descendants) như cách tìm laborBox:
+            // FindButton đi cây visual nên trả null khi view S3 vừa mở chưa measure
+            // (CI cda01c23: R6d FAIL thiếu nút 'Lưu'). Nút "Lưu" còn lại ở :594
+            // thuộc AddMaterialDialog (Window riêng, không mở lúc này) nên trong
+            // cây logic của view chỉ có đúng nút Lưu chi phí nhân công.
+            var save = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(mgrView).FirstOrDefault(b => b.Content?.ToString() == "Lưu"))
+                ?? throw new InvalidOperationException("R6d: S3 thiếu nút 'Lưu' chi phí nhân công");
+            WpfDriver.ClickBeginInvoke(save);
             UiChecks.WaitFor(window, () =>
                 UiChecks.Ui(window, () => new TaskService(db).GetTask(taskId)!.LaborCost) == 2500000,
                 "chi phí nhân công 2.500.000 lưu vào DB");
