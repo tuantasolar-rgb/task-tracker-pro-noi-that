@@ -67,8 +67,10 @@ internal static class R11UiChecks
             var total = UiChecks.Ui(window, () => new StockService(db).TotalStockValue());
             UiChecks.Assert(total is not null, "R11b: TotalStockValue phải có số sau khi thêm vật tư có đơn giá");
             var expected = $"Giá trị tồn kho: {MoneyFormat.Vnd(total!.Value)}";
-            UiChecks.Assert(StockSubText(window, view) == expected,
-                $"R11b: dòng phụ phải là '{expected}'");
+            var actual = StockSubText(window, view);
+            Console.WriteLine($"R11b: dong phu UI='{actual ?? "<null>"}' ky vong='{expected}'");
+            UiChecks.Assert(actual == expected,
+                $"R11b: dòng phụ phải là '{expected}', UI thật là '{actual ?? "<null>"}'");
             // Đổi lọc Giai đoạn → dòng phụ KHÔNG đổi (KPI kho không chịu lọc).
             UiChecks.Ui(window, () =>
             {
@@ -76,8 +78,10 @@ internal static class R11UiChecks
                     .First(c => c.Items.Count == 9);
                 stageBox.SelectedIndex = 6; // Lắp đặt nội thất gỗ
             });
-            UiChecks.Assert(StockSubText(window, view) == expected,
-                "R11b: đổi lọc Giai đoạn làm dòng phụ giá trị tồn kho đổi theo");
+            var actualAfterFilter = StockSubText(window, view);
+            Console.WriteLine($"R11b: dong phu sau doi loc UI='{actualAfterFilter ?? "<null>"}' ky vong='{expected}'");
+            UiChecks.Assert(actualAfterFilter == expected,
+                $"R11b: đổi lọc Giai đoạn làm dòng phụ giá trị tồn kho đổi theo — UI thật là '{actualAfterFilter ?? "<null>"}', kỳ vọng '{expected}'");
             UiChecks.Ui(window, () =>
             {
                 var stageBox = UiChecks.Descendants<ComboBox>(view)
