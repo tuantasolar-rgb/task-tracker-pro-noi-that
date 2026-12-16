@@ -162,7 +162,9 @@ internal static class R6UiChecks
             var mgrView = UiChecks.Ui(window, () =>
                 (TaskDetailView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
             var laborBox = UiChecks.Ui(window, () => ControlAfterLabel<TextBox>(mgrView, "Chi phí nhân công:"));
-            UiChecks.Assert(laborBox.IsEnabled, "R6d: Quản lý phải sửa được ô chi phí nhân công");
+            // Đọc IsEnabled phải ở trên luồng UI (CI d99690c2: R6d FAIL luồng).
+            var laborEnabled = UiChecks.Ui(window, () => laborBox.IsEnabled);
+            UiChecks.Assert(laborEnabled, "R6d: Quản lý phải sửa được ô chi phí nhân công");
             UiChecks.Ui(window, () => laborBox.Text = "2500000");
             WpfDriver.ClickBeginInvoke(WpfDriver.FindButton(mgrView, "Lưu")
                 ?? throw new InvalidOperationException("R6d: S3 thiếu nút 'Lưu' chi phí nhân công"));

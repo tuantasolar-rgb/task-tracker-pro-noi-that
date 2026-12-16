@@ -55,6 +55,9 @@ internal static class R11UiChecks
 
         runner.Check("R11b Dong phu gia tri ton kho: Quan ly thay dung so service, doi loc khong doi, Tho an", () =>
         {
+            // Tự đảm bảo Quản lý ở đầu check — R10d FAIL có thể để user kẹt ở Thợ
+            // (CI d99690c2: R11c cascade). Check này assert theo vai trò Quản lý.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
             UiChecks.Ui(window, () => window.Show(Navigation.Dashboard));
             var view = UiChecks.Ui(window, () =>
                 (DashboardView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
@@ -98,6 +101,9 @@ internal static class R11UiChecks
 
         runner.Check("R11c S4 mo duoc: tien do + baseline + dai tien nhan cong, Tho an dai tien", () =>
         {
+            // Tự đảm bảo Quản lý ở đầu check — SetBaseline cần quyền Quản lý;
+            // R10d FAIL có thể để user kẹt ở Thợ → RequireManager chặn (CI d99690c2).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
             UiChecks.Ui(window, () => window.Show(Navigation.Projects));
             var view = UiChecks.Ui(window, () =>
                 (ProjectOverviewView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);

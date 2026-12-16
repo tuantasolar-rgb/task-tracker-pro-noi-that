@@ -111,17 +111,25 @@ internal static class R10UiChecks
 
         runner.Check("R10d Tho mo S8: cot Gia tri ton an (khong thay so tien)", () =>
         {
-            UiChecks.SwitchUser(window, "Anh Thợ", "Việc hôm nay");
-            UiChecks.Ui(window, () => window.Show(Navigation.Inventory));
-            var view = UiChecks.Ui(window, () =>
-                (InventoryView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
-            var texts = UiChecks.Ui(window, () =>
-                UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
-            UiChecks.Assert(!texts.Any(t => t.Contains("Giá trị tồn", StringComparison.Ordinal)),
-                "R10d: Thợ vẫn thấy cột 'Giá trị tồn' ở S8");
-            UiChecks.Assert(texts.Any(t => t.Contains("GO-R10A", StringComparison.Ordinal)),
-                "R10d: Thợ phải vẫn thấy bảng vật tư ở S8");
-            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            try
+            {
+                UiChecks.SwitchUser(window, "Anh Thợ", "Việc hôm nay");
+                UiChecks.Ui(window, () => window.Show(Navigation.Inventory));
+                var view = UiChecks.Ui(window, () =>
+                    (InventoryView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
+                var texts = UiChecks.Ui(window, () =>
+                    UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+                UiChecks.Assert(!texts.Any(t => t.Contains("Giá trị tồn", StringComparison.Ordinal)),
+                    "R10d: Thợ vẫn thấy cột 'Giá trị tồn' ở S8");
+                UiChecks.Assert(texts.Any(t => t.Contains("GO-R10A", StringComparison.Ordinal)),
+                    "R10d: Thợ phải vẫn thấy bảng vật tư ở S8");
+            }
+            finally
+            {
+                // Khôi phục Quản lý dù assert FAIL — không để user kẹt ở Thợ làm độc
+                // các check sau (CI d99690c2: R11c cascade vì SetBaseline cần Quản lý).
+                UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            }
             return true;
         });
     }

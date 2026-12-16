@@ -74,10 +74,19 @@ internal static class R7UiChecks
             UiChecks.Assert(baselineUsesPrimary, "R7a: nút 'Chốt kế hoạch' phải dùng PrimaryButton");
             WpfDriver.ClickBeginInvoke(baselineBtn
                 ?? throw new InvalidOperationException("R7a: S15 thiếu nút 'Chốt kế hoạch'"));
+            // GanttView.Refresh() chỉ đặt _noBaselineText.Visibility = Collapsed
+            // (GanttView.cs:136), KHÔNG xóa .Text — chờ TextBlock biến mất khỏi cây
+            // logic thì không bao giờ đúng → timeout (CI d99690c2: R7a). Chờ dòng đó
+            // ẩn (Visibility Collapsed) thay vì chờ hết chữ. WaitFor đã đánh giá
+            // predicate trên luồng UI nên đọc .Text/.Visibility ở đây là an toàn.
             UiChecks.WaitFor(window, () =>
-                UiChecks.Descendants<TextBlock>(view).All(t =>
-                    !t.Text.Contains("Chưa chốt kế hoạch — bấm", StringComparison.Ordinal)),
-                "bấm 'Chốt kế hoạch' thì hết dòng chưa chốt");
+            {
+                var matches = UiChecks.Descendants<TextBlock>(view)
+                    .Where(t => t.Text.Contains("Chưa chốt kế hoạch — bấm", StringComparison.Ordinal))
+                    .ToList();
+                return matches.Count > 0 && matches.All(t => t.Visibility == Visibility.Collapsed);
+            },
+                "bấm 'Chốt kế hoạch' thì dòng chưa chốt ẩn");
             UiChecks.Assert(UiChecks.Ui(window, () => new GanttService(db, new TaskService(db)).HasBaseline(projectId)),
                 "R7a: bấm 'Chốt kế hoạch' phải lưu baseline vào ProjectBaseline");
             return true;
