@@ -39,6 +39,7 @@ public sealed class InventoryView : UserControl
     private readonly TextBlock _detailTitle = new() { FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 0) };
     private MaterialStockRow? _selected;
     private bool _canSeeValue;
+    private Grid _headerGrid = null!;
 
     public InventoryView(AppDb db, Func<User> currentUser, Action<long, double> onCreateSlip)
     {
@@ -87,7 +88,8 @@ public sealed class InventoryView : UserControl
         _countText.Margin = new Thickness(0, 0, 0, 8);
         stack.Children.Add(_countText);
 
-        stack.Children.Add(BuildHeaderRow());
+        _headerGrid = BuildHeaderRow();
+        stack.Children.Add(_headerGrid);
         stack.Children.Add(_rowsPanel);
 
         var poTitle = new TextBlock { Text = "Cần mua — Đề xuất mua hàng (PO)", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 4) };
@@ -136,15 +138,28 @@ public sealed class InventoryView : UserControl
     {
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
         AddColumns(grid);
-        grid.Children.Add(Cell("Mã", 0, bold: true));
-        grid.Children.Add(Cell("Tên vật tư", 1, bold: true));
-        grid.Children.Add(Cell("ĐVT", 2, bold: true));
-        grid.Children.Add(Cell("Tồn cuối", 3, bold: true, right: true));
-        grid.Children.Add(Cell("Đang giữ chỗ", 4, bold: true, right: true));
-        grid.Children.Add(Cell("Tồn khả dụng", 5, bold: true, right: true));
-        grid.Children.Add(Cell("Giá trị tồn", 6, bold: true, right: true));
-        grid.Children.Add(Cell("Cảnh báo", 7, bold: true));
         return grid;
+    }
+
+    /// <summary>Dựng lại các ô tiêu đề trong Refresh() — _canSeeValue chỉ có sau
+    /// Refresh() (:182). Khi không được xem tiền thì KHÔNG thêm ô "Giá trị tồn":
+    /// chỉ đặt Visibility.Collapsed là không đủ, vì check R10d đọc cây logic
+    /// (UiChecks.Descendants, không xét Visibility) nên vẫn thấy TextBlock đã
+    /// Collapse. Đồng thời thu cột 6 về Width 0 để không để lại khoảng trống 130px.</summary>
+    private void RefreshHeaderRow()
+    {
+        _headerGrid.Children.Clear();
+        _headerGrid.ColumnDefinitions[6].Width =
+            _canSeeValue ? new GridLength(130) : new GridLength(0);
+        _headerGrid.Children.Add(Cell("Mã", 0, bold: true));
+        _headerGrid.Children.Add(Cell("Tên vật tư", 1, bold: true));
+        _headerGrid.Children.Add(Cell("ĐVT", 2, bold: true));
+        _headerGrid.Children.Add(Cell("Tồn cuối", 3, bold: true, right: true));
+        _headerGrid.Children.Add(Cell("Đang giữ chỗ", 4, bold: true, right: true));
+        _headerGrid.Children.Add(Cell("Tồn khả dụng", 5, bold: true, right: true));
+        if (_canSeeValue)
+            _headerGrid.Children.Add(Cell("Giá trị tồn", 6, bold: true, right: true));
+        _headerGrid.Children.Add(Cell("Cảnh báo", 7, bold: true));
     }
 
     private void AddColumns(Grid grid)
@@ -208,11 +223,15 @@ public sealed class InventoryView : UserControl
             ? $"{rows.Count} vật tư · Giá trị tồn kho: {Money(totalValue)}"
             : $"{rows.Count} vật tư";
 
+        RefreshHeaderRow();
+
         _rowsPanel.Children.Clear();
         foreach (var row in rows)
         {
             var grid = new Grid { MinHeight = 40, Cursor = Cursors.Hand };
             AddColumns(grid);
+            grid.ColumnDefinitions[6].Width =
+                _canSeeValue ? new GridLength(130) : new GridLength(0);
             var m = row.Material;
             grid.Children.Add(Cell(m.Code, 0));
             grid.Children.Add(Cell(m.Name, 1));
@@ -221,7 +240,8 @@ public sealed class InventoryView : UserControl
             grid.Children.Add(Cell(StockService.FormatQty(row.Stock), 3, right: true, red: row.Stock < 0));
             grid.Children.Add(Cell(StockService.FormatQty(row.Reserved), 4, right: true));
             grid.Children.Add(Cell(StockService.FormatQty(row.Available), 5, bold: true, right: true, red: row.Available <= 0));
-            grid.Children.Add(Cell(_canSeeValue ? Money(row.Value!.Value) : "—", 6, right: true));
+            if (_canSeeValue)
+                grid.Children.Add(Cell(Money(row.Value!.Value), 6, right: true));
             var status = _svc.StockStatusFor(m.Id);
             var need = _svc.NeedStatus(m.Id);
             var warn = status == StockStatus.Du
@@ -303,9 +323,10 @@ public sealed class InventoryView : UserControl
             (row.Available <= 0 ? " — đã hết số có thể dùng" : ""));
         if (_canSeeValue)
             AddInfo($"Giá trị tồn: {Money(row.Value!.Value)}");
-        AddInfo(m.AvgCost > 0
-            ? $"Giá vốn bình quân: {Money(m.AvgCost)}/{m.Unit}"
-            : "Giá vốn bình quân: Chưa đủ dữ liệu đơn giá nhập");
+        if (_canSeeValue)
+            AddInfo(m.AvgCost > 0
+                ? $"Giá vốn bình quân: {Money(m.AvgCost)}/{m.Unit}"
+                : "Giá vốn bình quân: Chưa đủ dữ liệu đơn giá nhập");
         AddInfo($"Mức cảnh báo: {(m.WarnLevel > 0 ? StockService.FormatQty(m.WarnLevel) : "chưa đặt")} · " +
             $"Mức nguy cấp: {(m.CriticalLevel > 0 ? StockService.FormatQty(m.CriticalLevel) : "chưa đặt")}");
         AddInfo($"Cảnh báo tồn: {StockStatusNames.NameOf(_svc.StockStatusFor(m.Id))}");
