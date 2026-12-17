@@ -22,7 +22,19 @@ internal static class R13UiChecks
         runner.Check("R13a S12 mo duoc: VAT dong + goi y kho + an/hien PDF + lich N dot, khong con VAT tong/dat coc 50%, hang 996px o cua so 1280", () =>
         {
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
-            var quoteId = UiChecks.Ui(window, () => R13Seed.InsertQuote(db));
+            var quoteId = UiChecks.Ui(window, () =>
+            {
+                // Việc 143 nhóm B (gốc #5): seed mẫu R5a đã chiếm BG-000001 trước
+                // (SampleDataV21 chèn mã NextCode đầu tiên) → R13a dùng mã riêng.
+                var id = R13Seed.InsertQuote(db, "BG-R13A");
+                // Việc 143 nhóm B (gốc #4): lưu lịch 40/40/20 theo báo giá để
+                // check tự chứa — không phụ thuộc Settings DefaultPaymentSchedule
+                // (W5 đã đổi thành 50/30/20; nhóm A khôi phục sau W5, nhưng lịch
+                // lưu theo báo giá thì R13a xanh dù thứ tự/tiền đề đổi).
+                new QuoteService(db).SaveSchedule(AppState.Tasks!.CurrentUser, id,
+                    PaymentScheduleSettings.Default(), 131_200_000);
+                return id;
+            });
             var view = UiChecks.Ui(window, () =>
             {
                 var v = new QuoteEditView(db, () => AppState.Tasks!.CurrentUser, quoteId);
@@ -54,13 +66,16 @@ internal static class R13UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("Tổng: 100%", StringComparison.Ordinal)),
                 "R13a: lịch phải hiện 'Tổng: 100%'");
             // Hàng hạng mục đo bằng code ở cửa sổ 1280 (spec §C-S12: ≈996px).
-            var rowWidth = UiChecks.Ui(window, () =>
+            // Việc 148 (N-04, cùng họ gốc #2): window.ActualWidth đọc ngoài
+            // luồng UI (chỉ để in chẩn đoán) sẽ ném "calling thread" khi chạy
+            // thật — đưa vào lambda Ui() (trả tuple) như mẫu R13b.
+            var (rowWidth, windowWidth) = UiChecks.Ui(window, () =>
             {
                 view.UpdateLayout();
                 var row = UiChecks.Descendants<Grid>(view).First(g => (string?)g.Tag == "ItemRow");
-                return row.ActualWidth;
+                return (row.ActualWidth, window.ActualWidth);
             });
-            Console.WriteLine($"R13a: hang hang muc ActualWidth={rowWidth} (cua so {window.ActualWidth})");
+            Console.WriteLine($"R13a: hang hang muc ActualWidth={rowWidth} (cua so {windowWidth})");
             UiChecks.Assert(rowWidth >= 990 && rowWidth <= 1000,
                 $"R13a: hàng hạng mục phải ≈996px ở cửa sổ 1280, thực tế {rowWidth}");
             return true;
@@ -73,7 +88,15 @@ internal static class R13UiChecks
             // do R13a để lại — R13a fail thì ContentHost vẫn giữ TaskListView
             // của R11d và ép kiểu ném InvalidCastException.
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
-            var quoteId = UiChecks.Ui(window, () => R13Seed.InsertQuote(db, "BG-R13B"));
+            var quoteId = UiChecks.Ui(window, () =>
+            {
+                var id = R13Seed.InsertQuote(db, "BG-R13B");
+                // Việc 143 nhóm B (gốc #4): lưu lịch 40/40/20 theo báo giá để
+                // check tự chứa (xem R13a) — sửa ô % đầu 40→30 thì tổng là 90%.
+                new QuoteService(db).SaveSchedule(AppState.Tasks!.CurrentUser, id,
+                    PaymentScheduleSettings.Default(), 131_200_000);
+                return id;
+            });
             var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
             var pctBoxes = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).Where(t => (string?)t.Tag == "SchedPct").ToList());
@@ -176,9 +199,14 @@ internal static class R13UiChecks
                 UiChecks.Descendants<ComboBox>(view).Where(c => (string?)c.Tag == "Vat").ToList());
             UiChecks.Assert(vatBoxes.Count >= 2, $"R13d: S12 phải có ≥2 ô VAT, thực tế {vatBoxes.Count}");
             UiChecks.Ui(window, () => { vatBoxes[0].SelectedIndex = 1; });
+            // Việc 143 nhóm B (gốc #7): chỉ đếm ghi chú VAT dòng — mỗi dòng 8%
+            // có VatNoteText = "Mức giảm 8% theo NQ 204/2025/QH15 + NĐ 174/2025…"
+            // (QuoteEditView.cs:489, QuoteService.Vat8Note). Đếm mọi TextBlock
+            // chứa "174/2025" thì đếm lẫn dòng thông tin tĩnh đầu S12
+            // ("…Nghị định 174/2025.", QuoteEditView.cs:151, luôn Visible) → 3.
             var notes = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view)
-                    .Where(t => t.Text.Contains("174/2025", StringComparison.Ordinal) && t.Visibility == Visibility.Visible)
+                    .Where(t => t.Text.StartsWith("Mức giảm 8%", StringComparison.Ordinal) && t.Visibility == Visibility.Visible)
                     .ToList());
             UiChecks.Assert(notes.Count == 2,
                 $"R13d: 2 dòng 8% phải hiện 2 ghi chú NĐ 174/2025, thực tế {notes.Count}");
@@ -213,12 +241,17 @@ internal static class R13UiChecks
             var exportButton = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Button>(view).FirstOrDefault(b => b.Content?.ToString() == "Xuất PDF"));
             UiChecks.Assert(exportButton is not null, "R13e: S12 Đã gửi thiếu nút 'Xuất PDF'");
-            UiChecks.Assert(exportButton!.IsEnabled, "R13e: nút 'Xuất PDF' ở S12 Đã gửi phải sáng");
+            // Việc 143 nhóm B (gốc #2): Button.IsEnabled là dependency property —
+            // đọc ngoài luồng UI ném VerifyAccess; đọc trong Ui() như mẫu
+            // R13UiChecks.cs:99 (sendButton.IsEnabled).
+            var exportEnabled = UiChecks.Ui(window, () => exportButton!.IsEnabled);
+            UiChecks.Assert(exportEnabled, "R13e: nút 'Xuất PDF' ở S12 Đã gửi phải sáng");
             UiChecks.Assert(!UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Button>(view).Any(b => (b.Content?.ToString() ?? "").Contains("chờ R15", StringComparison.Ordinal))),
                 "R13e: S12 còn nút chữ 'chờ R15'");
             // Bấm Xuất PDF → hộp lưu file Win32 thật mở (tiêu đề "Xuất báo giá PDF") → hủy.
-            UiChecks.ClickAndCancelNativeDialog(exportButton, "Xuất báo giá PDF");
+            // exportButton đã assert non-null ở trên (Assert ném nếu null).
+            UiChecks.ClickAndCancelNativeDialog(exportButton!, "Xuất báo giá PDF");
             // Nội dung PDF render từ view: có dấu, đủ tổng (nhóm ẩn vẫn tính),
             // không mã VT/tồn khả dụng/nhóm ẩn.
             var text = UiChecks.Ui(window, () => view.RenderPdfText());
@@ -325,7 +358,15 @@ internal static class R13UiChecks
         runner.Check("R13g SPEC-N4 bo sung (a): PDF bao gia in lich thanh toan cua chinh bao gia (mac dinh 40/40/20), tien tung dot khop ComputeTotals", () =>
         {
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
-            var quoteId = UiChecks.Ui(window, () => R13N4Seed.InsertQuote(db, "BG-R13G", 0, withBom: false));
+            var quoteId = UiChecks.Ui(window, () =>
+            {
+                var id = R13N4Seed.InsertQuote(db, "BG-R13G", 0, withBom: false);
+                // Việc 143 nhóm B (gốc #4): lưu lịch 40/40/20 theo báo giá để
+                // check tự chứa (xem R13a) — RenderPdfText in lịch đã lưu.
+                new QuoteService(db).SaveSchedule(AppState.Tasks!.CurrentUser, id,
+                    PaymentScheduleSettings.Default(), 131_200_000);
+                return id;
+            });
             var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
             var text = UiChecks.Ui(window, () => view.RenderPdfText());
             foreach (var label in new[]
@@ -409,6 +450,15 @@ internal static class R13UiChecks
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
             var quoteId = UiChecks.Ui(window, () => R13N4Seed.InsertQuote(db, "BG-R13J", 2, withBom: true));
             var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
+            // Việc 143 nhóm B (gốc #8): DB chung đã có 8 dự án từ các seed chạy
+            // trước (R5a/R6/R7/R8/R11) nên đếm toàn DB ra 9 — đếm DELTA trước/sau
+            // khi bấm (cùng cách cho cả 4 assert sau, vì tasks/slips/requests
+            // cũng đếm toàn DB và sẽ fail tiếp nếu chỉ sửa dòng projects).
+            var (projectsBefore, tasksBefore, slipsBefore, requestsBefore) = UiChecks.Ui(window, () => (
+                UiChecks.Scalar(db, "SELECT COUNT(*) FROM Projects;"),
+                UiChecks.Scalar(db, "SELECT COUNT(*) FROM Tasks;"),
+                UiChecks.Scalar(db, "SELECT COUNT(*) FROM StockSlips WHERE Type = 1 AND Status = 0;"),
+                UiChecks.Scalar(db, "SELECT COUNT(*) FROM MaterialRequests WHERE Status = 3;")));
             var projectButton = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<Button>(view).First(b => b.Content?.ToString() == "Tạo dự án"));
             WpfDriver.ClickBeginInvoke(projectButton);
@@ -438,10 +488,10 @@ internal static class R13UiChecks
                     projectButton.Visibility == Visibility.Collapsed);
             });
             UiChecks.Assert(projectId is not null, "R13j: báo giá chưa ghi ProjectId sau khi tạo dự án");
-            UiChecks.Assert(projects == 1, $"R13j: phải có 1 dự án, thực tế {projects}");
-            UiChecks.Assert(tasks == 2, $"R13j: phải có 2 việc, thực tế {tasks}");
-            UiChecks.Assert(slips == 1, $"R13j: phải có 1 phiếu XK Lưu tạm, thực tế {slips}");
-            UiChecks.Assert(requests == 1, $"R13j: phải có 1 đề xuất Thiếu, thực tế {requests}");
+            UiChecks.Assert(projects == projectsBefore + 1, $"R13j: phải thêm 1 dự án, thực tế {projects} (trước {projectsBefore})");
+            UiChecks.Assert(tasks == tasksBefore + 2, $"R13j: phải thêm 2 việc, thực tế {tasks} (trước {tasksBefore})");
+            UiChecks.Assert(slips == slipsBefore + 1, $"R13j: phải thêm 1 phiếu XK Lưu tạm, thực tế {slips} (trước {slipsBefore})");
+            UiChecks.Assert(requests == requestsBefore + 1, $"R13j: phải thêm 1 đề xuất Thiếu, thực tế {requests} (trước {requestsBefore})");
             UiChecks.Assert(buttonHidden, "R13j: tạo xong mà nút 'Tạo dự án' vẫn hiện");
             return true;
         });
@@ -799,14 +849,12 @@ internal static class R13UiChecks
     }
 
     /// <summary>Seed dữ liệu R13 trên DB smoke (chạy trên luồng UI — AppDb 1 connection).
-    /// Việc 138 (#2): mỗi check R13b/c/d dùng 1 mã báo giá riêng (BG-R13B/C/D) thay
-    /// vì dùng chung BG-000001 của R13a (Quotes.Code UNIQUE — chèn lại mã đã có
-    /// sẽ ném); vật tư GO-001..006 chèn chịu trùng để check chạy độc lập dù
-    /// R13a đã seed rồi (mẫu INSERT OR IGNORE của R13eSeed).</summary>
+    /// Việc 138 (#2) + việc 143 nhóm B (gốc #5): mỗi check dùng 1 mã báo giá riêng
+    /// (BG-R13A/B/C/D — Quotes.Code UNIQUE; mã mặc định BG-000001 đã bị seed mẫu
+    /// R5a chiếm trước nên không còn dùng); vật tư GO-001..006 chèn chịu trùng để
+    /// check chạy độc lập dù R13a đã seed rồi (mẫu INSERT OR IGNORE của R13eSeed).</summary>
     private static class R13Seed
     {
-        public static long InsertQuote(AppDb db) => InsertQuote(db, "BG-000001");
-
         public static long InsertQuote(AppDb db, string code)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);

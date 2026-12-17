@@ -54,7 +54,10 @@ internal static class R16UiChecks
                 UiChecks.Assert(WpfDriver.FindButton(view, button) is not null, $"R16a: S14 thiếu nút '{button}'");
             // Chưa có ảnh/scan đính kèm → nút [Đã ký] mờ + ghi rõ lý do.
             var sign = WpfDriver.FindButton(view, "Đã ký");
-            UiChecks.Assert(sign is not null && !sign.IsEnabled, "R16a: chưa có đính kèm mà nút [Đã ký] vẫn bấm được");
+            // Việc 143 (gốc #2, việc 142 §2.2): IsEnabled là dependency
+            // property — đọc ngoài Ui() ném trên luồng driver.
+            var signEnabled = UiChecks.Ui(window, () => sign!.IsEnabled);
+            UiChecks.Assert(sign is not null && !signEnabled, "R16a: chưa có đính kèm mà nút [Đã ký] vẫn bấm được");
             UiChecks.Assert(texts.Any(t => t.Contains("Chưa có ảnh/scan đính kèm", StringComparison.Ordinal)),
                 "R16a: thiếu ghi chú 'chưa có ảnh/scan đính kèm'");
             return true;
@@ -85,7 +88,9 @@ internal static class R16UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("HD-000003", StringComparison.Ordinal)), "R16b: chưa chọn được HD-000003");
             UiChecks.Assert(texts.Any(t => t.Contains("Tổng: 90%", StringComparison.Ordinal)), "R16b: thiếu dòng 'Tổng: 90%'");
             var sign = WpfDriver.FindButton(view, "Đã ký");
-            UiChecks.Assert(sign is not null && !sign.IsEnabled, "R16b: lịch tổng 90% mà nút [Đã ký] vẫn bấm được");
+            // Việc 143 (gốc #2, việc 142 §2.2): như R16a — IsEnabled đọc trong Ui().
+            var signEnabled = UiChecks.Ui(window, () => sign!.IsEnabled);
+            UiChecks.Assert(sign is not null && !signEnabled, "R16b: lịch tổng 90% mà nút [Đã ký] vẫn bấm được");
             UiChecks.Assert(texts.Any(t => t.Contains("100%", StringComparison.Ordinal)), "R16b: thiếu báo lỗi tổng phải bằng 100%");
             return true;
         });
@@ -112,8 +117,14 @@ internal static class R16UiChecks
                 UiChecks.Assert(text.Contains(label, StringComparison.Ordinal), $"R16c: bản A4 thiếu '{label}'");
             UiChecks.Assert(!text.Contains("{Tên khách hàng}", StringComparison.Ordinal), "R16c: bản A4 còn '{Tên khách hàng}'");
             UiChecks.Assert(!text.Contains("{Tổng bằng chữ}", StringComparison.Ordinal), "R16c: bản A4 còn '{Tổng bằng chữ}'");
+            // Việc 143 (gốc #7, việc 142 §2.7): FindButton đi cây visual
+            // (VisualTreeHelper, WpfDriver.cs:38-47); cửa sổ chỉ new ra mà
+            // chưa Show() thì chưa có cây visual → trả null ở nút đầu tiên.
+            // Mở thật rồi mới tìm nút, như các hộp khác; đóng lại cuối check.
+            UiChecks.Ui(window, () => draft.Show());
             foreach (var button in new[] { "Sửa mẫu", "Xuất PDF", "Đóng" })
                 UiChecks.Assert(WpfDriver.FindButton(draft, button) is not null, $"R16c: hộp soạn HĐ thiếu nút '{button}'");
+            UiChecks.Ui(window, () => draft.Close());
             return true;
         });
 
@@ -122,9 +133,10 @@ internal static class R16UiChecks
             // Việc 138 (#2+#3): như R16b — tự đảm bảo seed + tự dựng view +
             // chọn HD-000002 theo mã (index 1 của bản cũ trỏ nhầm HD-000001
             // của R14, HĐ đó không có phụ lục nên thiếu nút [Gửi duyệt]).
-            // LƯU Ý: phần bấm [Gửi duyệt]/[Duyệt] vẫn CHỜ sửa lỗi sản phẩm
-            // R16f (việc 137) — Run() gọi Refresh() → RefreshDetail lần 2 trên
-            // HĐ ChuaKy ném "already the logical child" (xem bàn giao).
+            // Việc 143: comment cũ "vẫn CHỜ sửa lỗi sản phẩm R16f" đã lỗi
+            // thời — lỗi _signDatePicker sửa xong ở việc 139, R16f PASS trên
+            // lần chạy 30; 2 cú bấm dưới đây fail vì race ClickBeginInvoke
+            // (gốc #6, việc 142 §2.6) nên chờ bằng WaitFor sau mỗi cú bấm.
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
             UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
             var view = UiChecks.Ui(window, () =>
@@ -141,14 +153,21 @@ internal static class R16UiChecks
             var submit = UiChecks.Ui(window, () => WpfDriver.FindButton(view, "Gửi duyệt"));
             UiChecks.Assert(submit is not null, "R16d: phụ lục Nháp thiếu nút [Gửi duyệt]");
             UiChecks.Ui(window, () => WpfDriver.ClickBeginInvoke(submit!));
-            UiChecks.Ui(window, () => view.UpdateLayout());
+            // Việc 143 (gốc #6): click post ở mức Normal, đọc ngay ở mức Send
+            // sẽ thấy trạng thái cũ — chờ "Chờ duyệt" hiện rồi mới đọc.
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Chờ duyệt", StringComparison.Ordinal)),
+                "phụ lục chuyển 'Chờ duyệt' sau khi bấm [Gửi duyệt]");
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
             UiChecks.Assert(texts.Any(t => t.Contains("Chờ duyệt", StringComparison.Ordinal)), "R16d: gửi duyệt xong vẫn chưa hiện 'Chờ duyệt'");
             var approve = UiChecks.Ui(window, () => WpfDriver.FindButton(view, "Duyệt"));
             UiChecks.Assert(approve is not null, "R16d: phụ lục Chờ duyệt thiếu nút [Duyệt]");
             UiChecks.Ui(window, () => WpfDriver.ClickBeginInvoke(approve!));
-            UiChecks.Ui(window, () => view.UpdateLayout());
+            // Việc 143 (gốc #6): cùng mẫu — chờ "Đã duyệt" hiện rồi mới đọc.
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Đã duyệt", StringComparison.Ordinal)),
+                "phụ lục chuyển 'Đã duyệt' sau khi bấm [Duyệt]");
             var texts2 = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
             UiChecks.Assert(texts2.Any(t => t.Contains("Đã duyệt", StringComparison.Ordinal)), "R16d: duyệt xong vẫn chưa hiện 'Đã duyệt'");
@@ -184,7 +203,10 @@ internal static class R16UiChecks
             var button = UiChecks.Ui(window, () => WpfDriver.FindButton(view, "Xem giữ chỗ"));
             UiChecks.Assert(button is not null, "R16e: S14 thiếu nút 'Xem giữ chỗ'");
             UiChecks.Ui(window, () => WpfDriver.ClickBeginInvoke(button!));
-            UiChecks.Ui(window, () => view.UpdateLayout());
+            // Việc 143 (gốc #6, việc 142 §2.6): click post ở mức Normal, đọc
+            // openedFor ngay sẽ thấy null — chờ callback chạy xong.
+            UiChecks.WaitFor(window, () => openedFor == materialId,
+                "callback [Xem giữ chỗ] gọi với mã VAN-R16");
             UiChecks.Assert(openedFor == materialId,
                 $"R16e: callback không được gọi với mã VAN-R16 (nhận {(openedFor?.ToString() ?? "null")})");
             return true;

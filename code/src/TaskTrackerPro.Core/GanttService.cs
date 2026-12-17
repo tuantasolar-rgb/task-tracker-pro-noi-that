@@ -130,12 +130,12 @@ public sealed class GanttService
     }
 
     /// <summary>Hàm đọc baseline dùng chung (R11) — % kế hoạch của dự án đến hôm nay;
-    /// null khi chưa chốt baseline. today = null thì lấy ngày UTC hôm nay.</summary>
+    /// null khi chưa chốt baseline. today = null thì lấy ngày VN hôm nay.</summary>
     public int? ProjectPlannedPercent(long projectId, DateOnly? today = null)
     {
         var range = ProjectPlannedRange(projectId);
         if (range is null) return null;
-        return PlannedPercent(range.Value.Start, range.Value.End, today ?? DateOnly.FromDateTime(DateTime.UtcNow));
+        return PlannedPercent(range.Value.Start, range.Value.End, today ?? LocalDate.Today());
     }
 
     /// <summary>% kế hoạch đến hôm nay cho 1 khoảng kế hoạch. 0% trước ngày bắt đầu,
@@ -160,7 +160,7 @@ public sealed class GanttService
 
     /// <summary>Bảng Gantt của 1 dự án: việc theo thứ tự giai đoạn + baseline + 2 %.
     /// Chưa chốt baseline thì cờ "Chưa chốt" và hiện dòng hướng dẫn ở giao diện.
-    /// today = null thì lấy ngày UTC hôm nay (truyền tường minh trong test).</summary>
+    /// today = null thì lấy ngày VN hôm nay (truyền tường minh trong test).</summary>
     public List<GanttRow> GetGantt(long projectId, DateOnly? today = null)
     {
         var project = _svc.GetProject(projectId) ?? throw new RuleException("Dự án không tồn tại.");
@@ -174,7 +174,7 @@ public sealed class GanttService
             while (r.Read())
                 baselines[r.GetInt64(0)] = (r.IsDBNull(1) ? null : DateOnly.Parse(r.GetString(1)), DateOnly.Parse(r.GetString(2)));
         }
-        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var day = today ?? LocalDate.Today();
         var rows = new List<GanttRow>();
         foreach (var t in tasks)
         {

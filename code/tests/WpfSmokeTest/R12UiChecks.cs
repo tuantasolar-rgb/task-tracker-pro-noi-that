@@ -518,7 +518,13 @@ internal static class R12UiChecks
                 return v;
             });
             UiChecks.Ui(window, () => view.UpdateLayout());
-            // Lấy đúng ngày của BG-R12A2 từ DB để không phụ thuộc múi giờ lúc seed.
+            // Việc 143 nhóm B (gốc #8): SelectedDateChanged chỉ Refresh khi view
+            // đã Loaded (QuoteListView.cs:133,136). Gán ngày ngay sau khi dựng
+            // view thì IsLoaded còn false → Refresh bị nuốt, WaitFor sau đó
+            // timeout 10s (run 30). Chờ Loaded xong (WaitFor poll + Sleep(50)
+            // để dispatcher xử lý sự kiện Loaded) rồi mới gán ngày.
+            UiChecks.WaitFor(window, () => view.IsLoaded,
+                "S11 tải xong trước khi lọc ngày");
             var a2Date = UiChecks.Ui(window, () =>
             {
                 using var cmd = db.Conn.CreateCommand();
@@ -677,7 +683,10 @@ internal static class R12UiChecks
                 using var cmd = db.Conn.CreateCommand();
                 cmd.CommandText = "SELECT Stage FROM Deals WHERE Id = $d;";
                 cmd.Parameters.AddWithValue("$d", a1Deal);
-                return (int)cmd.ExecuteScalar()!;
+                // Việc 143 nhóm B (gốc #3): cột Stage INTEGER → SQLite trả boxed
+                // Int64; (int) trực tiếp trên ExecuteScalar ném InvalidCastException
+                // (run 30). Convert.ToInt32 như UiChecks.Scalar dùng Convert.ToInt64.
+                return Convert.ToInt32(cmd.ExecuteScalar()!);
             });
             UiChecks.Assert(stageAfter == (int)DealStage.KhaoSat,
                 $"R12k: Stage thương vụ của BG-R12A1 phải đổi sang Khảo sát (1), thực tế {stageAfter}");

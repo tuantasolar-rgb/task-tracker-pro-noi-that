@@ -215,6 +215,27 @@ internal static class UiChecks
                 .Select(d => d.Percent).ToList());
         Assert(percents.SequenceEqual(new double[] { 50, 30, 20 }),
             $"W5e: lịch trong DB là {string.Join("/", percents)}, kỳ vọng 50/30/20");
+
+        // Việc 143 gốc #4 (phân loại việc 142 §2.4): W5 kiểm xong việc lưu thì
+        // TRẢ lịch về mặc định 40/40/20 ngay trong bước này — lịch mặc định là
+        // tiền đề chung của các check R13 chạy sau (R13b/R13g/R13a:
+        // QuoteService.DefaultSchedule đọc đúng key Settings này; thứ tự chạy
+        // thật W5 trước R13). Không để tác dụng phụ toàn cục cho check sau.
+        // Trả bằng đúng đường UI đã kiểm ở trên (không ghi thẳng Settings).
+        Ui(window, () =>
+        {
+            BoxNextToLabel(view, "Đợt 1:").Text = "40";
+            BoxNextToLabel(view, "Đợt 2:").Text = "40";
+            BoxNextToLabel(view, "Đợt 3:").Text = "20";
+        });
+        var restoreBtn = FindButton(window, view, "Lưu lịch thanh toán");
+        WaitFor(window, () => restoreBtn.IsEnabled, "W5e nút Lưu lịch thanh toán sáng khi tổng 100% (khôi phục 40/40/20)");
+        ClickAndExpectMessageBox(restoreBtn, "Đã lưu lịch thanh toán mặc định.");
+        var restored = Ui(window, () =>
+            PaymentScheduleSettings.Parse(db.GetSetting(PaymentScheduleSettings.SettingsKey, ""))
+                .Select(d => d.Percent).ToList());
+        Assert(restored.SequenceEqual(new double[] { 40, 40, 20 }),
+            $"W5e: lịch sau khôi phục là {string.Join("/", restored)}, kỳ vọng 40/40/20");
     }
 
     internal static void PreviewTemplateViaUi(MainWindow window, SettingsView view)
@@ -452,6 +473,10 @@ internal static class UiChecks
         // không an toàn đa luồng, xem đầu file) thay vì snapshot picker.Items: user
         // mới tạo giữa chừng (R12d: UserService.Add) không có trong ItemsSource
         // (chỉ gán lúc dựng MainWindow, MainWindow.xaml.cs:91).
+        // Việc 143: tra tươi chỉ giải quyết bước TÌM — bước GÁN vẫn phải dùng đúng
+        // instance trong Items: làm mới ItemsSource rồi gán instance trong list
+        // vừa gán (xem nhánh else bên dưới). Gán thẳng instance tươi thì
+        // SelectionChanged không phát (User so sánh theo tham chiếu).
         Ui(window, () =>
         {
             var user = AppState.Tasks!.ListUsers().FirstOrDefault(u => u.Name == name)
@@ -472,11 +497,26 @@ internal static class UiChecks
             else
             {
                 var picker = WpfDriver.FindNamed<ComboBox>(window, "UserPicker")!;
-                // Gán instance User tươi (không nằm trong picker.Items) vẫn được:
-                // handler chỉ dùng selected.Id; gán SelectedItem phát
-                // SelectionChanged → handler đổi CurrentUser + về màn mặc định
-                // theo vai trò (MainWindow.xaml.cs:147-156).
-                picker.SelectedItem = user;
+                // Việc 143 gốc #1 (phân loại việc 142 §2.1): User KHÔNG override
+                // Equals nên Selector.SelectedItem chỉ nhận ĐÚNG instance đang
+                // nằm trong picker.Items (so sánh theo tham chiếu). Gán instance
+                // tươi từ ListUsers() thì selection không chuyển, handler
+                // UserPicker_SelectionChanged không chạy, CurrentUser giữ nguyên
+                // → WaitFor timeout 10s (CI run 30: 11/11 nhánh đổi-người timeout;
+                // chú thích cũ ở đây khẳng định gán instance tươi "vẫn được" là SAI).
+                // Chỉ tìm trong picker.Items hiện tại cũng CHƯA ĐỦ: user mới tạo
+                // giữa chừng (R12d: "Anh Sale R12", R17b/c) không có trong snapshot
+                // gán lúc dựng MainWindow — PHẢI làm mới ItemsSource trước, rồi
+                // gán đúng instance nằm trong list vừa gán.
+                // Lưu ý: gán ItemsSource khiến ComboBox tự chọn mục đầu và phát
+                // SelectionChanged ngay trong Ui() này (MainWindow chỉ chặn tái
+                // nhập khi tự refresh từ RefreshUserPicker); handler trả về sớm
+                // nếu trùng CurrentUser, còn không thì đổi tạm sang người đó —
+                // gán SelectedItem = target ngay sau đó đưa về đúng người cần,
+                // trạng thái cuối mới là thứ WaitFor kiểm.
+                picker.ItemsSource = AppState.Tasks!.ListUsers();
+                var target = picker.Items.OfType<User>().First(u => u.Id == user.Id);
+                picker.SelectedItem = target;
             }
         });
         WaitFor(window, () =>

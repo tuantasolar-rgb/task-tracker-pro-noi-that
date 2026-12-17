@@ -110,7 +110,10 @@ public sealed class NotificationEngine
     /// (đều lưu UTC). Ngày lịch (DueDate/QuoteDate) thì lấy theo giờ local.</summary>
     private DateTime NowUtc => _clock().ToUniversalTime();
 
-    private DateOnly TodayLocal => DateOnly.FromDateTime(_clock());
+    // Việc 150 (F9/R11): "hôm nay" của engine theo ngày VN (LocalDate.Today()),
+    // không phụ thuộc múi giờ máy — trên CI chạy UTC, _clock() là ngày UTC.
+    // KHÔNG động _clock(): nhắc 17:30 (R6) vẫn theo giờ tường của máy.
+    private DateOnly TodayLocal => LocalDate.Today();
 
     /// <summary>R1: việc quá hạn chưa xong → người được giao + Quản lý.</summary>
     private int RunR1()

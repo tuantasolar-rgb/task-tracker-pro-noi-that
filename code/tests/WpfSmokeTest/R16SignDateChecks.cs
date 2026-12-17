@@ -83,7 +83,10 @@ internal static class R16SignDateChecks
 
                 // Ký đúng ngày đã chọn: bấm [Đã ký] → SignDate phải là 15/12/2026.
                 var sign = WpfDriver.FindButton(view, "Đã ký");
-                UiChecks.Assert(sign is not null && sign.IsEnabled,
+                // Việc 143 (gốc #2, việc 142 §2.2): IsEnabled là dependency
+                // property — đọc ngoài Ui() ném trên luồng driver.
+                var signEnabled = UiChecks.Ui(window, () => sign!.IsEnabled);
+                UiChecks.Assert(sign is not null && signEnabled,
                     "R16g: nút 'Đã ký' thiếu hoặc mờ trước khi ký (HĐ A đã có đính kèm + lịch 100%)");
                 WpfDriver.ClickBeginInvoke(sign!);
                 UiChecks.WaitFor(window,

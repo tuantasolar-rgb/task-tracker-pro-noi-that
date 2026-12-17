@@ -127,7 +127,8 @@ public sealed class DashboardService
 
     public DashboardKpis GetKpis(DashboardFilter filter, User viewer, DateOnly? today = null)
     {
-        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        // Việc 150 (F9/R11): kỳ báo cáo + đếm quá hạn theo ngày VN (xem filter Overdue).
+        var day = today ?? LocalDate.Today();
         var range = filter.ResolveRange(day);
         var tasks = ScopedTasks(filter, viewer);
         var open = tasks.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)).ToList();
@@ -151,7 +152,7 @@ public sealed class DashboardService
 
     public DashboardData GetDashboard(DashboardFilter filter, User viewer, DateOnly? today = null)
     {
-        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var day = today ?? LocalDate.Today();
         var range = filter.ResolveRange(day) ?? (day.AddDays(-55), day);
         var tasks = ScopedTasks(filter, viewer);
         var data = new DashboardData
@@ -208,11 +209,15 @@ public sealed class DashboardService
 
         // BĐ4: việc chờ nghiệm thu — DaysWaiting = hôm nay − ngày cập nhật;
         // TooLong khi chờ > 3 ngày; chờ lâu nhất trước, tối đa 5.
+        // Việc 150 (điểm 11, phát hiện thêm trong lúc sửa): ngày cập nhật cũng
+        // phải theo ngày VN như `day` (điểm 7) — lấy ngày UTC của UpdatedAtUtc
+        // sẽ thừa 1 ngày trong khung 00:00–07:00 VN. Cùng mẫu BĐ3 trên
+        // (LocalDate.Today(CompletedAtUtc)).
         var waiting = tasks
             .Where(t => t.Status == WorkTaskStatus.ChoNghiemThu)
             .Select(t =>
             {
-                var days = day.DayNumber - DateOnly.FromDateTime(t.UpdatedAtUtc).DayNumber;
+                var days = day.DayNumber - LocalDate.Today(t.UpdatedAtUtc).DayNumber;
                 return new WaitingTask
                 {
                     TaskId = t.Id,
@@ -275,7 +280,7 @@ public sealed class DashboardService
 
     public ProjectOverview GetProjectOverview(long projectId, User viewer, DateOnly? today = null)
     {
-        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var day = today ?? LocalDate.Today();
         var project = _svc.GetProject(projectId) ?? throw new RuleException("Dự án không tồn tại.");
         var tasks = ListAll(new TaskFilter { ProjectId = projectId, PageSize = 200 });
         var denom = tasks.Count(t => t.Status != WorkTaskStatus.Huy);

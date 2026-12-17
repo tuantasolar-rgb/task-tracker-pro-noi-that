@@ -57,18 +57,34 @@ internal static class R14UiChecks
 
             // 2. Mở panel tạo nhóm: đúng 1 nút chính trong panel là "Lưu nhóm".
             WpfDriver.ClickBeginInvoke(WpfDriver.FindButton(view, "+ Tạo nhóm Zalo")!);
+            // Việc 145 (N-02): chờ IsVisible, KHÔNG chờ Visibility — nút "Lưu nhóm"
+            // không bao giờ được gán Visibility trong sản phẩm (ZaloView.cs:264 là
+            // biến cục bộ) nên Visibility luôn Visible, WaitFor cũ không chờ gì cả.
             UiChecks.WaitFor(window, () =>
-                WpfDriver.FindButton(view, "Lưu nhóm")?.Visibility == Visibility.Visible,
+                WpfDriver.FindButton(view, "Lưu nhóm")?.IsVisible == true,
                 "panel tạo nhóm mở");
+            // Việc 143: UpdateLayout trước khi đọc IsVisible (như bước 1/4) —
+            // IsVisible tính cả tổ tiên, layout pass đảm bảo giá trị đã cập
+            // nhật sau khi Visibility của panel đổi.
+            UiChecks.Ui(window, () => view.UpdateLayout());
             primaries = VisiblePrimaryButtons(window, view);
             UiChecks.Assert(primaries.Count == 1 && primaries[0] == "Lưu nhóm",
                 $"R14d: mở panel phải đúng 1 nút chính 'Lưu nhóm', thực tế [{string.Join(", ", primaries)}]");
 
             // 3. Đóng panel: trở lại đúng 1 nút chính "+ Tạo nhóm Zalo".
             WpfDriver.ClickBeginInvoke(WpfDriver.FindButton(view, "+ Tạo nhóm Zalo")!);
+            // Việc 145 (N-01, điểm chặn): chờ IsVisible == false, KHÔNG chờ
+            // Visibility == Collapsed — nút "Lưu nhóm" không bao giờ được gán
+            // Visibility trong sản phẩm (chỉ _createPanel đổi Visibility, xem
+            // ZaloView.cs:219-221, :290) nên điều kiện cũ không bao giờ đúng →
+            // timeout chắc chắn 10s trên CI. IsVisible tính cả tổ tiên nên
+            // false đúng khi panel đóng; WaitFor đánh giá trên luồng UI nên
+            // đọc IsVisible ở đây an toàn (UiChecks.cs:439-452).
             UiChecks.WaitFor(window, () =>
-                WpfDriver.FindButton(view, "Lưu nhóm")?.Visibility == Visibility.Collapsed,
+                WpfDriver.FindButton(view, "Lưu nhóm")?.IsVisible == false,
                 "panel tạo nhóm đóng");
+            // Việc 143: như bước 2 — UpdateLayout trước khi đọc IsVisible.
+            UiChecks.Ui(window, () => view.UpdateLayout());
             primaries = VisiblePrimaryButtons(window, view);
             UiChecks.Assert(primaries.Count == 1 && primaries[0] == "+ Tạo nhóm Zalo",
                 $"R14d: đóng panel phải trở lại 1 nút chính '+ Tạo nhóm Zalo', thực tế [{string.Join(", ", primaries)}]");
@@ -134,13 +150,31 @@ internal static class R14UiChecks
             foreach (var label in new[]
             {
                 "Zalo Hub", "Nhóm Zalo", "Soạn tin", "Thành viên",
-                "Nhắc lịch đo đạc & chốt 3D", "Báo xuất xưởng & giao hàng",
-                "Nhắc thanh toán theo tiến độ", "Gửi tóm tắt hợp đồng", "Báo cáo tiến độ cuối ngày",
                 "Placeholder {…} tự điền từ dữ liệu dự án",
             })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R14a: S16 thiếu '{label}'");
-            var rename = WpfDriver.FindButton(view, "Đổi tên");
-            UiChecks.Assert(rename is not null && rename.Visibility == Visibility.Visible,
+            // Việc 143 (gốc #7, việc 142 §2.7): tên 5 mẫu là Button.Content
+            // (RefreshTemplates, ZaloView.cs:659-672), không phải TextBlock —
+            // đọc TextBlock không bao giờ thấy tên mẫu nào.
+            var templateNames = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(view).Select(b => b.Content?.ToString() ?? "").ToList());
+            foreach (var label in new[]
+            {
+                "Nhắc lịch đo đạc & chốt 3D", "Báo xuất xưởng & giao hàng",
+                "Nhắc thanh toán theo tiến độ", "Gửi tóm tắt hợp đồng", "Báo cáo tiến độ cuối ngày",
+            })
+                UiChecks.Assert(templateNames.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R14a: S16 thiếu '{label}'");
+            // Việc 146 (N-03, cùng họ gốc #2 — đọc property DP ngoài luồng UI):
+            // FindButton tự chạy trên luồng UI (WpfDriver.cs:34) nhưng chỉ trả về
+            // tham chiếu Button; phép đọc .Visibility sau đó vẫn ở luồng test →
+            // ném "calling thread cannot access this object" khi chạy thật.
+            // Đọc Visibility trong Ui() rồi assert trên biến (mẫu :148, :330, :342/:365).
+            var renameVisible = UiChecks.Ui(window, () =>
+            {
+                var rename = WpfDriver.FindButton(view, "Đổi tên");
+                return rename is not null && rename.Visibility == Visibility.Visible;
+            });
+            UiChecks.Assert(renameVisible,
                 "R14a: nhóm cũ chưa đúng chuẩn phải hiện nút [Đổi tên]");
             // Danh sách chọn vai trò: có Quản lý, KHÔNG có Thiết kế 3D.
             var roleBox = UiChecks.Ui(window, () =>
@@ -183,6 +217,13 @@ internal static class R14UiChecks
                 WpfDriver.FindButton(view, "💰 Nhắc thanh toán theo tiến độ"));
             UiChecks.Assert(template3 is not null, "R14b: thiếu nút mẫu 3");
             UiChecks.Ui(window, () => WpfDriver.ClickBeginInvoke(template3!));
+            // Việc 143 (gốc #6, việc 142 §2.6): ClickBeginInvoke post ở mức
+            // Normal, Ui() Invoke ở mức Send nhảy qua click chưa xử lý — chờ
+            // Compose chạy xong (editor chứa số đợt 1) rồi mới đọc.
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBox>(view).First(t => t.MinHeight >= 400).Text
+                    .Contains("48.000.000 đ", StringComparison.Ordinal),
+                "mẫu 3 soạn xong, editor chứa '48.000.000 đ'");
             var editor = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).First(t => t.MinHeight >= 400));
             var text = UiChecks.Ui(window, () => editor.Text);
@@ -304,8 +345,12 @@ internal static class R14UiChecks
             // 2. Ô tìm chat: placeholder + lọc theo nội dung/tên người gửi.
             var chatSearch = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).First(t => (string?)t.Tag == "ZaloChatSearchBox"));
-            UiChecks.Assert(Math.Abs(chatSearch.Height - 32) < 0.01,
-                $"R14e: ô tìm chat phải 32px, thực tế {chatSearch.Height}px");
+            // Việc 143 (gốc #2, việc 142 §2.2): Height là dependency property —
+            // đọc ngoài Ui() ném trên luồng driver; đọc trong Ui() như mẫu
+            // R14UiChecks.cs:297-298.
+            var chatSearchHeight = UiChecks.Ui(window, () => chatSearch.Height);
+            UiChecks.Assert(Math.Abs(chatSearchHeight - 32) < 0.01,
+                $"R14e: ô tìm chat phải 32px, thực tế {chatSearchHeight}px");
             var chatPlaceholder = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).First(t => t.Text == "Tìm trong đoạn chat…"));
             UiChecks.Assert(chatPlaceholder is not null, "R14e: thiếu placeholder 'Tìm trong đoạn chat…'");
@@ -324,8 +369,11 @@ internal static class R14UiChecks
             // 3. Ô lọc thành viên: placeholder + lọc theo tên.
             var memberSearch = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).First(t => (string?)t.Tag == "ZaloMemberSearchBox"));
-            UiChecks.Assert(Math.Abs(memberSearch.Height - 32) < 0.01,
-                $"R14e: ô lọc thành viên phải 32px, thực tế {memberSearch.Height}px");
+            // Việc 143 (gốc #2, việc 142 §2.2): như ô tìm chat ở trên — điểm
+            // ném thứ hai nếu chỉ sửa :307.
+            var memberSearchHeight = UiChecks.Ui(window, () => memberSearch.Height);
+            UiChecks.Assert(Math.Abs(memberSearchHeight - 32) < 0.01,
+                $"R14e: ô lọc thành viên phải 32px, thực tế {memberSearchHeight}px");
             UiChecks.Assert(UiChecks.Ui(window, () =>
                     UiChecks.Descendants<TextBlock>(view).Any(t => t.Text == "Lọc thành viên theo tên…")),
                 "R14e: thiếu placeholder 'Lọc thành viên theo tên…'");
@@ -358,11 +406,15 @@ internal static class R14UiChecks
         });
     }
 
-    /// <summary>L-02: nút chính đang hiện = Button có Style PrimaryButton + Visibility Visible.</summary>
+    /// <summary>L-02: nút chính đang hiện = Button có Style PrimaryButton +
+    /// IsVisible (tính cả tổ tiên — nút "Lưu nhóm" trong panel Collapsed có
+    /// Visibility.Visible của riêng nó nhưng IsVisible == false; việc 143,
+    /// gốc #7, việc 142 §2.7; cùng họ bẫy Visibility như R12g). Đọc trong
+    /// Ui() như mẫu R13h (R13UiChecks.cs:351).</summary>
     private static List<string> VisiblePrimaryButtons(Window window, ZaloView view) =>
         UiChecks.Ui(window, () =>
             UiChecks.Descendants<Button>(view)
-                .Where(b => b.Visibility == Visibility.Visible
+                .Where(b => b.IsVisible
                     && ReferenceEquals(b.Style, TaskCard.TryStyle("PrimaryButton")))
                 .Select(b => b.Content?.ToString() ?? "")
                 .ToList());

@@ -61,9 +61,13 @@ public static class WpfDriver
     public static void ClickClose(Window dialog, Button closeButton)
     {
         var closed = new ManualResetEventSlim(false);
+        // Việc 148 (N-05, cùng họ gốc #2): dialog.Title đọc ngoài luồng UI
+        // trong nhánh timeout sẽ ném "calling thread" thay vì TimeoutException
+        // (sai loại lỗi, mất tên hộp) — đọc title trên luồng UI trước khi chờ.
+        var title = (string)dialog.Dispatcher.Invoke(() => dialog.Title);
         dialog.Dispatcher.Invoke(() => { dialog.Closed += (_, _) => closed.Set(); });
         ClickBeginInvoke(closeButton);
         if (!closed.Wait(TimeSpan.FromSeconds(10)))
-            throw new TimeoutException("Hop '" + dialog.Title + "' khong dong sau 10 giay.");
+            throw new TimeoutException("Hop '" + title + "' khong dong sau 10 giay.");
     }
 }

@@ -40,9 +40,17 @@ internal static class R17UiChecks
                 "Căn hộ R17A", "Doanh thu", "Giá vốn", "Lợi nhuận gộp", "Biên %", "Cờ",
                 "Chưa có hợp đồng — chưa tính P&L", "Căn hộ R17D", "132.000.000 đ",
                 "Giá trị tồn kho", "49.500.000 đ", "VAN-R17A",
-                "Tháng này", "Quý này", "Năm nay", "Tất cả",
             })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R17a: S17 thiếu '{label}'");
+            // Việc 143 (gốc #7, việc 142 §2.7): "Tháng này"/"Quý này"/"Năm nay"/
+            // "Tất cả" là item trong ComboBox kỳ báo cáo (FinanceView.cs:108-111),
+            // không phải TextBlock — đọc TextBlock không bao giờ thấy.
+            var periods = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<ComboBox>(view)
+                    .First(c => c.Items.Contains("Tháng này"))
+                    .Items.Cast<string>().ToList());
+            foreach (var period in new[] { "Tháng này", "Quý này", "Năm nay", "Tất cả" })
+                UiChecks.Assert(periods.Contains(period), $"R17a: S17 thiếu kỳ '{period}'");
             foreach (var button in new[] { "Xuất báo cáo (in/PDF)", "Xuất Excel", "Xem kho" })
                 UiChecks.Assert(WpfDriver.FindButton(view, button) is not null, $"R17a: S17 thiếu nút '{button}'");
             return true;

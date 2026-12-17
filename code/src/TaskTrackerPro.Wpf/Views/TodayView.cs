@@ -145,7 +145,8 @@ public sealed class TodayView : UserControl
             // tách riêng thành nhóm Chờ nghiệm thu để không mất khỏi màn (F6).
             var waiting = groups.Upcoming.Where(t => t.Status == WorkTaskStatus.ChoNghiemThu).ToList();
             var upcomingOnly = groups.Upcoming.Where(t => t.Status != WorkTaskStatus.ChoNghiemThu).ToList();
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            // Việc 150 (F9/R11): số "quá hạn lâu nhất N ngày" tính theo ngày VN.
+            var today = LocalDate.Today();
             var maxOverdue = groups.Overdue.Count > 0 ? today.DayNumber - groups.Overdue.Min(t => t.DueDate.DayNumber) : 0;
             _numOverdue.Text = groups.Overdue.Count.ToString();
             _subOverdue.Text = groups.Overdue.Count > 0 ? $"Việc quá hạn lâu nhất {maxOverdue} ngày" : "Không có việc quá hạn";

@@ -134,7 +134,9 @@ public static class TaskCard
             FontSize = 14,
             Foreground = Brush("TextSub", "#5E6E83"),
         };
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Việc 150 (F9/R11): nhãn "Hạn hôm nay / Hạn ngày mai" và "Quá hạn N ngày"
+        // tính theo ngày VN (cùng ngày với IsOverdue).
+        var today = LocalDate.Today();
         var dueContext = t.Status is WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy ? ""
             : t.IsOverdue ? ""
             : t.DueDate == today ? " · Hạn hôm nay"

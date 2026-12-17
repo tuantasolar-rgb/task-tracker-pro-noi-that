@@ -261,14 +261,16 @@ public sealed class TaskService
         if (f.AssigneeId is not null) { where.Add("t.AssigneeId = $ae"); p.Add(("$ae", f.AssigneeId.Value)); }
         if (f.Status is not null) { where.Add("t.Status = $st"); p.Add(("$st", (int)f.Status.Value)); }
         if (f.Priority is not null) { where.Add("t.Priority = $pr"); p.Add(("$pr", (int)f.Priority.Value)); }
-        if (f.Overdue == true) { where.Add("t.Status NOT IN (3,4) AND t.DueDate < $today"); p.Add(("$today", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"))); }
+        // Việc 150 (F9/R11): "quá hạn" = hạn < hôm nay theo giờ VN (LocalDate.Today(),
+        // STD-N4) — ngày UTC sai trong khung 00:00–07:00 VN (ngày VN đã sang ngày mới).
+        if (f.Overdue == true) { where.Add("t.Status NOT IN (3,4) AND t.DueDate < $today"); p.Add(("$today", LocalDate.Today().ToString("yyyy-MM-dd"))); }
         if (f.WaitingApproval == true) { where.Add("t.Status = 2"); }
         if (f.MaterialShortage == true) { where.Add("EXISTS (SELECT 1 FROM MaterialRequests m WHERE m.TaskId = t.Id AND m.Status = 3)"); }
         // F3: attention = quá hạn HOẶC chờ nghiệm thu (hợp 2 nhóm, không phải 1 trong 2).
         if (f.Attention == true)
         {
             where.Add("((t.Status NOT IN (3,4) AND t.DueDate < $att) OR t.Status = 2)");
-            p.Add(("$att", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd")));
+            p.Add(("$att", LocalDate.Today().ToString("yyyy-MM-dd")));
         }
         if (f.DueDate is not null) { where.Add("t.DueDate = $dd"); p.Add(("$dd", f.DueDate.Value.ToString("yyyy-MM-dd"))); }
         if (f.Open == true) { where.Add("t.Status NOT IN (3,4)"); }
@@ -324,7 +326,8 @@ public sealed class TaskService
     /// </summary>
     public (List<WorkTask> Overdue, List<WorkTask> Today, List<WorkTask> Upcoming) TodayFor(long userId)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Việc 150 (F9/R11): nhóm S0 theo ngày VN (xem comment ở filter Overdue trên).
+        var today = LocalDate.Today();
         var (all, _) = ListTasks(new TaskFilter { AssigneeId = userId, PageSize = 500 });
         var open = all.Where(t => t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)).ToList();
         var waiting = open.Where(t => t.Status == WorkTaskStatus.ChoNghiemThu).ToList();

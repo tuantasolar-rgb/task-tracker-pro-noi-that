@@ -191,8 +191,9 @@ public sealed class WorkTask
     /// TaskService để S1 khỏi truy vấn N+1; không lưu DB).</summary>
     public string ProjectName { get; set; } = "";
     public string AssigneeName { get; set; } = "";
+    // Việc 150 (F9/R11): "quá hạn" = hạn < hôm nay theo giờ VN (STD-N4).
     public bool IsOverdue => Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)
-        && DueDate < DateOnly.FromDateTime(DateTime.UtcNow);
+        && DueDate < LocalDate.Today();
 
     /// <summary>
     /// % xong tính từ checklist, không nhập tay. 0 khi chưa có bước nào.

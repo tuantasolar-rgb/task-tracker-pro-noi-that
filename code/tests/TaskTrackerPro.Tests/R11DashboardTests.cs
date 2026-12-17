@@ -39,7 +39,10 @@ public sealed class R11DashboardTests : IDisposable
         TestDbHelper.DeleteDbFiles(_path);
     }
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    // Việc 150 (F9/R11): "hôm nay" của test = ngày VN (LocalDate.Today()) —
+    // sản phẩm nay tính "hôm nay" theo ngày VN (STD-N4); seed bằng ngày UTC
+    // sẽ lệch 1 ngày trong khung 00:00–07:00 VN (KPI quá hạn, BĐ4/BĐ5, S4 vỡ).
+    private static DateOnly Today => LocalDate.Today();
 
     private DashboardService Svc() => new(_db);
 

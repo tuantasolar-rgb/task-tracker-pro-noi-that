@@ -473,7 +473,8 @@ public sealed class TaskListView : UserControl
         _eisenhowerPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _eisenhowerPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _eisenhowerPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Việc 150 (F9/R11): xếp ô Eisenhower theo ngày VN.
+        var today = LocalDate.Today();
         var quadrants = new[] { EisenhowerQuadrant.Q1, EisenhowerQuadrant.Q2, EisenhowerQuadrant.Q3, EisenhowerQuadrant.Q4 };
         for (var i = 0; i < quadrants.Length; i++)
         {

@@ -36,7 +36,10 @@ public sealed class R5TaskServiceTests : IDisposable
         TestDbHelper.DeleteDbFiles(_path);
     }
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    // Việc 150 (F9/R11): "hôm nay" của test = ngày VN (LocalDate.Today()) —
+    // sản phẩm nay tính "hôm nay" theo ngày VN (STD-N4); seed bằng ngày UTC
+    // sẽ lệch 1 ngày trong khung 00:00–07:00 VN và làm vỡ các test nhóm/lọc.
+    private static DateOnly Today => LocalDate.Today();
 
     private long InsertProject(string code, string name)
     {
@@ -243,6 +246,40 @@ public sealed class R5TaskServiceTests : IDisposable
         Assert.Empty(over);
         Assert.Empty(today);
         Assert.Empty(upcoming);
+    }
+
+    // Việc 150 (F9/R11) — test khóa: lọc quá hạn + nhóm S0 theo ngày VN.
+    // Seed bằng LocalDate.Today() (ngày VN thật) nên test đúng ở mọi giờ chạy:
+    // với code cũ (ngày UTC), trong khung 00:00–07:00 VN, việc hạn VN-hôm-qua
+    // (= UTC-hôm-nay) KHÔNG vào nhóm quá hạn → test fail; sau sửa thì pass.
+    [Fact]
+    public void ListTasks_OverdueFilter_UsesVnDate()
+    {
+        var p = InsertProject("DA-150-1", "CT 150-1");
+        var vnToday = LocalDate.Today();
+        var overdueId = InsertTask("TT-150-1A", "Quá hạn VN-hôm-qua", p, _tho.Id, vnToday.AddDays(-1), WorkTaskStatus.DangLam);
+        InsertTask("TT-150-1B", "Hạn VN-hôm-nay", p, _tho.Id, vnToday, WorkTaskStatus.Moi);
+        InsertTask("TT-150-1C", "Quá hạn đã xong", p, _tho.Id, vnToday.AddDays(-2), WorkTaskStatus.HoanThanh);
+
+        var (items, _) = Svc().ListTasks(new TaskFilter { Overdue = true, PageSize = 100 });
+        Assert.Equal(new[] { "TT-150-1A" }, items.Select(t => t.Code).ToArray());
+        Assert.Equal(overdueId, items[0].Id);
+        Assert.True(items[0].IsOverdue);
+    }
+
+    [Fact]
+    public void TodayFor_GroupsByVnDate()
+    {
+        var p = InsertProject("DA-150-2", "CT 150-2");
+        var vnToday = LocalDate.Today();
+        InsertTask("TT-150-2A", "Quá hạn VN-hôm-qua", p, _tho.Id, vnToday.AddDays(-1), WorkTaskStatus.DangLam);
+        InsertTask("TT-150-2B", "Hạn VN-hôm-nay", p, _tho.Id, vnToday, WorkTaskStatus.Moi);
+        InsertTask("TT-150-2C", "Sắp tới VN-ngày-mai", p, _tho.Id, vnToday.AddDays(1), WorkTaskStatus.Moi);
+
+        var (over, today, upcoming) = Svc().TodayFor(_tho.Id);
+        Assert.Equal(new[] { "TT-150-2A" }, over.Select(t => t.Code).ToArray());
+        Assert.Equal(new[] { "TT-150-2B" }, today.Select(t => t.Code).ToArray());
+        Assert.Equal(new[] { "TT-150-2C" }, upcoming.Select(t => t.Code).ToArray());
     }
 
     // ---------- MoveStage (Kanban kéo-thả) ----------

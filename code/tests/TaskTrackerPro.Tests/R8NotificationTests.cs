@@ -33,7 +33,11 @@ public sealed class R8NotificationTests : IDisposable
         TestDbHelper.DeleteDbFiles(_path);
     }
 
-    private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+    // Việc 150 (F9/R11): "hôm nay" của test = ngày VN (LocalDate.Today()) —
+    // sản phẩm nay tính "hôm nay" theo ngày VN (STD-N4); seed bằng ngày UTC
+    // sẽ lệch 1 ngày trong khung 00:00–07:00 VN (R2/R4 vỡ vì engine nay
+    // lấy TodayLocal theo ngày VN).
+    private static DateOnly Today => LocalDate.Today();
 
     private NotificationService Svc() => new(_db);
 
@@ -220,7 +224,16 @@ public sealed class R8NotificationTests : IDisposable
     public void HasToday_VnBoundary_1700UtcYesterday_IsToday()
     {
         var svc = Svc();
-        var vnTodayStartUtc = DateTime.UtcNow.Date.AddDays(-1).AddHours(17);
+        // Việc 148 (R8): mốc biên tính theo thời gian chạy (17:00 UTC gần nhất).
+        // Mốc cứng "17:00 UTC hôm qua" chỉ đúng khi chạy 00:00–17:00 UTC; sau
+        // 17:00 UTC ngày VN đã sang ngày mới (mốc là 17:00 UTC hôm nay) nên
+        // thông báo ở mốc cũ rơi vào "hôm qua" theo ngày VN → test fail.
+        // HasToday so sánh đúng theo ngày VN (NotificationService.cs:140-150)
+        // nên chỉ sửa test, không sửa sản phẩm. (Tên test giữ nguyên.)
+        var nowUtc = DateTime.UtcNow;
+        var vnTodayStartUtc = nowUtc.Date.AddHours(17);
+        if (vnTodayStartUtc > nowUtc)
+            vnTodayStartUtc = vnTodayStartUtc.AddDays(-1);
         var first = svc.Create(NotificationKind.Overdue, "Nhắc VN hôm nay", "", 71, _manager.Id);
         SetNotificationCreatedAtUtc(first.Id, vnTodayStartUtc);
         Assert.True(svc.HasToday(NotificationKind.Overdue, 71));
