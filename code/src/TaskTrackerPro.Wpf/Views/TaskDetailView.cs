@@ -32,6 +32,10 @@ public sealed class TaskDetailView : UserControl
     private readonly Grid _body = new();
     private readonly StackPanel _left = new();
     private readonly StackPanel _right = new();
+    // Việc 139 (S3): Grid cha DUY NHẤT của _left/_right, tạo 1 lần ở ctor.
+    // Build() chạy lại ở mọi Refresh() — tạo Grid mới mỗi lần rồi Add lại
+    // _left/_right sẽ ném "already the logical child" ở lần Build() thứ 2.
+    private readonly Grid _contentGrid = new() { Margin = new Thickness(0, 16, 0, 0) };
     private readonly StackPanel _errorPanel = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _errorText = new() { FontSize = 14, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 480 };
     private TextBox? _laborBox;
@@ -59,6 +63,17 @@ public sealed class TaskDetailView : UserControl
 
         _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Việc 139 (S3): gắn _left/_right vào _contentGrid CHỈ 1 LẦN ở ctor —
+        // Build() chạy lại bao nhiêu lần cũng không Add lại 2 panel này nữa.
+        _contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(640, GridUnitType.Star) });
+        _contentGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440, GridUnitType.Star) });
+        _left.Margin = new Thickness(0, 0, 8, 0);
+        _right.Margin = new Thickness(8, 0, 0, 0);
+        _contentGrid.Children.Add(_left);
+        _contentGrid.Children.Add(_right);
+        Grid.SetColumn(_right, 1);
+        Grid.SetRow(_contentGrid, 1);
 
         var root = new Grid { MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(24) };
         root.Children.Add(_body);
@@ -107,16 +122,10 @@ public sealed class TaskDetailView : UserControl
         _laborBox = null;
         _body.Children.Clear();
         _body.Children.Add(BuildHeader(task));
-        var content = new Grid { Margin = new Thickness(0, 16, 0, 0) };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(640, GridUnitType.Star) });
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(440, GridUnitType.Star) });
-        _left.Margin = new Thickness(0, 0, 8, 0);
-        _right.Margin = new Thickness(8, 0, 0, 0);
-        content.Children.Add(_left);
-        content.Children.Add(_right);
-        Grid.SetColumn(_right, 1);
-        Grid.SetRow(content, 1);
-        _body.Children.Add(content);
+        // Việc 139 (S3): _contentGrid đã chứa _left/_right từ ctor; Clear()
+        // ở trên đã gỡ grid khỏi _body nên thêm lại được — _left/_right vẫn
+        // nằm trong grid, chỉ Clear() con của chúng rồi dựng lại block.
+        _body.Children.Add(_contentGrid);
 
         BuildProgressBlock(task);
         BuildChecklistBlock(task);

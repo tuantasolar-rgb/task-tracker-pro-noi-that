@@ -34,6 +34,7 @@
     <Compile Include="R12UiChecks.cs" />
     <Compile Include="R14UiChecks.cs" />
     <Compile Include="R16UiChecks.cs" />
+    <Compile Include="R16SignDateChecks.cs" /> <!-- Việc 139 (R16g): file mới phải liệt kê tường minh (EnableDefaultCompileItems=false). -->
     <Compile Include="R17UiChecks.cs" />
     <Compile Include="R18UiChecks.cs" />
     <Compile Include="R15UiChecks.cs" />

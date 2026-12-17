@@ -156,6 +156,7 @@ internal static class Program
         R13UiChecks.RunR13Checks(window, runner, db);
         R14UiChecks.RunR14Checks(window, runner, db);
         R16UiChecks.RunR16Checks(window, runner, db);
+        R16SignDateChecks.RunR16SignDateChecks(window, runner, db); // Việc 139 (R16g): test khóa S14 giữ ngày ký qua refresh.
         R17UiChecks.RunR17Checks(window, runner, db);
         R12UiChecks.RunR12Checks(window, runner, db);
         R18UiChecks.RunR18Checks(window, runner, db);

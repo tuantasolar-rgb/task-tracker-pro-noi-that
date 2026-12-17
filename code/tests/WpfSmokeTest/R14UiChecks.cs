@@ -156,7 +156,29 @@ internal static class R14UiChecks
 
         runner.Check("R14b Soan mau 3: dien dung so tien dot + thieu % hoan thien thi to vang + khong con {...}", () =>
         {
-            var view = CurrentView(window);
+            // Việc 138 (#2+#3): tự đảm bảo seed R14a (nhóm + HĐ HD-000001 +
+            // 2 đợt 40/60 — InsertGroupWithContract đã seed-if-missing) rồi tự
+            // dựng ZaloView mới thay vì ép kiểu ContentHost.Content do R14a để
+            // lại; chọn đúng nhóm R14a theo tên (không đoán index 0 — R14d có
+            // thể để lại nhóm khác nếu nó fail trước bước dọn).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R14Seed.InsertGroupWithContract(db));
+            var view = UiChecks.Ui(window, () =>
+            {
+                var v = new ZaloView(db, () => AppState.Tasks!.CurrentUser);
+                WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content = v;
+                return v;
+            });
+            UiChecks.Ui(window, () => view.UpdateLayout());
+            UiChecks.Ui(window, () =>
+            {
+                var list = UiChecks.Descendants<ListBox>(view).First();
+                var index = list.Items.OfType<ListBoxItem>().ToList()
+                    .FindIndex(i => i.Tag is ZaloGroup g && g.Name == "Nhóm Zalo dự án A");
+                if (index < 0)
+                    throw new InvalidOperationException("R14b: thiếu nhóm Zalo R14a ('Nhóm Zalo dự án A')");
+                list.SelectedIndex = index;
+            });
             var template3 = UiChecks.Ui(window, () =>
                 WpfDriver.FindButton(view, "💰 Nhắc thanh toán theo tiến độ"));
             UiChecks.Assert(template3 is not null, "R14b: thiếu nút mẫu 3");
@@ -191,6 +213,12 @@ internal static class R14UiChecks
 
         runner.Check("R14c R6 17:30: co nhac cuoi ngay hom nay thi mo S16 la soan san mau 5", () =>
         {
+            // Việc 138 (#3): OpenEndOfDayReport cần ≥1 nhóm Zalo bật quét —
+            // tự đảm bảo seed R14a (InsertGroupWithContract đã seed-if-missing)
+            // thay vì trông chờ R14a đã chạy; R14a fail ở SwitchUser thì R14c
+            // vẫn có nhóm để soạn mẫu 5.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R14Seed.InsertGroupWithContract(db));
             UiChecks.Ui(window, () =>
             {
                 new NotificationService(db).Create(NotificationKind.EndOfDayReport,
@@ -216,8 +244,16 @@ internal static class R14UiChecks
 
         runner.Check("R14e SPEC-N7 S16 tim chat + loc thanh vien + toggle quet theo nhom + R6 (b) soan du 5 muc qua ComposeEndOfDayReport", () =>
         {
+            // Việc 140 (R14e): tự đảm bảo seed R14a (nhóm + HĐ — InsertGroupWithContract
+            // đã seed-if-missing) như R14b/R14c, rồi mới seed tin/việc R14e; Id nhóm/dự
+            // án tra thật theo mã/tên, không ghi cứng 1 — nhóm R14a nhận Id 2 vì R14d
+            // đã tạo rồi xóa nhóm Id 1 (GroupId ghi cứng 1 vi phạm FK, GetGroup với Id
+            // 1 trả null → NRE; việc ProjectId = 1 là của DA-R6 nên không vào báo cáo
+            // cuối ngày của nhóm R14a).
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R14Seed.InsertGroupWithContract(db));
             UiChecks.Ui(window, () => R14eSeed.InsertMessagesAndTasks(db));
+            var groupId = UiChecks.Ui(window, () => R14eSeed.ResolveIds(db).GroupId);
             // R6 (b) TRƯỚC: ctor tự gọi OpenEndOfDayReport (đã có nhắc cuối ngày hôm
             // nay từ R14c) — editor phải điền mục 2/3 từ việc thật, không để trống
             // "___" như đường Compose(template5) cũ.
@@ -237,10 +273,16 @@ internal static class R14UiChecks
                 "R14e (b): R6 phải điền việc đến hạn ngày mai (mục 3) qua ComposeEndOfDayReport");
 
             // Chọn nhóm để đo tìm/lọc/toggle (chọn lại xóa editor — đo R6 xong mới chọn).
+            // Chọn theo tên như R14b, không đoán index 0 — R14d có thể để lại nhóm
+            // khác nếu nó fail trước bước dọn.
             UiChecks.Ui(window, () =>
             {
                 var list = UiChecks.Descendants<ListBox>(view).First();
-                list.SelectedIndex = 0;
+                var index = list.Items.OfType<ListBoxItem>().ToList()
+                    .FindIndex(i => i.Tag is ZaloGroup g && g.Name == "Nhóm Zalo dự án A");
+                if (index < 0)
+                    throw new InvalidOperationException("R14e: thiếu nhóm Zalo R14a ('Nhóm Zalo dự án A')");
+                list.SelectedIndex = index;
             });
             Func<ListBox, List<string>> itemTexts = lb => lb.Items.OfType<ListBoxItem>()
                 .Select(i => i.Content is TextBlock tb ? tb.Text : i.Content?.ToString() ?? "")
@@ -301,14 +343,14 @@ internal static class R14UiChecks
                 (toggle.IsChecked, toggle.Content?.ToString() ?? ""));
             UiChecks.Assert(toggleChecked == false && toggleContent == "Bật quét & nhắc",
                 $"R14e: tắt quét phải hiện 'Bật quét & nhắc', thực tế '{toggleContent}'");
-            UiChecks.Assert(!UiChecks.Ui(window, () => new ZaloService(db).GetGroup(1)!.IncludeInScan),
+            UiChecks.Assert(!UiChecks.Ui(window, () => new ZaloService(db).GetGroup(groupId)!.IncludeInScan),
                 "R14e: tắt toggle phải ghi IncludeInScan = 0 vào DB");
             UiChecks.Ui(window, () => toggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)));
             (toggleChecked, toggleContent) = UiChecks.Ui(window, () =>
                 (toggle.IsChecked, toggle.Content?.ToString() ?? ""));
             UiChecks.Assert(toggleChecked == true && toggleContent == "Đã bật quét & nhắc",
                 $"R14e: bật lại phải hiện 'Đã bật quét & nhắc', thực tế '{toggleContent}'");
-            UiChecks.Assert(UiChecks.Ui(window, () => new ZaloService(db).GetGroup(1)!.IncludeInScan),
+            UiChecks.Assert(UiChecks.Ui(window, () => new ZaloService(db).GetGroup(groupId)!.IncludeInScan),
                 "R14e: bật lại toggle phải ghi IncludeInScan = 1 vào DB");
 
             UiChecks.Ui(window, () => R14eSeed.DeleteMessagesAndTasks(db));
@@ -371,24 +413,48 @@ internal static class R14UiChecks
     }
 
     /// <summary>Seed riêng cho R14e (dọn sau check): 2 tin nhắn + 2 việc cho dự án
-    /// R14a (Id 1) — việc hoàn thành hôm nay → mục 2 báo cáo cuối ngày, việc đến
-    /// hạn ngày mai → mục 3; tin nhắn mang dấu "R14e" để dọn đúng hàng seed.</summary>
+    /// R14a (DA-000001 — tra Id thật theo mã, không ghi cứng Id 1: nhóm R14a nhận
+    /// Id 2 vì R14d đã tạo rồi xóa nhóm Id 1) — việc hoàn thành hôm nay → mục 2
+    /// báo cáo cuối ngày, việc đến hạn ngày mai → mục 3; tin nhắn mang dấu "R14e"
+    /// để dọn đúng hàng seed.</summary>
     private static class R14eSeed
     {
+        /// <summary>Tra Id thật của dự án DA-000001 + nhóm Zalo của nó ("Nhóm Zalo
+        /// dự án A") theo mã/tên, như mẫu R14Seed.ProjectIdByCode + SELECT Id FROM
+        /// ZaloGroups WHERE ProjectId = $p; ném rõ nếu seed R14a chưa có, thay vì
+        /// chèn với Id cứng.</summary>
+        public static (long ProjectId, long GroupId) ResolveIds(AppDb db)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT Id FROM Projects WHERE Code = 'DA-000001';";
+            var projectId = cmd.ExecuteScalar() is { } p ? (long)p : (long?)null;
+            if (projectId is null)
+                throw new InvalidOperationException("R14e: thiếu dự án DA-000001 — R14Seed.InsertGroupWithContract chưa chạy");
+            cmd.CommandText = "SELECT Id FROM ZaloGroups WHERE ProjectId = $p;";
+            cmd.Parameters.AddWithValue("$p", projectId.Value);
+            var groupId = cmd.ExecuteScalar() is { } g ? (long)g : (long?)null;
+            if (groupId is null)
+                throw new InvalidOperationException("R14e: thiếu nhóm Zalo của dự án DA-000001 ('Nhóm Zalo dự án A')");
+            return (projectId.Value, groupId.Value);
+        }
+
         public static void InsertMessagesAndTasks(AppDb db)
         {
+            var (projectId, groupId) = ResolveIds(db);
             var now = DateTime.UtcNow.ToString("o");
             var userId = AppState.Tasks!.CurrentUser.Id;
             var today = DateOnly.FromDateTime(DateTime.Now);
             using var cmd = db.Conn.CreateCommand();
             cmd.CommandText = "INSERT INTO ZaloMessages (GroupId, Sender, Text, Kind, State, CreatedAtUtc, CreatedById) " +
-                "VALUES (1, 'Anh Sale', 'Lắp tủ bếp R14e xong rồi, mai nghiệm thu.', 0, 0, $now, $u); " +
+                "VALUES ($g, 'Anh Sale', 'Lắp tủ bếp R14e xong rồi, mai nghiệm thu.', 0, 0, $now, $u); " +
                 "INSERT INTO ZaloMessages (GroupId, Sender, Text, Kind, State, CreatedAtUtc, CreatedById) " +
-                "VALUES (1, 'Chị Thu', 'Chuyển khoản đợt 1 R14e nhé.', 0, 0, $now, $u); " +
+                "VALUES ($g, 'Chị Thu', 'Chuyển khoản đợt 1 R14e nhé.', 0, 0, $now, $u); " +
                 "INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, Priority, Status, DueDate, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc, LaborCost) " +
-                "VALUES ('TT-R14E1', 'Lắp tủ bếp R14e', '', 1, '', 1, $u, $u, 1, 3, $today, $now, $now, $done, 0); " +
+                "VALUES ('TT-R14E1', 'Lắp tủ bếp R14e', '', $p, '', 1, $u, $u, 1, 3, $today, $now, $now, $done, 0); " +
                 "INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId, Priority, Status, DueDate, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc, LaborCost) " +
-                "VALUES ('TT-R14E2', 'Lắp cửa R14e', '', 1, '', 1, $u, $u, 1, 1, $tomorrow, $now, $now, NULL, 0);";
+                "VALUES ('TT-R14E2', 'Lắp cửa R14e', '', $p, '', 1, $u, $u, 1, 1, $tomorrow, $now, $now, NULL, 0);";
+            cmd.Parameters.AddWithValue("$g", groupId);
+            cmd.Parameters.AddWithValue("$p", projectId);
             cmd.Parameters.AddWithValue("$now", now);
             cmd.Parameters.AddWithValue("$u", userId);
             cmd.Parameters.AddWithValue("$today", today.ToString("yyyy-MM-dd"));
@@ -406,36 +472,144 @@ internal static class R14UiChecks
         }
     }
 
-    private static ZaloView CurrentView(MainWindow window) =>
-        UiChecks.Ui(window, () =>
-            (ZaloView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
-
     /// <summary>Seed dữ liệu R14 trên DB smoke (chạy trên luồng UI — AppDb 1 connection):
-    /// 1 dự án + 1 nhóm tên cũ + 2 thành viên + 1 hợp đồng 120tr + 2 đợt 40/60.</summary>
+    /// 1 dự án + 1 nhóm tên cũ + 2 thành viên + 1 hợp đồng 120tr + 2 đợt 40/60.
+    /// Việc 138 (#3): seed-if-missing từng thực thể (tra theo mã trước, chỉ chèn
+    /// khi chưa có) để R14b/R14c/R18e gọi lại an toàn dù R14a đã seed rồi.
+    /// Sửa 3 lỗi Id cứng của bản cũ (chưa từng chạy thật lần nào):
+    /// (1) mã báo giá BG-000001 trùng seed R13a (Quotes.Code UNIQUE — R13a chạy
+    /// trước nên R14a sẽ ném khi chèn lại) → dùng mã riêng BG-R14A;
+    /// (2) đợt thanh toán ghi ContractId = 1 cứng — HĐ đầu DB là HD-R10-GO-R10C
+    /// của R10 (Id 1), HD-000001 thực tế là Id 2 → đợt gắn nhầm HĐ R10, mẫu 3
+    /// không tìm được đợt → dùng Id thật của HD-000001;
+    /// (3) DealId/QuoteId/ProjectId = 1 cứng — dự án Id 1 là DA-R6 của R6 (có
+    /// việc → mẫu 3 sẽ tính "% hoàn thiện" thay vì cảnh báo thiếu như R14b
+    /// mong đợi; xem ZaloService.CompletionPercent) → lấy Id thật của dự án
+    /// DA-000001 cho cả nhóm Zalo lẫn báo giá, để LatestContract + % hoàn
+    /// thiện đều tính trên đúng dự án R14.</summary>
     private static class R14Seed
     {
         public static void InsertGroupWithContract(AppDb db)
         {
             var now = DateTime.UtcNow.ToString("o");
             var userId = AppState.Tasks!.CurrentUser.Id;
+
+            var projectId = ProjectIdByCode(db, "DA-000001");
+            if (projectId is null)
+            {
+                using var cmd = db.Conn.CreateCommand();
+                cmd.CommandText = "INSERT INTO Projects (Code, Name, Customer, Address, Status) " +
+                    "VALUES ('DA-000001', 'Căn hộ Sunrise', 'Nguyễn Văn A', 'Số 1 đường Mẫu', 'Đang làm'); " +
+                    "SELECT last_insert_rowid();";
+                projectId = (long)cmd.ExecuteScalar()!;
+            }
+
+            long groupId;
+            using (var cmd = db.Conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT Id FROM ZaloGroups WHERE ProjectId = $p;";
+                cmd.Parameters.AddWithValue("$p", projectId.Value);
+                var existing = cmd.ExecuteScalar();
+                if (existing is not null)
+                {
+                    groupId = (long)existing;
+                }
+                else
+                {
+                    cmd.CommandText = "INSERT INTO ZaloGroups (ProjectId, Name, CustomerName, CustomerPhone, IncludeInScan, CreatedAtUtc, CreatedById) " +
+                        "VALUES ($p, 'Nhóm Zalo dự án A', 'Nguyễn Văn A', '0900000001', 1, $now, $u); " +
+                        "SELECT last_insert_rowid();";
+                    cmd.Parameters.AddWithValue("$now", now);
+                    cmd.Parameters.AddWithValue("$u", userId);
+                    groupId = (long)cmd.ExecuteScalar()!;
+                }
+            }
+
+            using (var cmd = db.Conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT COUNT(*) FROM ZaloGroupMembers WHERE GroupId = $g;";
+                cmd.Parameters.AddWithValue("$g", groupId);
+                if ((long)cmd.ExecuteScalar()! == 0)
+                {
+                    cmd.CommandText = "INSERT INTO ZaloGroupMembers (GroupId, Name, Role, Phone) VALUES ($g, 'Nguyễn Văn A', 0, '0900000001'); " +
+                        "INSERT INTO ZaloGroupMembers (GroupId, Name, Role, Phone) VALUES ($g, 'Anh Sale', 1, '0900000002');";
+                    cmd.ExecuteNonQuery();
+                }
+            }
+
+            var quoteId = QuoteIdByCode(db, "BG-R14A");
+            if (quoteId is null)
+            {
+                long dealId;
+                using (var dealCmd = db.Conn.CreateCommand())
+                {
+                    dealCmd.CommandText = "INSERT INTO Deals (CustomerName, ProjectName, Stage, StageChangedAtUtc, CreatedAtUtc) " +
+                        "VALUES ('Nguyễn Văn A', 'Căn hộ Sunrise', 2, $now, $now); SELECT last_insert_rowid();";
+                    dealCmd.Parameters.AddWithValue("$now", now);
+                    dealId = (long)dealCmd.ExecuteScalar()!;
+                }
+
+                using var cmd = db.Conn.CreateCommand();
+                cmd.CommandText = """
+                    INSERT INTO Quotes (Code, DealId, CustomerName, ProjectName, QuoteDate, VatPercent, DepositPercent, Status, CreatedById, CreatedAtUtc, UpdatedAtUtc, ProjectId)
+                    VALUES ('BG-R14A', $d, 'Nguyễn Văn A', 'Căn hộ Sunrise', '2026-12-01', 10, 40, 2, $u, $now, $now, $p);
+                    SELECT last_insert_rowid();
+                    """;
+                cmd.Parameters.AddWithValue("$d", dealId);
+                cmd.Parameters.AddWithValue("$u", userId);
+                cmd.Parameters.AddWithValue("$now", now);
+                cmd.Parameters.AddWithValue("$p", projectId.Value);
+                quoteId = (long)cmd.ExecuteScalar()!;
+            }
+
+            long contractId;
+            using (var cmd = db.Conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT Id FROM Contracts WHERE Code = 'HD-000001';";
+                var existing = cmd.ExecuteScalar();
+                if (existing is not null)
+                {
+                    contractId = (long)existing;
+                }
+                else
+                {
+                    cmd.CommandText = "INSERT INTO Contracts (Code, QuoteId, CustomerName, ProjectName, TotalValue, Status, CreatedById, CreatedAtUtc) " +
+                        "VALUES ('HD-000001', $q, 'Nguyễn Văn A', 'Căn hộ Sunrise', 120000000, 1, $u, $now); " +
+                        "SELECT last_insert_rowid();";
+                    cmd.Parameters.AddWithValue("$q", quoteId.Value);
+                    cmd.Parameters.AddWithValue("$u", userId);
+                    cmd.Parameters.AddWithValue("$now", now);
+                    contractId = (long)cmd.ExecuteScalar()!;
+                }
+            }
+
+            using (var cmd = db.Conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT COUNT(*) FROM PaymentInstallments WHERE ContractId = $c;";
+                cmd.Parameters.AddWithValue("$c", contractId);
+                if ((long)cmd.ExecuteScalar()! == 0)
+                {
+                    cmd.CommandText = "INSERT INTO PaymentInstallments (ContractId, [Order], Percent, Milestone, Amount, DueDate, Status) " +
+                        "VALUES ($c, 1, 40, 'Tạm ứng', 48000000, '2027-01-15', 0), ($c, 2, 60, 'Nghiệm thu', 72000000, '2027-02-15', 0);";
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static long? ProjectIdByCode(AppDb db, string code)
+        {
             using var cmd = db.Conn.CreateCommand();
-            cmd.CommandText = "INSERT INTO Projects (Code, Name, Customer, Address, Status) " +
-                "VALUES ('DA-000001', 'Căn hộ Sunrise', 'Nguyễn Văn A', 'Số 1 đường Mẫu', 'Đang làm'); " +
-                "INSERT INTO ZaloGroups (ProjectId, Name, CustomerName, CustomerPhone, IncludeInScan, CreatedAtUtc, CreatedById) " +
-                "VALUES (1, 'Nhóm Zalo dự án A', 'Nguyễn Văn A', '0900000001', 1, $now, $u); " +
-                "INSERT INTO ZaloGroupMembers (GroupId, Name, Role, Phone) VALUES (1, 'Nguyễn Văn A', 0, '0900000001'); " +
-                "INSERT INTO ZaloGroupMembers (GroupId, Name, Role, Phone) VALUES (1, 'Anh Sale', 1, '0900000002'); " +
-                "INSERT INTO Deals (CustomerName, ProjectName, Stage, StageChangedAtUtc, CreatedAtUtc) " +
-                "VALUES ('Nguyễn Văn A', 'Căn hộ Sunrise', 2, $now, $now); " +
-                "INSERT INTO Quotes (Code, DealId, CustomerName, ProjectName, QuoteDate, VatPercent, DepositPercent, Status, CreatedById, CreatedAtUtc, UpdatedAtUtc, ProjectId) " +
-                "VALUES ('BG-000001', 1, 'Nguyễn Văn A', 'Căn hộ Sunrise', '2026-12-01', 10, 40, 2, $u, $now, $now, 1); " +
-                "INSERT INTO Contracts (Code, QuoteId, CustomerName, ProjectName, TotalValue, Status, CreatedById, CreatedAtUtc) " +
-                "VALUES ('HD-000001', 1, 'Nguyễn Văn A', 'Căn hộ Sunrise', 120000000, 1, $u, $now); " +
-                "INSERT INTO PaymentInstallments (ContractId, [Order], Percent, Milestone, Amount, DueDate, Status) " +
-                "VALUES (1, 1, 40, 'Tạm ứng', 48000000, '2027-01-15', 0), (1, 2, 60, 'Nghiệm thu', 72000000, '2027-02-15', 0);";
-            cmd.Parameters.AddWithValue("$now", now);
-            cmd.Parameters.AddWithValue("$u", userId);
-            cmd.ExecuteNonQuery();
+            cmd.CommandText = "SELECT Id FROM Projects WHERE Code = $c;";
+            cmd.Parameters.AddWithValue("$c", code);
+            return cmd.ExecuteScalar() is { } v ? (long)v : null;
+        }
+
+        private static long? QuoteIdByCode(AppDb db, string code)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT Id FROM Quotes WHERE Code = $c;";
+            cmd.Parameters.AddWithValue("$c", code);
+            return cmd.ExecuteScalar() is { } v ? (long)v : null;
         }
     }
 }

@@ -26,14 +26,13 @@ internal static class R16UiChecks
                 return v;
             });
             UiChecks.Ui(window, () => view.UpdateLayout());
-            // DB smoke dùng chung: HĐ đầu danh sách là HD-000001 của R14 (đã ký,
-            // 120tr) — chọn rõ HD-000002 (index 1, như R16b/R16d) vì các assert
-            // dưới đây đều là nội dung của HĐ đó (132tr, lịch 40/40/20, giữ chỗ 1 mã).
-            UiChecks.Ui(window, () =>
-            {
-                var list = UiChecks.Descendants<ListBox>(view).First();
-                list.SelectedIndex = 1; // HD-000002
-            });
+            // Chọn HD-000002 theo mã (không đoán index — List() ORDER BY Id nên
+            // HĐ HD-R10-GO-R10C của R10 đứng đầu, HD-000001 của R14 tiếp theo;
+            // index 1 của bản cũ trỏ nhầm HD-000001 đã ký 120tr, trong khi các
+            // assert dưới đây đều là nội dung của HD-000002: 132tr, lịch 40/40/20,
+            // giữ chỗ 1 mã). Chọn qua SelectedIndex chỉ phát RefreshDetail 1 lần
+            // nên không chạm lỗi _signDatePicker (R16f); không dùng ShowContract.
+            SelectContract(window, view, "HD-000002");
             UiChecks.Ui(window, () => view.UpdateLayout());
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
@@ -63,12 +62,23 @@ internal static class R16UiChecks
 
         runner.Check("R16b Lich tong 90% -> nut [Da ky] mo + bao loi 100%", () =>
         {
-            var view = CurrentView(window);
-            UiChecks.Ui(window, () =>
+            // Việc 138 (#2+#3): tự đảm bảo seed R16a (EnsureContracts) rồi tự
+            // dựng ContractsView mới thay vì ép kiểu ContentHost.Content do
+            // R16a để lại; chọn HD-000003 theo mã (không đoán SelectedIndex —
+            // danh sách còn HĐ HD-R10-GO-R10C của R10 đứng đầu + HD-000001 của
+            // R14, nên index 2 của bản cũ trỏ nhầm HD-000002). Chọn qua
+            // SelectedIndex chỉ phát RefreshDetail 1 lần nên không chạm lỗi
+            // _signDatePicker (R16f); không dùng ShowContract (nó Refresh 2 lần).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
+            var view = UiChecks.Ui(window, () =>
             {
-                var list = UiChecks.Descendants<ListBox>(view).First();
-                list.SelectedIndex = 2; // HD-000003 (lịch sai tổng 90%)
+                var v = new ContractsView(db, () => AppState.Tasks!.CurrentUser);
+                WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content = v;
+                return v;
             });
+            UiChecks.Ui(window, () => view.UpdateLayout());
+            SelectContract(window, view, "HD-000003");
             UiChecks.Ui(window, () => view.UpdateLayout());
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
@@ -82,6 +92,12 @@ internal static class R16UiChecks
 
         runner.Check("R16c Hop [Soan hop dong] render A4 tu du lieu that + 3 nut Sua mau/Xuat PDF/Dong", () =>
         {
+            // Việc 138 (#3): tự đảm bảo seed R16a (HĐ HD-000002 do
+            // InsertContracts tạo) thay vì trông chờ R16a đã chạy — R16a fail
+            // ở SwitchUser thì First(c => c.Code == "HD-000002") ném
+            // "Sequence contains no matching element".
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
             var contractId = UiChecks.Ui(window, () =>
                 new ContractService(db).List().First(c => c.Code == "HD-000002").Id);
             var draft = UiChecks.Ui(window, () =>
@@ -103,12 +119,22 @@ internal static class R16UiChecks
 
         runner.Check("R16d Phu luc Nhap -> [Gui duyet] -> Cho duyet -> [Duyet] -> Da duyet + nut Soan tin Zalo", () =>
         {
-            var view = CurrentView(window);
-            UiChecks.Ui(window, () =>
+            // Việc 138 (#2+#3): như R16b — tự đảm bảo seed + tự dựng view +
+            // chọn HD-000002 theo mã (index 1 của bản cũ trỏ nhầm HD-000001
+            // của R14, HĐ đó không có phụ lục nên thiếu nút [Gửi duyệt]).
+            // LƯU Ý: phần bấm [Gửi duyệt]/[Duyệt] vẫn CHỜ sửa lỗi sản phẩm
+            // R16f (việc 137) — Run() gọi Refresh() → RefreshDetail lần 2 trên
+            // HĐ ChuaKy ném "already the logical child" (xem bàn giao).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
+            var view = UiChecks.Ui(window, () =>
             {
-                var list = UiChecks.Descendants<ListBox>(view).First();
-                list.SelectedIndex = 1; // HD-000002
+                var v = new ContractsView(db, () => AppState.Tasks!.CurrentUser);
+                WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content = v;
+                return v;
             });
+            UiChecks.Ui(window, () => view.UpdateLayout());
+            SelectContract(window, view, "HD-000002");
             // Phụ lục Nháp: chỉ có [Gửi duyệt], chưa có [Duyệt]/[Từ chối] (R18 siết luồng §2.15).
             UiChecks.Assert(WpfDriver.FindButton(view, "Duyệt") is null, "R16d: phụ lục Nháp không được có nút [Duyệt]");
             UiChecks.Assert(WpfDriver.FindButton(view, "Từ chối") is null, "R16d: phụ lục Nháp không được có nút [Từ chối]");
@@ -132,9 +158,16 @@ internal static class R16UiChecks
 
         runner.Check("R16e S14 nut [Xem giu cho] goi callback mo S8 voi ma vat tu dang giu (1 ma)", () =>
         {
+            // Việc 138 (#3): tự đảm bảo seed R16a (vật tư VAN-R16 do
+            // InsertContracts tạo — SELECT Id ... VAN-R16 trả null rồi unbox
+            // ném NullReferenceException khi R16a chưa seed) thay vì trông chờ
+            // R16a; chọn HD-000002 theo mã (index 1 của bản cũ trỏ nhầm
+            // HD-000001 của R14, HĐ đó không giữ VAN-R16).
             // SPEC-N3: HĐ giữ đúng 1 mã → nút gọi callback với mã đó (MainWindow nối
             // callback này vào ShowInventoryForMaterial ở vòng nối dây; chưa nối thì
             // nút vẫn mở hộp liệt kê như cũ). HD-000002 giữ 1 mã VAN-R16.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
             long? openedFor = null;
             long materialId = 0;
             var view = UiChecks.Ui(window, () =>
@@ -146,11 +179,7 @@ internal static class R16UiChecks
                 WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content = v;
                 return v;
             });
-            UiChecks.Ui(window, () =>
-            {
-                var list = UiChecks.Descendants<ListBox>(view).First();
-                list.SelectedIndex = 1; // HD-000002
-            });
+            SelectContract(window, view, "HD-000002");
             UiChecks.Ui(window, () => view.UpdateLayout());
             var button = UiChecks.Ui(window, () => WpfDriver.FindButton(view, "Xem giữ chỗ"));
             UiChecks.Assert(button is not null, "R16e: S14 thiếu nút 'Xem giữ chỗ'");
@@ -214,12 +243,52 @@ internal static class R16UiChecks
         });
     }
 
-    private static ContractsView CurrentView(MainWindow window) =>
+    /// <summary>Chọn HĐ theo mã trong danh sách S14 (không đoán index — HĐ R10
+    /// HD-R10-GO-R10C đứng đầu danh sách, R14 HD-000001 tiếp theo; index 1/2
+    /// của bản cũ trỏ nhầm HĐ khác). Chọn qua SelectedIndex chỉ phát
+    /// RefreshDetail 1 lần nên không chạm lỗi _signDatePicker (R16f); KHÔNG
+    /// dùng ShowContract ở đây (nó gọi Refresh() → RefreshDetail lần 2).</summary>
+    private static void SelectContract(MainWindow window, ContractsView view, string code) =>
         UiChecks.Ui(window, () =>
-            (ContractsView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content);
+        {
+            var list = UiChecks.Descendants<ListBox>(view).First();
+            var index = list.Items.OfType<string>().ToList()
+                .FindIndex(s => s.StartsWith(code + " —", StringComparison.Ordinal));
+            if (index < 0)
+                throw new InvalidOperationException($"R16: S14 thiếu HĐ {code} trong danh sách");
+            list.SelectedIndex = index;
+        });
 
     private static class R16Seed
     {
+        /// <summary>Seed-if-missing cho R16b/c/d/e: HĐ HD-000002 + HD-000003 chỉ
+        /// tồn tại khi InsertContracts của R16a đã chạy. Cả 2 có rồi → thôi;
+        /// cả 2 chưa có → chạy đủ seed; chỉ 1 trong 2 có → seed dở dang (lỗi
+        /// giữa chừng trong InsertContracts) → ném rõ thay vì chèn lại và vỡ
+        /// UNIQUE trên BG-R16A/BG-R16B.</summary>
+        public static void EnsureContracts(AppDb db)
+        {
+            var hasA = ContractExists(db, "HD-000002");
+            var hasB = ContractExists(db, "HD-000003");
+            if (hasA && hasB) return;
+            if (!hasA && !hasB)
+            {
+                InsertContracts(db);
+                return;
+            }
+
+            throw new InvalidOperationException(
+                "R16: seed hợp đồng dở dang (chỉ có một trong HD-000002/HD-000003) — không chèn lại để tránh trùng mã BG-R16A/BG-R16B.");
+        }
+
+        private static bool ContractExists(AppDb db, string code)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM Contracts WHERE Code = $c LIMIT 1;";
+            cmd.Parameters.AddWithValue("$c", code);
+            return cmd.ExecuteScalar() is not null;
+        }
+
         public static void InsertContracts(AppDb db)
         {
             var manager = AppState.Tasks!.CurrentUser;

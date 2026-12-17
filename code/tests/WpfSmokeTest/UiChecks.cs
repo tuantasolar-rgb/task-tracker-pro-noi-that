@@ -447,10 +447,37 @@ internal static class UiChecks
 
     internal static void SwitchUser(MainWindow window, string name, string expectedScreenTitle)
     {
+        // Việc 138 (1)+(5) — gốc #1 + R12d (phân loại việc 136 §2.1, §2.7).
+        // Tra user từ service (ListUsers() tươi, TRÊN luồng UI — AppDb 1 connection,
+        // không an toàn đa luồng, xem đầu file) thay vì snapshot picker.Items: user
+        // mới tạo giữa chừng (R12d: UserService.Add) không có trong ItemsSource
+        // (chỉ gán lúc dựng MainWindow, MainWindow.xaml.cs:91).
         Ui(window, () =>
         {
-            var picker = WpfDriver.FindNamed<ComboBox>(window, "UserPicker")!;
-            picker.SelectedItem = picker.Items.Cast<User>().First(u => u.Name == name);
+            var user = AppState.Tasks!.ListUsers().FirstOrDefault(u => u.Name == name)
+                ?? throw new InvalidOperationException($"SwitchUser: không có người dùng '{name}'");
+            if (user.Id == AppState.Tasks!.CurrentUser.Id)
+            {
+                // Đã đúng người: WPF không phát SelectionChanged khi chọn lại mục
+                // đang chọn; dù có phát, handler MainWindow.xaml.cs:151 cũng trả về
+                // sớm khi selected.Id == CurrentUser.Id — nên không điều hướng.
+                // Hành vi sản phẩm ĐÚNG, không sửa sản phẩm: tự mở màn mong muốn
+                // (tra ScreenId từ tiêu đề qua Navigation.Groups).
+                var screenId = Navigation.Groups.SelectMany(g => g.Items)
+                    .FirstOrDefault(i => i.Title == expectedScreenTitle)?.ScreenId
+                    ?? throw new InvalidOperationException(
+                        $"SwitchUser: không có màn nào tiêu đề '{expectedScreenTitle}'");
+                window.Show(screenId);
+            }
+            else
+            {
+                var picker = WpfDriver.FindNamed<ComboBox>(window, "UserPicker")!;
+                // Gán instance User tươi (không nằm trong picker.Items) vẫn được:
+                // handler chỉ dùng selected.Id; gán SelectedItem phát
+                // SelectionChanged → handler đổi CurrentUser + về màn mặc định
+                // theo vai trò (MainWindow.xaml.cs:147-156).
+                picker.SelectedItem = user;
+            }
         });
         WaitFor(window, () =>
             AppState.Tasks!.CurrentUser.Name == name

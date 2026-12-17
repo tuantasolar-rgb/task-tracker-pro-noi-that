@@ -41,9 +41,17 @@ internal static class R12UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("Tồn khả dụng: đủ", StringComparison.Ordinal)),
                 "R12a: thẻ Q3 phải có 'Tồn khả dụng: đủ'");
             // Q2 chưa có BOM → không có dòng tồn khả dụng thứ ba.
+            // Chỉ đếm trong các thẻ BG-R12A* (seed của chính R12a): DB chung còn
+            // có thẻ BG-R10-GO-R10C (seed R10b) + BG-R16C (seed R16f, chạy trước
+            // R12a vì R16 chạy trước R12) cũng có BOM nên đếm toàn view ra 4.
             var availCount = UiChecks.Ui(window, () =>
-                UiChecks.Descendants<TextBlock>(view).Count(t => (string?)t.Tag == "AvailabilityLine"));
-            UiChecks.Assert(availCount == 2, $"R12a: chỉ 2 thẻ có BOM mới hiện dòng tồn khả dụng, thực tế {availCount}");
+                UiChecks.Descendants<Border>(view)
+                    .Where(b => (string?)b.Tag == "QuoteCard"
+                        && UiChecks.Descendants<TextBlock>(b)
+                            .Any(t => t.Text.StartsWith("BG-R12A", StringComparison.Ordinal)))
+                    .SelectMany(b => UiChecks.Descendants<TextBlock>(b))
+                    .Count(t => (string?)t.Tag == "AvailabilityLine"));
+            UiChecks.Assert(availCount == 2, $"R12a: chỉ 2 thẻ BG-R12A* có BOM mới hiện dòng tồn khả dụng, thực tế {availCount}");
             return true;
         });
 
@@ -190,13 +198,17 @@ internal static class R12UiChecks
                 ?? throw new InvalidOperationException("R12f: S11 thiếu nút 'Xóa bộ lọc'");
             var open = WpfDriver.FindButton(view, "Chưa chốt")
                 ?? throw new InvalidOperationException("R12f: S11 thiếu nút 'Chưa chốt'");
+            // Vị ngữ lọc dùng BG-R12A2 (vẫn Đã gửi → thuộc "Chưa chốt"), KHÔNG
+            // dùng BG-R12A1 như R12b: R12c đã Duyệt BG-R12A1 nên tới lượt R12f
+            // A1 đã là "Đã chốt" và vị ngữ "Chưa chốt hiện A1" không bao giờ
+            // đúng — đó chính là nguyên nhân timeout ở lần chạy 28 (xem §R12f).
             WpfDriver.ClickBeginInvoke(open);
             UiChecks.WaitFor(window, () =>
                 UiChecks.Ui(window, () => UiChecks.Descendants<TextBlock>(view)
-                    .Any(t => t.Text.Contains("BG-R12A1", StringComparison.Ordinal))
+                    .Any(t => t.Text.Contains("BG-R12A2", StringComparison.Ordinal))
                     && !UiChecks.Descendants<TextBlock>(view)
                         .Any(t => t.Text.Contains("BG-R12A3", StringComparison.Ordinal))),
-                "lọc Chưa chốt hiện BG-R12A1, ẩn BG-R12A3");
+                "lọc Chưa chốt hiện BG-R12A2, ẩn BG-R12A3");
             // Đóng S11 rồi mở lại: view phải giữ nguyên (lazy + Refresh), bộ lọc không reset.
             UiChecks.Ui(window, () => window.Show(Navigation.Dashboard));
             UiChecks.Ui(window, () => window.Show(Navigation.Quotes));
@@ -206,8 +218,8 @@ internal static class R12UiChecks
             UiChecks.Ui(window, () => viewAfter.UpdateLayout());
             var texts = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(viewAfter).Select(t => t.Text).ToList());
-            UiChecks.Assert(texts.Any(t => t.Contains("BG-R12A1", StringComparison.Ordinal)),
-                "R12f: mở lại S11 phải giữ bộ lọc 'Chưa chốt' (còn BG-R12A1)");
+            UiChecks.Assert(texts.Any(t => t.Contains("BG-R12A2", StringComparison.Ordinal)),
+                "R12f: mở lại S11 phải giữ bộ lọc 'Chưa chốt' (còn BG-R12A2)");
             UiChecks.Assert(!texts.Any(t => t.Contains("BG-R12A3", StringComparison.Ordinal)),
                 "R12f: mở lại S11 phải giữ bộ lọc 'Chưa chốt' (ẩn BG-R12A3)");
             // Nút "Xóa bộ lọc" đặt lại về "Tất cả" (khác với giữ nguyên bộ lọc khi mở lại).
@@ -249,6 +261,10 @@ internal static class R12UiChecks
                     .First(t => ((string?)t.Tag)?.StartsWith("BomWaste:", StringComparison.Ordinal) == true));
             UiChecks.Assert(UiChecks.Ui(window, () => wasteBoxAfter.Text) == "20",
                 "R12l: ô % hao hụt sau khi lưu phải vẫn hiện '20'");
+            // SaveWaste gọi BomView.Build() — dựng ScrollViewer MỚI (BomView.cs:71-73)
+            // nên template chưa áp dụng, cây visual bên dưới trống → FindButton
+            // (đi cây visual) trả null. Ép layout trước khi tìm nút "Thêm dòng BOM".
+            UiChecks.Ui(window, () => view.UpdateLayout());
             // Thêm dòng BOM mới: hạng mục đầu tiên + vật tư GO-R12SL1B + lượng tinh 10
             // → % mặc định nhóm Gỗ 10% → định mức 11 tấm.
             UiChecks.Ui(window, () =>
@@ -461,15 +477,35 @@ internal static class R12UiChecks
             }
 
             // Về lại Danh sách: cột pipeline biến mất, thẻ danh sách hiện lại.
+            // Sản phẩm chỉ đổi Visibility (_cardsPanel hiện, _pipelineScroll ẩn
+            // — QuoteListView.cs RenderList) chứ KHÔNG xóa cột khỏi cây logic:
+            // đếm Border Tag DealStage trong cây logic không bao giờ về 0
+            // (bẫy Visibility, cùng họ R7a/R11b đợt 2). Assert theo Visibility
+            // của _pipelineScroll — ScrollViewer duy nhất có thanh ngang Auto
+            // (root + cột pipeline đều chỉ có thanh dọc Auto) — + thẻ hiện lại.
             var listButton = WpfDriver.FindButton(view, "Danh sách")
                 ?? throw new InvalidOperationException("R12g: S11 thiếu nút 'Danh sách'");
             WpfDriver.ClickBeginInvoke(listButton);
             UiChecks.WaitFor(window, () =>
-                UiChecks.Ui(window, () => UiChecks.Descendants<Border>(view)
-                    .Count(b => b.Tag is DealStage) == 0
+                UiChecks.Ui(window, () => UiChecks.Descendants<ScrollViewer>(view)
+                    .First(s => s.HorizontalScrollBarVisibility == ScrollBarVisibility.Auto
+                        && s.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled)
+                    .Visibility == Visibility.Collapsed
                     && UiChecks.Descendants<TextBlock>(view)
                         .Any(t => t.Text.Contains("BG-R12A1", StringComparison.Ordinal))),
                 "bấm 'Danh sách' về dạng danh sách");
+            var (listStyleBack, pipelineStyleBack) = UiChecks.Ui(window, () =>
+            {
+                var list = UiChecks.Descendants<Button>(view)
+                    .First(b => b.Content?.ToString() == "Danh sách");
+                var pipe = UiChecks.Descendants<Button>(view)
+                    .First(b => b.Content?.ToString() == "Pipeline");
+                return (list.Style, pipe.Style);
+            });
+            UiChecks.Assert(listStyleBack == TaskCard.TryStyle("PrimaryButton"),
+                "R12g: nút 'Danh sách' đang chọn phải dùng PrimaryButton (tím)");
+            UiChecks.Assert(pipelineStyleBack == TaskCard.TryStyle("SecondaryButton"),
+                "R12g: nút 'Pipeline' không chọn phải dùng SecondaryButton");
             return true;
         });
 

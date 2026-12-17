@@ -180,6 +180,101 @@ internal static class R6UiChecks
                 "chi phí nhân công 2.500.000 lưu vào DB");
             return true;
         });
+
+        runner.Check("R6e S3 tick checklist 2 lan: Refresh lan 2 tren cung instance khong nem + man van hien", () =>
+        {
+            // Seed riêng DA-R6E (không dùng lại seed R6a): "Bước nặng" ×3 đã tick,
+            // "Bước nhẹ" ×1 chưa tick — công thức TaskService.WeightedChecklistPercent:
+            // 100×3/4 = 75%; tick "Bước nhẹ" → 100×4/4 = 100%; bỏ tick → lại 75%.
+            // ĐỎ trên code cũ: tick lần 1 gọi Refresh() → Build() lần 2 ném
+            // InvalidOperationException ở content.Children.Add(_left)
+            // (TaskDetailView :115), TaskCard.Run bắt lỗi → MessageBox "Lỗi: ..."
+            // (chó canh tự đóng) nhưng Build() đã dở dang sau _body.Children.Clear()
+            // + header nên khối Checklist biến mất khỏi cây logic → assert
+            // "Checklist —" dưới đây fail.
+            var taskId = UiChecks.Ui(window, () =>
+            {
+                var svc = new TaskService(db);
+                var manager = AppState.Tasks!.CurrentUser;
+                var tho = svc.ListUsers().First(u => u.Name == "Anh Thợ");
+                var projectId = InsertProject(db, "DA-R6E", "Công trình R6e");
+                var task = svc.CreateTask(manager, new TaskInput
+                {
+                    Title = "Việc kiểm tra R6e",
+                    ProjectId = projectId,
+                    Location = "Bếp",
+                    Stage = Stage.LapDatGo,
+                    AssigneeId = tho.Id,
+                    DueDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2),
+                });
+                svc.AddChecklistItem(manager, task.Id, "Bước nặng", 3);
+                svc.AddChecklistItem(manager, task.Id, "Bước nhẹ", 1);
+                svc.SetChecklistDone(manager, svc.ListChecklist(task.Id)[0].Id, true);
+                svc.StartTask(tho, task.Id);
+                return task.Id;
+            });
+            UiChecks.Ui(window, () => window.OpenTask(taskId));
+            var view = UiChecks.Ui(window, () =>
+                (TaskDetailView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
+            UiChecks.Assert(!view.IsNotFound, "R6e: S3 báo không tìm thấy việc vừa tạo");
+            var startTexts = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+            UiChecks.Assert(startTexts.Any(t => t.Contains("Tiến độ: 75%", StringComparison.Ordinal)),
+                "R6e: S3 phải hiện 'Tiến độ: 75%' trước khi tick");
+            UiChecks.Assert(startTexts.Any(t => t.StartsWith("Checklist —", StringComparison.Ordinal)),
+                "R6e: S3 thiếu khối Checklist trước khi tick");
+
+            // Tìm lại CheckBox MỚI sau mỗi lần Build — đừng giữ tham chiếu cũ
+            // vì Build() tạo lại control. Thứ tự trong cây logic theo
+            // ListChecklist (Order, Id): [0] "Bước nặng", [1] "Bước nhẹ".
+            void AssertScreenIntact(string step)
+            {
+                var texts = UiChecks.Ui(window, () =>
+                    UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
+                UiChecks.Assert(texts.Any(t => t.StartsWith("Checklist —", StringComparison.Ordinal)),
+                    $"R6e: sau {step}, khối Checklist biến mất khỏi S3");
+                var boxes = UiChecks.Ui(window, () => UiChecks.Descendants<CheckBox>(view).ToList());
+                UiChecks.Assert(boxes.Count == 2, $"R6e: sau {step}, S3 còn {boxes.Count}/2 CheckBox checklist");
+                UiChecks.Assert(!view.IsNotFound, $"R6e: sau {step}, S3 báo không tìm thấy việc");
+            }
+
+            void ClickCheckBox(int index)
+            {
+                var box = UiChecks.Ui(window, () =>
+                    UiChecks.Descendants<CheckBox>(view).ToList()[index]);
+                // WpfDriver.ClickBeginInvoke chỉ nhận Button; CheckBox bấm bằng
+                // BeginInvoke tương đương: đổi IsChecked rồi phát ClickEvent —
+                // đúng như cú bấm thật (WPF đổi IsChecked trước rồi mới phát Click).
+                // Handler trong TaskDetailView đọc check.IsChecked rồi Refresh().
+                box.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    box.IsChecked = !(box.IsChecked == true);
+                    box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                }));
+            }
+
+            // Tick 1: tick "Bước nhẹ" (CheckBox chưa tick) → Refresh lần 2.
+            var firstUnchecked = UiChecks.Ui(window, () =>
+            {
+                var boxes = UiChecks.Descendants<CheckBox>(view).ToList();
+                return boxes.FindIndex(b => b.IsChecked != true);
+            });
+            UiChecks.Assert(firstUnchecked >= 0, "R6e: S3 thiếu CheckBox chưa tick");
+            ClickCheckBox(firstUnchecked);
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Tiến độ: 100%", StringComparison.Ordinal)),
+                "tiến độ lên 100% sau khi tick 'Bước nhẹ'");
+            AssertScreenIntact("tick lần 1");
+
+            // Tick 2 (lần Refresh thứ 2 trên cùng instance — ĐÚNG điểm các check
+            // hiện tại bỏ sót): bấm lại cùng CheckBox đó (nay đã tick → bỏ tick).
+            ClickCheckBox(firstUnchecked);
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Tiến độ: 75%", StringComparison.Ordinal)),
+                "tiến độ về 75% sau khi bỏ tick 'Bước nhẹ'");
+            AssertScreenIntact("tick lần 2");
+            return true;
+        });
     }
 
     private static long InsertProject(AppDb db, string code, string name)

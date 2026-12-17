@@ -220,6 +220,11 @@ public sealed class ContractsView : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 6, 0),
             });
+            // Việc 139 (R16f): _signDatePicker là field dùng chung, sống cùng view —
+            // gỡ khỏi cha cũ trước khi thêm vào attachRow mới, nếu không lần
+            // RefreshDetail() thứ 2 ném "already the logical child". Giữ nguyên
+            // instance nên ngày ký đã chọn không bị reset.
+            (_signDatePicker.Parent as Panel)?.Children.Remove(_signDatePicker);
             attachRow.Children.Add(_signDatePicker);
             var canSign = _svc.CanSign(contract.Id) && attachments.Count > 0;
             var sign = new Button { Content = "Đã ký", Padding = new Thickness(14, 4, 14, 4), Margin = new Thickness(8, 0, 8, 0), IsEnabled = canSign };

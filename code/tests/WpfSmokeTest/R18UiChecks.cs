@@ -38,6 +38,9 @@ internal static class R18UiChecks
 
         runner.Check("R18b S11 -> S12 bang bam tay (bao gia Nhap khong co nut Tao hop dong) -> S13", () =>
         {
+            // Việc 138 (#3): tự đảm bảo seed R18a (thẻ BG-R18A) thay vì trông
+            // chờ R18a đã chạy — R18a fail ở SwitchUser thì S11 thiếu thẻ.
+            UiChecks.Ui(window, () => R18Seed.EnsureQuotes(db));
             UiChecks.Ui(window, () => window.Show(Navigation.Quotes));
             var listView = CurrentView<QuoteListView>(window);
             UiChecks.Ui(window, () => listView.UpdateLayout());
@@ -65,6 +68,10 @@ internal static class R18UiChecks
 
         runner.Check("R18c S13 -> S8 bang bam tay: Xem giu cho mo kho da loc ma GO-R18 + tab Giu cho", () =>
         {
+            // Việc 138 (#3): tự đảm bảo seed R18a (thẻ BG-R18B Đã duyệt + giữ
+            // chỗ GO-R18) — không có BG-R18B thì lọc "Đã chốt" không bao giờ
+            // hiện thẻ để bấm.
+            UiChecks.Ui(window, () => R18Seed.EnsureQuotes(db));
             UiChecks.Ui(window, () => window.Show(Navigation.Quotes));
             var listView = CurrentView<QuoteListView>(window);
             UiChecks.Ui(window, () => listView.UpdateLayout());
@@ -111,6 +118,13 @@ internal static class R18UiChecks
 
         runner.Check("R18d S12 [Tao hop dong] bang bam tay -> S14 dung HD vua tao; mo lai S12 thi nut bien mat", () =>
         {
+            // Việc 138 (#3): tự đảm bảo seed R18a TRƯỚC khi đọc QuoteId —
+            // SharedSeed.QuoteId ném NullReferenceException khi BG-R18B chưa có.
+            // LƯU Ý: phần bấm [Tạo hợp đồng] vẫn CHỜ sửa lỗi sản phẩm R16f
+            // (việc 137) — MainWindow.ShowContract gọi Refresh() → RefreshDetail
+            // lần 2 trên HĐ ChuaKy vừa tạo ném "already the logical child"
+            // (xem bàn giao).
+            UiChecks.Ui(window, () => R18Seed.EnsureQuotes(db));
             var quoteBId = UiChecks.Ui(window, () => SharedSeed.QuoteId(db, "BG-R18B"));
             UiChecks.Ui(window, () => window.Show(Navigation.Quotes));
             var listView = CurrentView<QuoteListView>(window);
@@ -159,6 +173,11 @@ internal static class R18UiChecks
 
         runner.Check("R18e R6 17:30: Show(Zalo) qua MainWindow mo S16 da soan san mau 5", () =>
         {
+            // Việc 138 (#3): OpenEndOfDayReport cần ≥1 nhóm Zalo bật quét —
+            // tự đảm bảo có nhóm (thường là nhóm R14a; nếu R14a chưa seed thì
+            // chèn nhóm dự phòng tối thiểu) thay vì trông chờ seed R14a.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R18Seed.EnsureZaloGroup(db));
             UiChecks.Ui(window, () =>
             {
                 new NotificationService(db).Create(NotificationKind.EndOfDayReport,
@@ -201,6 +220,49 @@ internal static class R18UiChecks
 
     private static class R18Seed
     {
+        /// <summary>Seed-if-missing cho R18b/c/d: BG-R18A + BG-R18B chỉ tồn tại
+        /// khi InsertQuotes của R18a đã chạy. Cả 2 có rồi → thôi; cả 2 chưa
+        /// có → chạy đủ seed; chỉ 1 trong 2 có → seed dở dang → ném rõ thay
+        /// vì chèn lại và vỡ UNIQUE trên BG-R18A/BG-R18B/GO-R18.</summary>
+        public static void EnsureQuotes(AppDb db)
+        {
+            var hasA = QuoteExists(db, "BG-R18A");
+            var hasB = QuoteExists(db, "BG-R18B");
+            if (hasA && hasB) return;
+            if (!hasA && !hasB)
+            {
+                InsertQuotes(db);
+                return;
+            }
+
+            throw new InvalidOperationException(
+                "R18: seed báo giá dở dang (chỉ có một trong BG-R18A/BG-R18B) — không chèn lại để tránh trùng mã.");
+        }
+
+        /// <summary>Seed-if-missing cho R18e: R6 cần ≥1 nhóm Zalo bật quét để
+        /// soạn mẫu 5. Nhóm R14a có rồi → thôi; chưa có (R14a chưa seed) →
+        /// chèn nhóm dự phòng tối thiểu trên dự án đầu tiên trong DB.</summary>
+        public static void EnsureZaloGroup(AppDb db)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM ZaloGroups;";
+            if ((long)cmd.ExecuteScalar()! > 0) return;
+            var now = DateTime.UtcNow.ToString("o");
+            cmd.CommandText = "INSERT INTO ZaloGroups (ProjectId, Name, CustomerName, CustomerPhone, IncludeInScan, CreatedAtUtc, CreatedById) " +
+                "VALUES ((SELECT MIN(Id) FROM Projects), 'Nhóm Zalo R18e', 'KH R18', '', 1, $now, $u);";
+            cmd.Parameters.AddWithValue("$now", now);
+            cmd.Parameters.AddWithValue("$u", AppState.Tasks!.CurrentUser.Id);
+            cmd.ExecuteNonQuery();
+        }
+
+        private static bool QuoteExists(AppDb db, string code)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM Quotes WHERE Code = $c LIMIT 1;";
+            cmd.Parameters.AddWithValue("$c", code);
+            return cmd.ExecuteScalar() is not null;
+        }
+
         public static void InsertQuotes(AppDb db)
         {
             SharedSeed.InsertMaterial(db, "GO-R18", "Gỗ sồi R18", 5, 100000);

@@ -50,6 +50,12 @@ internal static class R17UiChecks
 
         runner.Check("R17b Thu kho xem duoc gia von, an bien loi nhuan", () =>
         {
+            // Việc 138 (#3): user "Anh ThuKho R17" do seed InsertFinance của
+            // R17a tạo — tự đảm bảo seed trước khi SwitchUser (không có user
+            // thì SwitchUser ném "Sequence contains no matching element").
+            // InsertFinance cũng là nguồn số P&L mà check này assert.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R17Seed.EnsureFinance(db));
             UiChecks.SwitchUser(window, "Anh ThuKho R17", "Kho");
             var view = UiChecks.Ui(window, () =>
             {
@@ -71,6 +77,9 @@ internal static class R17UiChecks
 
         runner.Check("R17c Sale chi xem doanh thu: an gia von, lai-lo, ton kho", () =>
         {
+            // Việc 138 (#3): như R17b — user "Anh Sale R17" do seed R17a tạo.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R17Seed.EnsureFinance(db));
             UiChecks.SwitchUser(window, "Anh Sale R17", "Báo giá");
             var view = UiChecks.Ui(window, () =>
             {
@@ -179,6 +188,18 @@ internal static class R17UiChecks
 
     private static class R17Seed
     {
+        /// <summary>Seed-if-missing cho R17b/c: user "Anh ThuKho R17" chỉ tồn
+        /// tại khi InsertFinance của R17a đã chạy (nó tạo cả 2 user R17 + toàn
+        /// bộ dữ liệu P&L). Có rồi → thôi (không chèn lại để tránh trùng mã
+        /// BG-R17A/BG-R17D/DA-R17A/VAN-R17A); chưa có → chạy đủ seed.</summary>
+        public static void EnsureFinance(AppDb db)
+        {
+            using var cmd = db.Conn.CreateCommand();
+            cmd.CommandText = "SELECT COUNT(*) FROM Users WHERE Name = 'Anh ThuKho R17';";
+            if ((long)cmd.ExecuteScalar()! > 0) return;
+            InsertFinance(db);
+        }
+
         public static void InsertFinance(AppDb db)
         {
             var manager = AppState.Tasks!.CurrentUser;

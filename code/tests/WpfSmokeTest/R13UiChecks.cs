@@ -68,7 +68,13 @@ internal static class R13UiChecks
 
         runner.Check("R13b Lich N dot: tong sai -> nut Gui mo + tong do; sua ve 100% -> nut sang; dot cuoi khoa Nghiem thu", () =>
         {
-            var view = CurrentView(window);
+            // Việc 138 (#2): tự dựng S12 của riêng mình (báo giá BG-R13B mới,
+            // cùng dữ liệu như seed R13a) thay vì ép kiểu ContentHost.Content
+            // do R13a để lại — R13a fail thì ContentHost vẫn giữ TaskListView
+            // của R11d và ép kiểu ném InvalidCastException.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            var quoteId = UiChecks.Ui(window, () => R13Seed.InsertQuote(db, "BG-R13B"));
+            var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
             var pctBoxes = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).Where(t => (string?)t.Tag == "SchedPct").ToList());
             UiChecks.Assert(pctBoxes.Count == 3, $"R13b: lịch phải có 3 ô %, thực tế {pctBoxes.Count}");
@@ -111,7 +117,10 @@ internal static class R13UiChecks
 
         runner.Check("R13c Goi y kho: go >= 2 ky tu -> toi da 5 goi y; chon -> gan MaterialId + chip Ma VT + ton kha dung", () =>
         {
-            var view = CurrentView(window);
+            // Việc 138 (#2): như R13b — tự dựng S12 của riêng mình (BG-R13C).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            var quoteId = UiChecks.Ui(window, () => R13Seed.InsertQuote(db, "BG-R13C"));
+            var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
             var descBoxes = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBox>(view).Where(t => (string?)t.Tag == "Desc").ToList());
             UiChecks.Assert(descBoxes.Count >= 2, $"R13c: S12 phải có ≥2 ô mô tả, thực tế {descBoxes.Count}");
@@ -158,7 +167,10 @@ internal static class R13UiChecks
 
         runner.Check("R13d VAT 8% + an/hien PDF: chon 8% -> hien ghi chu NĐ 174/2025; bo tick -> tom tat doi 1/2", () =>
         {
-            var view = CurrentView(window);
+            // Việc 138 (#2): như R13b — tự dựng S12 của riêng mình (BG-R13D).
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            var quoteId = UiChecks.Ui(window, () => R13Seed.InsertQuote(db, "BG-R13D"));
+            var view = UiChecks.Ui(window, () => OpenView(window, db, quoteId));
             // Dòng 2 seed sẵn VAT 8% → ghi chú đã hiện; chuyển dòng 1 sang 8% → 2 ghi chú.
             var vatBoxes = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<ComboBox>(view).Where(c => (string?)c.Tag == "Vat").ToList());
@@ -786,10 +798,16 @@ internal static class R13UiChecks
         }
     }
 
-    /// <summary>Seed dữ liệu R13 trên DB smoke (chạy trên luồng UI — AppDb 1 connection).</summary>
+    /// <summary>Seed dữ liệu R13 trên DB smoke (chạy trên luồng UI — AppDb 1 connection).
+    /// Việc 138 (#2): mỗi check R13b/c/d dùng 1 mã báo giá riêng (BG-R13B/C/D) thay
+    /// vì dùng chung BG-000001 của R13a (Quotes.Code UNIQUE — chèn lại mã đã có
+    /// sẽ ném); vật tư GO-001..006 chèn chịu trùng để check chạy độc lập dù
+    /// R13a đã seed rồi (mẫu INSERT OR IGNORE của R13eSeed).</summary>
     private static class R13Seed
     {
-        public static long InsertQuote(AppDb db)
+        public static long InsertQuote(AppDb db) => InsertQuote(db, "BG-000001");
+
+        public static long InsertQuote(AppDb db, string code)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var now = DateTime.UtcNow.ToString("o");
@@ -802,10 +820,11 @@ internal static class R13UiChecks
                     INSERT INTO Quotes (Code, DealId, CustomerName, CustomerPhone, CustomerAddress, ProjectName,
                         QuoteDate, ValidDays, VatPercent, DepositPercent, DiscountPercent, DiscountAmount,
                         TermsText, Exclusions, ExtraUnitPriceNote, Status, CreatedById, CreatedAtUtc, UpdatedAtUtc, ProjectId)
-                    VALUES ('BG-000001', $d, 'Nguyễn Văn Mẫu', '', '', 'Căn hộ mẫu',
+                    VALUES ($c, $d, 'Nguyễn Văn Mẫu', '', '', 'Căn hộ mẫu',
                         $q, 30, 10, 50, NULL, NULL, '', '', '', 0, $u, $now, $now, NULL);
                     SELECT last_insert_rowid();
                     """;
+                cmd.Parameters.AddWithValue("$c", code);
                 cmd.Parameters.AddWithValue("$d", dealId);
                 cmd.Parameters.AddWithValue("$q", today.ToString("yyyy-MM-dd"));
                 cmd.Parameters.AddWithValue("$u", AppState.Tasks!.CurrentUser.Id);
@@ -813,12 +832,12 @@ internal static class R13UiChecks
                 var quoteId = (long)cmd.ExecuteScalar()!;
                 InsertGroup(db, quoteId, "Tủ bếp", 0, "Tủ bếp gỗ sồi", 1, 80_000_000, 10);
                 InsertGroup(db, quoteId, "Giường ngủ", 1, "Giường gỗ tần bì", 1, 40_000_000, 8);
-                foreach (var (code, name) in new[]
+                foreach (var (matCode, name) in new[]
                 {
                     ("GO-001", "Gỗ sồi"), ("GO-002", "Gỗ tần bì"), ("GO-003", "Gỗ óc chó"),
                     ("GO-004", "Gỗ thông"), ("GO-005", "Gỗ cao su"), ("GO-006", "Gỗ me tây"),
                 })
-                    InsertMaterial(db, code, name);
+                    InsertMaterial(db, matCode, name);
                 return quoteId;
             }
         }
@@ -848,7 +867,7 @@ internal static class R13UiChecks
         private static void InsertMaterial(AppDb db, string code, string name)
         {
             using var cmd = db.Conn.CreateCommand();
-            cmd.CommandText = "INSERT INTO Materials (Code, Name, Unit, [Group], OpeningStock, WarnLevel, CriticalLevel, AvgCost, CreatedAtUtc) " +
+            cmd.CommandText = "INSERT OR IGNORE INTO Materials (Code, Name, Unit, [Group], OpeningStock, WarnLevel, CriticalLevel, AvgCost, CreatedAtUtc) " +
                 "VALUES ($c, $n, 'tấm', 0, 10, 0, 0, 250000, '2026-12-15T00:00:00Z');";
             cmd.Parameters.AddWithValue("$c", code);
             cmd.Parameters.AddWithValue("$n", name);
