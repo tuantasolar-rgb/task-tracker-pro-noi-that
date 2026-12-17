@@ -400,6 +400,11 @@ public sealed class Material
     /// <summary>R1: giá vốn bình quân gia quyền (VNĐ, §D4 spec V2.1 — mẫu KiotViet).
     /// Tính lại mỗi lần phiếu nhập Hoàn thành; phiếu nhập cũ không đơn giá không tham gia.</summary>
     public double AvgCost { get; set; }
+    /// <summary>Việc 130 W4 (quyết Sóng 0 số 11 + L-09 mục R13): đơn giá đề xuất
+    /// của vật tư (VNĐ, số nguyên). Chỉ là GỢI Ý — S12 dùng làm đơn giá gợi ý thay
+    /// AvgCost; null = chưa nhập. Nhập/sửa ở S8 (ô "Đơn giá đề xuất" trong tab
+    /// Thông tin); S6 không có chỗ sửa vật tư nên không có ô nhập ở đó.</summary>
+    public long? SuggestedPrice { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
 
@@ -619,10 +624,64 @@ public static class MoneyFormat
     public static string Vnd(double v) => Vnd((long)Math.Round(v));
 }
 
+/// <summary>Việc 130 W4 — parse số người dùng gõ theo kiểu VN (dùng cho ô nhập
+/// SuggestedPrice ở S8; vòng S12 dùng chung, KHÔNG tạo helper trùng).
+/// Quy tắc: trim; chứa cả "," và "." → bỏ "." rồi đổi "," thành "." rồi parse
+/// Invariant ("1.234,5" → 1234.5); chỉ chứa "," → đổi thành "." rồi parse
+/// Invariant ("1,5" → 1.5); chỉ chứa "." và mọi nhóm sau dấu chấm đầu tiên
+/// đều đúng 3 chữ số → bỏ hết "." rồi parse (phân cách nghìn kiểu VN,
+/// "1.500" → 1500, "1.500.000" → 1500000 — việc 134, quyết Giám đốc);
+/// còn lại parse Invariant ("1.5" → 1.5, "1.50" → 1.5, "1.500.5" →
+/// không parse được).</summary>
+public static class NumberParsing
+{
+    public static bool TryParseVn(string? text, out double value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = text.Trim();
+        string normalized;
+        if (t.Contains(',') && t.Contains('.')) normalized = t.Replace(".", "").Replace(',', '.');
+        else if (t.Contains(',')) normalized = t.Replace(',', '.');
+        else if (t.Contains('.') && IsThousandsSeparated(t)) normalized = t.Replace(".", "");
+        else normalized = t;
+        return double.TryParse(normalized, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out value);
+    }
+
+    /// <summary>Việc 134: chuỗi chỉ chứa "." và mọi nhóm sau dấu chấm đầu tiên
+    /// đều đúng 3 chữ số ("1.500", "1.500.000") → dấu chấm là phân cách nghìn
+    /// kiểu VN. Nhóm đầu phải là số (không rỗng, chỉ chữ số) để ".500" không
+    /// bị đọc thành 500; số âm ("-1.500") giữ parse Invariant như trước.
+    /// "1.500.5" không qua nhánh này vì nhóm cuối "5" chỉ 1 chữ số → rơi về
+    /// parse Invariant thì không parse được; "1.5"/"1.50" cũng vậy (nhóm sau
+    /// chấm 1–2 chữ số).</summary>
+    private static bool IsThousandsSeparated(string t)
+    {
+        var parts = t.Split('.');
+        if (parts.Length < 2 || parts[0].Length == 0 || !parts[0].All(char.IsDigit)) return false;
+        return parts.Skip(1).All(p => p.Length == 3 && p.All(char.IsDigit));
+    }
+
+    /// <summary>W3 (việc 130, S12): ô tiền VNĐ là số nguyên — parse kiểu VN rồi
+    /// chỉ nhận khi là số nguyên ("1,5"/"1.5" → false để ô báo lỗi đỏ như trước,
+    /// không lặng lẽ thành 15 hay làm tròn thành 2).</summary>
+    public static bool TryParseVnLong(string? text, out long value)
+    {
+        value = 0;
+        if (!TryParseVn(text, out var v) || v != Math.Truncate(v)
+            || v < long.MinValue || v > long.MaxValue) return false;
+        value = (long)v;
+        return true;
+    }
+}
+
 /// <summary>V2-3: 1 báo giá. Mã tự sinh BG-000001, tăng dần, không sửa tay.
 /// Tổng tiền KHÔNG lưu — tính từ hạng mục lúc đọc (tạm tính → chiết khấu → VAT → tổng cộng).
-/// DepositPercent: % đặt cọc nhập trong báo giá (mặc định 50% — quyết Giám đốc V2-12 điểm 2),
-/// dùng để sinh lịch thanh toán ở S14; TermsText là điều khoản chữ, không tự parse % từ đó.</summary>
+/// DepositPercent: % đặt cọc nhập trong báo giá (mặc định 50% — quyết Giám đốc V2-12 điểm 2).
+/// Chỉ còn là dữ liệu migration/backfill — lịch thanh toán đọc từ S6
+/// (PaymentScheduleSettings); logic S12 KHÔNG đọc trường này nữa (F7, việc 129).
+/// TermsText là điều khoản chữ, không tự parse % từ đó.</summary>
 public sealed class Quote
 {
     public long Id { get; set; }
@@ -652,7 +711,9 @@ public sealed class Quote
     public bool IsExpired => DateOnly.FromDateTime(DateTime.UtcNow) > ValidUntil;
 }
 
-/// <summary>V2-3: 1 nhóm hạng mục trong báo giá (VD "Tủ bếp"). 1 nhóm = 1 việc khi tạo dự án.</summary>
+/// <summary>V2-3: 1 nhóm hạng mục trong báo giá (VD "Tủ bếp"). 1 nhóm = 1 việc khi tạo dự án.
+/// R13: ShowInPdf — checkbox "Hiện khi xuất PDF" ở tiêu đề nhóm (Q-B3 spec V2.1):
+/// nhóm tắt → ẩn khỏi PDF/Excel nhưng vẫn tính vào tổng tiền. Mặc định true.</summary>
 public sealed class QuoteGroup
 {
     public long Id { get; set; }
@@ -660,6 +721,7 @@ public sealed class QuoteGroup
     public string Name { get; set; } = "";
     public TemplateStep Step { get; set; } = TemplateStep.LapDat; // Giai đoạn mặc định: Lắp đặt
     public int Order { get; set; }
+    public bool ShowInPdf { get; set; } = true;
 }
 
 /// <summary>V2-3: 1 dòng hạng mục báo giá. Thành tiền = số lượng × đơn giá, tự tính lúc đọc.</summary>
@@ -803,8 +865,10 @@ public sealed class ProjectBaseline
     public long SetById { get; set; }
 }
 
-/// <summary>V2-14: vai trò thành viên nhóm Zalo — đúng 5 lựa chọn của demo.</summary>
-public enum ZaloMemberRole { Customer = 0, Sales = 1, Designer3D = 2, ProductionSupervisor = 3, Construction = 4 }
+/// <summary>V2-14: vai trò thành viên nhóm Zalo — đúng 5 lựa chọn của demo.
+/// R14 (quyết việc 103 (2)): thêm Quản lý; Designer3D giữ giá trị đã lưu nhưng
+/// ẩn khỏi danh sách chọn (xem <see cref="ZaloService.SelectableRoles"/>).</summary>
+public enum ZaloMemberRole { Customer = 0, Sales = 1, Designer3D = 2, ProductionSupervisor = 3, Construction = 4, Manager = 5 }
 
 /// <summary>Tên hiển thị của vai trò thành viên nhóm Zalo (đúng chữ demo).</summary>
 public static class ZaloMemberRoleNames
@@ -816,6 +880,7 @@ public static class ZaloMemberRoleNames
         ZaloMemberRole.Designer3D => "Thiết kế 3D",
         ZaloMemberRole.ProductionSupervisor => "Giám sát SX",
         ZaloMemberRole.Construction => "Thi công",
+        ZaloMemberRole.Manager => "Quản lý",
         _ => "Khách hàng",
     };
 }
@@ -880,12 +945,16 @@ public sealed class ZaloMessage
 }
 
 /// <summary>V2-14: 1 mẫu nhắc dùng chung toàn app (không theo nhóm).
-/// IsDefault = mẫu mặc định seed từ demo (giữ nguyên chữ demo).</summary>
+/// IsDefault = mẫu mặc định seed từ demo (giữ nguyên chữ demo).
+/// Slug = khóa ổn định nhận diện mẫu (STD-N8, việc 128): KHÔNG đổi khi Admin
+/// đổi tên mẫu — mọi chỗ nhận diện mẫu 3/4/5 so bằng Slug, không so Name.
+/// Mẫu người dùng tự thêm có Slug = '' (không nhận diện bằng Slug).</summary>
 public sealed class ReminderTemplate
 {
     public long Id { get; set; }
     public string Name { get; set; } = ""; // tên ngắn hiện trên nút
     public string Text { get; set; } = ""; // nội dung đầy đủ
+    public string Slug { get; set; } = ""; // khóa ổn định, xem ZaloDefaults
     public bool IsDefault { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 }
@@ -984,6 +1053,20 @@ public sealed class Reservation
     public DateTime CreatedAtUtc { get; set; }
 }
 
+/// <summary>Việc 128 (Q-01): 1 phần giữ chỗ mà 1 phiếu xuất đã giảm lúc Hoàn thành —
+/// ghi lại lúc <c>Complete()</c> gọi <c>ReduceForCompletedSlip</c> (phiếu xuất → nguồn
+/// giữ chỗ + số lượng đã giảm). <c>Cancel</c> hủy phiếu xuất thì cộng lại đúng bản ghi
+/// này (bỏ qua nguồn đã chết), rồi xóa bản ghi đã tiêu thụ.</summary>
+public sealed class ReservationReduction
+{
+    public long Id { get; set; }
+    public long SlipId { get; set; }
+    public ReservationSource SourceType { get; set; }
+    public long SourceId { get; set; }
+    public long MaterialId { get; set; }
+    public double Qty { get; set; }
+}
+
 /// <summary>R1: trạng thái phụ lục phát sinh (S14).</summary>
 public enum ChangeOrderStatus { Nhap = 0, ChoDuyet = 1, DaDuyet = 2, TuChoi = 3 }
 
@@ -1000,19 +1083,40 @@ public static class ChangeOrderStatusNames
 }
 
 /// <summary>R1: 1 phụ lục phát sinh của hợp đồng (S14). Mã PL-000001 dãy TOÀN CỤC
-/// (quyết việc 103 (3)), không khởi động lại theo từng hợp đồng. Duyệt/từ chối ở R16.</summary>
+/// (quyết việc 103 (3)), không khởi động lại theo từng hợp đồng. Duyệt/từ chối ở R16.
+/// Việc 127 (SPEC-N1): phụ lục có hạng mục dòng như S12 + lý do phát sinh; Amount
+/// là tổng đã tính từ các dòng (giữ làm tổng cache — phụ lục cũ vẫn đọc được).</summary>
 public sealed class ChangeOrder
 {
     public long Id { get; set; }
     public long ContractId { get; set; }
     public string Code { get; set; } = "";      // PL-000001, tự sinh tăng tuần tự toàn cục
     public string Title { get; set; } = "";
-    public long Amount { get; set; }            // VNĐ, +/− (tăng hoặc giảm so với HĐ gốc)
+    public long Amount { get; set; }            // VNĐ, +/− (tăng hoặc giảm so với HĐ gốc) — tiền chưa VAT; doanh thu cộng Amount × (1 + VatRate/100)
     public double VatRate { get; set; } = 10;
     public ChangeOrderStatus Status { get; set; } = ChangeOrderStatus.Nhap;
     public string RejectReason { get; set; } = "";
+    public string Reason { get; set; } = "";    // Việc 127 (SPEC-N1): lý do phát sinh (khác lý do từ chối)
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? ApprovedAtUtc { get; set; }
+}
+
+/// <summary>Việc 127 (SPEC-N1): 1 hạng mục dòng của phụ lục phát sinh — như
+/// <see cref="QuoteItem"/> (mô tả + số lượng + đơn vị + đơn giá + VAT theo dòng).
+/// Phụ lục cũ (1 số + 1 VAT) chuyển thành 1 dòng duy nhất (xem
+/// <c>ChangeOrderService.BackfillLegacyLines</c>).</summary>
+public sealed class ChangeOrderLine
+{
+    public long Id { get; set; }
+    public long ChangeOrderId { get; set; }
+    public string Description { get; set; } = "";
+    public double Quantity { get; set; }
+    public string Unit { get; set; } = "";
+    public long UnitPrice { get; set; }         // VNĐ, số nguyên (âm được — dòng giảm tiền)
+    public double VatRate { get; set; } = 10;
+    public int Order { get; set; }
+    /// <summary>Thành tiền dòng chưa VAT = số lượng × đơn giá (làm tròn về số nguyên).</summary>
+    public long Amount => (long)Math.Round(Quantity * UnitPrice);
 }
 
 /// <summary>R1: 1 nhà cung cấp (S6/S8/S10). Tên duy nhất toàn hệ thống.</summary>

@@ -645,4 +645,58 @@ public sealed class R11DashboardTests : IDisposable
         var text = ExportTemplates.ProjectText(ov);
         Assert.Contains("Chi phí nhân công: 123.000 đ", text);
     }
+
+    // ---------- W6 (việc 130, bổ sung (b)): 3 chỗ DashboardService cắt ngày
+    // hoàn thành theo giờ VN (cùng họ với S1) — mốc biên như vòng F việc 129:
+    // 17:00 UTC 31/12/2026 = 00:00 VN 01/01/2027; 23:59 UTC 31/12 = 06:59 VN
+    // 01/01; 16:59 UTC 31/12 = 23:59 VN 31/12. Code cũ
+    // DateOnly.FromDateTime(CompletedAtUtc) xếp cả 3 mốc vào 31/12 (UTC).
+
+    [Fact]
+    public void Kpi_CompletedCount_VnBoundary()
+    {
+        var p = InsertProject("DA-W6B", "Dự án W6B");
+        InsertTask("TT-W6B1", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 31, 23, 59, 0, DateTimeKind.Utc));
+        InsertTask("TT-W6B2", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 31, 16, 59, 0, DateTimeKind.Utc));
+
+        var jan1 = Svc().GetKpis(
+            new DashboardFilter { Period = ReportPeriod.Ngay }, _manager, new DateOnly(2027, 1, 1));
+        Assert.Equal(1, jan1.CompletedCount);
+        var dec31 = Svc().GetKpis(
+            new DashboardFilter { Period = ReportPeriod.Ngay }, _manager, new DateOnly(2026, 12, 31));
+        Assert.Equal(1, dec31.CompletedCount);
+    }
+
+    [Fact]
+    public void Chart_Bd3_CompletedByWeek_VnBoundary_CrossesWeek()
+    {
+        // 23:59 UTC Chủ nhật 27/12/2026 = 06:59 VN Thứ hai 28/12 → sang tuần mới;
+        // 16:59 UTC Chủ nhật 27/12 = 23:59 VN Chủ nhật 27/12 → ở lại tuần cũ.
+        var p = InsertProject("DA-W6C", "Dự án W6C");
+        InsertTask("TT-W6C1", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 27, 23, 59, 0, DateTimeKind.Utc));
+        InsertTask("TT-W6C2", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 27, 16, 59, 0, DateTimeKind.Utc));
+
+        var data = Svc().GetDashboard(
+            new DashboardFilter { Period = ReportPeriod.TatCa }, _manager, new DateOnly(2027, 1, 1));
+        Assert.Equal(1, data.CompletedByWeek.Single(w => w.WeekStart == new DateOnly(2026, 12, 28)).Count);
+        Assert.Equal(1, data.CompletedByWeek.Single(w => w.WeekStart == new DateOnly(2026, 12, 21)).Count);
+    }
+
+    [Fact]
+    public void Overview_DoneThisWeek_VnBoundary()
+    {
+        var p = InsertProject("DA-W6D", "Dự án W6D");
+        InsertTask("TT-W6D1", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 27, 23, 59, 0, DateTimeKind.Utc));
+        InsertTask("TT-W6D2", p, Stage.KhaoSat, WorkTaskStatus.HoanThanh, Today.AddDays(-1),
+            completedAtUtc: new DateTime(2026, 12, 27, 16, 59, 0, DateTimeKind.Utc));
+
+        // Tuần bắt đầu Thứ hai 28/12/2026: chỉ việc xong 06:59 VN 28/12 mới tính.
+        var ov = Svc().GetProjectOverview(p, _manager, new DateOnly(2026, 12, 28));
+        Assert.Equal(1, ov.DoneThisWeek);
+    }
 }

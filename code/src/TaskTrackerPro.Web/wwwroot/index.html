@@ -48,7 +48,7 @@ button:disabled{opacity:.45}
 .bar-row{display:flex;align-items:flex-end;gap:8px;height:120px;padding-top:8px}
 .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
 .bar{width:100%;max-width:36px;background:var(--primary);border-radius:8px 8px 0 0;min-height:2px}
-.bar-lbl{font-size:13px;color:var(--sub);margin-top:4px}
+.col-label{font-size:13px;color:var(--sub);margin-top:4px}
 .bar-val{font-size:13px;font-weight:700}
 input[type=checkbox]{width:18px;height:18px}
 label.chk{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
@@ -126,7 +126,7 @@ async function load() {
            <div class="bar-row">${d.chart.map(c =>
              `<div class="bar-col"><div class="bar-val">${c.done}</div>
               <div class="bar" style="height:${Math.round(c.done / max * 80)}px"></div>
-              <div class="bar-lbl">${esc(c.date.slice(5))}</div></div>`).join("")}
+              <div class="col-label">${esc(c.date.slice(5))}</div></div>`).join("")}
            </div></div>`;
     } else if (currentTab === "detail") {
       if (!currentTaskId) { main.innerHTML = `<p class="muted">Chọn 1 việc ở tab Việc hôm nay.</p>`; return; }

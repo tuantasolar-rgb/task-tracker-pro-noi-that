@@ -2,8 +2,11 @@ namespace TaskTrackerPro.Core;
 
 /// <summary>
 /// R3 — Dữ liệu mẫu mới V2.1 (kế hoạch 110 §0-Q6): KH "Nguyễn Văn Mẫu", tổng
-/// 120.000.000đ, lịch thanh toán 40/40/20 (đọc từ <see cref="PaymentScheduleSettings"/> —
-/// không hard-code tỉ lệ). Mẫu cũ (2 dự án/12 việc/4 vật tư, không có tiền) chỉ giữ
+/// cộng 132.000.000đ (120M chưa VAT + VAT 10% theo dòng), lịch thanh toán 40/40/20
+/// (đọc từ <see cref="PaymentScheduleSettings"/> — không hard-code tỉ lệ).
+/// E-S17 (L-04): lịch seed tính từ tổng cộng <see cref="QuoteService.ComputeTotals"/>
+/// (52,8/52,8/26,4tr) — trước đây tính từ <see cref="QuoteTotal"/> (120M chưa VAT)
+/// nên HĐ tạo từ dữ liệu mẫu thu đủ 3 đợt vẫn thiếu 12.000.000đ so với tổng HĐ.
 /// làm hồ sơ, KHÔNG seed mặc định — đợt này cũng vậy: chỉ tạo khi gọi <see cref="Seed"/>,
 /// tối đa 1 đợt đang bật. Mọi dòng mẫu mang SampleBatchId (ràng buộc V1.1-R3), trừ
 /// Deals/Quotes (schema R1 không có cột SampleBatchId — liên kết qua Quote.ProjectId).
@@ -76,7 +79,13 @@ public sealed class SampleDataV21
             var dealId = InsertDeal(tx, CustomerName, "[MẪU V2.1] Căn hộ — Nguyễn Văn Mẫu", now);
             var quoteId = InsertQuote(tx, dealId, projectId, settings, admin, today, now);
             InsertQuoteItems(tx, quoteId, settings);
-            InsertInstallments(tx, quoteId, schedule, today);
+            // E-S17 (L-04): tiền đợt tính từ tổng cộng (ComputeTotals, gồm VAT theo
+            // dòng) — không dùng QuoteTotal (120M, chưa VAT). Đọc qua cùng connection
+            // nên thấy các dòng vừa chèn trong transaction này.
+            var quoteSvc = new QuoteService(_db);
+            var grandTotal = QuoteService.ComputeTotals(
+                quoteSvc.GetQuote(quoteId)!, quoteSvc.ListItems(quoteId)).GrandTotal;
+            InsertInstallments(tx, quoteId, schedule, today, grandTotal);
             InsertTasks(tx, batchId, projectId, admin, today, now);
 
             tx.Commit();
@@ -179,14 +188,17 @@ public sealed class SampleDataV21
         }
     }
 
+    /// <summary>Lịch thanh toán của báo giá mẫu: tiền từng đợt tính từ tổng cộng
+    /// <paramref name="grandTotal"/> (gồm VAT — E-S17 L-04), đợt cuối nhận phần dư
+    /// để Σ đợt đúng bằng tổng cộng.</summary>
     private void InsertInstallments(Microsoft.Data.Sqlite.SqliteTransaction tx, long quoteId,
-        List<PaymentInstallmentDraft> schedule, DateOnly quoteDate)
+        List<PaymentInstallmentDraft> schedule, DateOnly quoteDate, long grandTotal)
     {
         long paid = 0;
         for (var i = 0; i < schedule.Count; i++)
         {
             var last = i == schedule.Count - 1;
-            var amount = last ? QuoteTotal - paid : (long)Math.Round(QuoteTotal * schedule[i].Percent / 100.0);
+            var amount = last ? grandTotal - paid : (long)Math.Round(grandTotal * schedule[i].Percent / 100.0);
             paid += amount;
             using var cmd = _db.Conn.CreateCommand();
             cmd.Transaction = tx;

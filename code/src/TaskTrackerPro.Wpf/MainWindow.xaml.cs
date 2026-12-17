@@ -17,9 +17,12 @@ namespace TaskTrackerPro.Wpf;
 /// S3 là TaskDetailView + S5 là TaskFormView (R6); S15 là GanttView (R7);
 /// S9 là SlipsView + S10 là SlipFormView (R9);
 /// S7 là DashboardView + S4 là ProjectOverviewView (R11);
-/// các màn còn lại hiện PlaceholderView "R12–R17".
+/// S11/S12/S13/S14/S16/S17 nối thật ở R18 (Quotes/Contracts/Finance/Zalo +
+/// OpenQuote/OpenBom) — không còn PlaceholderView nào.
 /// R8 — chuông thông báo ở top bar (badge chưa đọc + panel 360px) + engine nhắc
-/// R1–R6 chạy khi app mở + tick mỗi phút (17:30 mở S16).
+/// R1–R6 chạy khi app mở + tick mỗi phút (17:30 mở S16, soạn sẵn mẫu 5).
+/// R18 — S11/S12/S13/S14/S16/S17 nối thật (Quotes/Contracts/Finance/Zalo +
+/// OpenQuote/OpenBom/ShowContract/ShowInventoryForMaterial).
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -41,6 +44,14 @@ public partial class MainWindow : Window
     private InventoryView? _inventoryView;
     private DashboardView? _dashboardView;
     private ProjectOverviewView? _projectOverviewView;
+    // R18: màn đợt 3–4 (lazy như các màn cũ; BomView/QuoteEditView mở theo
+    // từng báo giá nên dựng mới mỗi lần, như TaskDetailView/SlipFormView).
+    private QuoteListView? _quoteListView;
+    private QuoteEditView? _quoteEditView;
+    private BomView? _bomView;
+    private ContractsView? _contractsView;
+    private FinanceView? _financeView;
+    private ZaloView? _zaloView;
     private string _currentScreen = "";
     private bool _refreshingUserPicker;
     // R8 — chuông + panel + engine nhắc (timer tick mỗi phút để bắt đúng 17:30).
@@ -257,7 +268,10 @@ public partial class MainWindow : Window
 
     /// <summary>R8: engine nhắc chạy khi app mở + tick mỗi phút — tick 1 phút
     /// để bắt đúng phút 17:30 của R6 (timer 60 phút có thể trượt qua).
-    /// R6 kích hoạt thì mở S16 (Zalo Hub). Quét nền lỗi thì ghi log, không sập app.</summary>
+    /// R6 kích hoạt thì mở S16 (Zalo Hub) + soạn sẵn mẫu 5: view mới dựng đã tự
+    /// soạn trong ctor (R14), nhưng view đã mở sẵn từ trước 17:30 thì không chạy
+    /// lại ctor nên gọi thẳng OpenEndOfDayReport() ở đây; gọi 2 lần cũng vô hại
+    /// (chọn lại nhóm đầu + soạn lại mẫu 5).</summary>
     private void StartNotificationTimer()
     {
         _notifyEngine = new NotificationEngine(_db, new TaskService(_db), new NotificationService(_db));
@@ -273,7 +287,11 @@ public partial class MainWindow : Window
         {
             if (_notifyEngine is null) return;
             _notifyEngine.Run();
-            if (_notifyEngine.EveningReminderFired) Show(Navigation.Zalo);
+            if (_notifyEngine.EveningReminderFired)
+            {
+                Show(Navigation.Zalo);
+                _zaloView?.OpenEndOfDayReport();
+            }
             if (_notifyEngine.LastErrors.Count > 0)
             {
                 try
@@ -320,8 +338,96 @@ public partial class MainWindow : Window
             Navigation.Gantt => GanttScreen(),
             Navigation.Slips => SlipsScreen(),
             Navigation.Inventory => InventoryScreen(),
-            _ => new PlaceholderView(info.Title, info.Description, "R12–R17"),
+            Navigation.Quotes => QuotesScreen(),
+            Navigation.Contracts => ContractsScreen(),
+            Navigation.Finance => FinanceScreen(),
+            Navigation.Zalo => ZaloScreen(),
+            _ => TodayScreen(),
         };
+    }
+
+    /// <summary>R18: S11 Báo giá thật (QuoteListView) — thay PlaceholderView tạm.
+    /// D-S11: lazy + Refresh (Refresh đã public) nên mở lại S11 giữ nguyên bộ lọc;
+    /// danh sách vẫn tươi vì Refresh liệt kê lại — trạng thái đổi ở S12 (Gửi báo
+    /// giá) sẽ thấy ngay khi quay lại S11.</summary>
+    private QuoteListView QuotesScreen()
+    {
+        _quoteListView ??= new QuoteListView(_db, () => _tasks.CurrentUser, OpenQuote);
+        _quoteListView.Refresh();
+        return _quoteListView;
+    }
+
+    /// <summary>R18: S14 Hợp đồng thật (ContractsView) — thay PlaceholderView tạm.</summary>
+    private ContractsView ContractsScreen()
+    {
+        _contractsView ??= new ContractsView(_db, () => _tasks.CurrentUser, ShowInventoryForMaterial);
+        _contractsView.Refresh();
+        return _contractsView;
+    }
+
+    /// <summary>R18: S17 Tài chính thật (FinanceView) — thay PlaceholderView tạm.
+    /// Bấm dòng → S14, [Xem kho] → S8 qua callback Show.</summary>
+    private FinanceView FinanceScreen()
+    {
+        _financeView ??= new FinanceView(_db, () => _tasks.CurrentUser, Show, ShowContract);
+        _financeView.Refresh();
+        return _financeView;
+    }
+
+    /// <summary>R18: S16 Zalo Hub thật (ZaloView) — thay PlaceholderView tạm.
+    /// Không có Refresh public (view tự refresh sau thao tác của nó); ctor đã tự
+    /// soạn sẵn mẫu 5 khi có nhắc cuối ngày hôm nay (R14/R6).</summary>
+    private ZaloView ZaloScreen()
+    {
+        _zaloView ??= new ZaloView(_db, () => _tasks.CurrentUser);
+        return _zaloView;
+    }
+
+    /// <summary>R18: mở S12 soạn báo giá của 1 báo giá (từ S11 "Mở báo giá") —
+    /// dựng mới mỗi lần như OpenTask. [Tạo hợp đồng] trong S12 gọi lại
+    /// ShowContract để mở S14 của HĐ vừa tạo.</summary>
+    public void OpenQuote(long quoteId)
+    {
+        _currentScreen = "";
+        ScreenTitle.Text = "Soạn báo giá";
+        ScreenDescription.Text = "Soạn 1 báo giá — VAT theo dòng, lịch thanh toán N đợt.";
+        Title = "Task Tracker Pro — Soạn báo giá";
+        foreach (var (_, button) in _navButtons)
+            button.Background = System.Windows.Media.Brushes.Transparent;
+        _quoteEditView = new QuoteEditView(_db, () => _tasks.CurrentUser, quoteId, ShowContract, OpenBom,
+            ShowProject, () => Show(Navigation.Inventory));
+        ContentHost.Content = _quoteEditView;
+    }
+
+    /// <summary>R18: mở S13 BOM của 1 báo giá — dựng mới mỗi lần như OpenTask.
+    /// Nút "Xem giữ chỗ" từng mã mở S8 đã lọc mã đó (ShowInventoryForMaterial).</summary>
+    public void OpenBom(long quoteId)
+    {
+        _currentScreen = "";
+        ScreenTitle.Text = "Định mức vật tư (BOM)";
+        ScreenDescription.Text = "Định mức vật tư của báo giá — nhu cầu mua theo tồn khả dụng.";
+        Title = "Task Tracker Pro — Định mức vật tư (BOM)";
+        foreach (var (_, button) in _navButtons)
+            button.Background = System.Windows.Media.Brushes.Transparent;
+        _bomView = new BomView(_db, () => _tasks.CurrentUser, quoteId, ShowInventoryForMaterial,
+            (id, qty) => OpenSlipForm(id, qty, SlipType.Xuat));
+        ContentHost.Content = _bomView;
+    }
+
+    /// <summary>R18: mở S14 đúng 1 hợp đồng (từ S12 [Tạo hợp đồng] hoặc S17 bấm
+    /// dòng) — ContractsView.ShowContract chọn HĐ đó trong danh sách.</summary>
+    public void ShowContract(long contractId)
+    {
+        Show(Navigation.Contracts);
+        _contractsView?.ShowContract(contractId);
+    }
+
+    /// <summary>R18: mở S8 đã lọc mã vật tư (từ S13 "Xem giữ chỗ") — đặt ô tìm
+    /// kiếm theo mã + chọn dòng để mở tab "Giữ chỗ".</summary>
+    public void ShowInventoryForMaterial(long materialId)
+    {
+        Show(Navigation.Inventory);
+        _inventoryView?.SelectMaterial(materialId);
     }
 
     /// <summary>R11: S7 Dashboard thật (DashboardView) — thay PlaceholderView tạm.</summary>
@@ -395,8 +501,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>R9: mở form S10 (Tạo phiếu kho). Lưu xong quay về S9; Hủy quay về S9.
-    /// R10: prefill từ khối PO ở S8 (vật tư + số còn thiếu đã điền sẵn).</summary>
-    public void OpenSlipForm(long? prefillMaterialId = null, double? prefillQty = null)
+    /// R10: prefill từ khối PO ở S8 (vật tư + số còn thiếu đã điền sẵn).
+    /// Việc 129 vòng nối dây (S13): prefillType mặc định Nhập (không đổi đường PO);
+    /// mở từ nút "Tạo phiếu XK" ở S13 thì truyền Xuat để form mở sẵn loại Xuất kho.</summary>
+    public void OpenSlipForm(long? prefillMaterialId = null, double? prefillQty = null,
+        SlipType prefillType = SlipType.Nhap)
     {
         _currentScreen = "";
         ScreenTitle.Text = "Tạo phiếu kho";
@@ -406,7 +515,7 @@ public partial class MainWindow : Window
             button.Background = System.Windows.Media.Brushes.Transparent;
         _slipFormView = new SlipFormView(_db, () => _tasks.CurrentUser,
             () => Show(Navigation.Slips), () => Show(Navigation.Slips),
-            prefillMaterialId, prefillQty);
+            prefillMaterialId, prefillQty, prefillType);
         ContentHost.Content = _slipFormView;
     }
 
@@ -490,6 +599,13 @@ public partial class MainWindow : Window
         _inventoryView = null;
         _dashboardView = null;
         _projectOverviewView = null;
+        // R18: bỏ cache màn đợt 3–4 (chúng giữ AppDb cũ).
+        _quoteListView = null;
+        _quoteEditView = null;
+        _bomView = null;
+        _contractsView = null;
+        _financeView = null;
+        _zaloView = null;
         if (_notifyOverlay is not null) _notifyOverlay.Visibility = Visibility.Collapsed;
         RefreshUserPicker();
         RefreshNavVisibility();

@@ -132,7 +132,7 @@ public sealed class NotificationService
         return cmd.ExecuteNonQuery();
     }
 
-    /// <summary>Đã có thông báo cùng loại + cùng mã liên quan trong ngày hôm nay (UTC)
+    /// <summary>Đã có thông báo cùng loại + cùng mã liên quan trong ngày hôm nay (giờ VN)
     /// chưa — chống trùng 1 lần/ngày của engine nhắc.
     /// Lưu ý: kiểm tra theo Kind + RelatedId, KHÔNG theo tài khoản — engine R1
     /// (nhắc cả người được giao + Quản lý) phải gọi 1 lần trước khi tạo cho cả
@@ -142,7 +142,7 @@ public sealed class NotificationService
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = """
             SELECT COUNT(*) FROM Notifications
-            WHERE Kind = $k AND date(CreatedAtUtc) = date('now')
+            WHERE Kind = $k AND date(CreatedAtUtc, '+7 hours') = date('now', '+7 hours')
               AND (RelatedId = $r OR (RelatedId IS NULL AND $r IS NULL));
             """;
         cmd.Parameters.AddWithValue("$k", (int)kind);

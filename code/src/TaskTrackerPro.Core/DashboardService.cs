@@ -139,8 +139,8 @@ public sealed class DashboardService
             CompletedCount = tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh
                 && t.CompletedAtUtc.HasValue
                 && (range is null
-                    || (DateOnly.FromDateTime(t.CompletedAtUtc.Value) >= range.Value.From
-                        && DateOnly.FromDateTime(t.CompletedAtUtc.Value) <= range.Value.To))),
+                    || (LocalDate.Today(t.CompletedAtUtc.Value) >= range.Value.From
+                        && LocalDate.Today(t.CompletedAtUtc.Value) <= range.Value.To))),
             // KPI kho KHÔNG chịu lọc — luôn toàn xưởng (quyết việc 103 (10)).
             StockValue = _stock.TotalStockValue(),
             CanSeeStockValue = _stock.CanSeeStockValue(viewer),
@@ -191,7 +191,7 @@ public sealed class DashboardService
         // 8 tuần gần nhất). Số tuần = (số ngày trong khoảng)/7 + 1.
         var completedByWeek = tasks
             .Where(t => t.Status == WorkTaskStatus.HoanThanh && t.CompletedAtUtc.HasValue)
-            .Select(t => DateOnly.FromDateTime(t.CompletedAtUtc!.Value))
+            .Select(t => LocalDate.Today(t.CompletedAtUtc!.Value))
             .Where(d => d >= range.From && d <= range.To)
             .GroupBy(WeekStart)
             .ToDictionary(g => g.Key, g => g.Count());
@@ -292,8 +292,8 @@ public sealed class DashboardService
         var weekTasks = tasks.Count(t => t.DueDate >= weekStart && t.DueDate <= weekEnd);
         var doneThisWeek = tasks.Count(t => t.Status == WorkTaskStatus.HoanThanh
             && t.CompletedAtUtc.HasValue
-            && DateOnly.FromDateTime(t.CompletedAtUtc.Value) >= weekStart
-            && DateOnly.FromDateTime(t.CompletedAtUtc.Value) <= weekEnd);
+            && LocalDate.Today(t.CompletedAtUtc.Value) >= weekStart
+            && LocalDate.Today(t.CompletedAtUtc.Value) <= weekEnd);
 
         return new ProjectOverview
         {

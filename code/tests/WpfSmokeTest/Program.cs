@@ -153,6 +153,13 @@ internal static class Program
         R9UiChecks.RunR9Checks(window, runner, db);
         R10UiChecks.RunR10Checks(window, runner, db);
         R11UiChecks.RunR11Checks(window, runner, db);
+        R13UiChecks.RunR13Checks(window, runner, db);
+        R14UiChecks.RunR14Checks(window, runner, db);
+        R16UiChecks.RunR16Checks(window, runner, db);
+        R17UiChecks.RunR17Checks(window, runner, db);
+        R12UiChecks.RunR12Checks(window, runner, db);
+        R18UiChecks.RunR18Checks(window, runner, db);
+        R15UiChecks.RunR15Checks(runner, tempDir);
         UiChecks.RunMigratedDbCheck(window, runner, tempDir);
     }
 }

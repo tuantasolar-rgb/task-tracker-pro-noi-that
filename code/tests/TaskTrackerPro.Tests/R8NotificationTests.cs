@@ -203,6 +203,32 @@ public sealed class R8NotificationTests : IDisposable
         Assert.False(svc.HasToday(NotificationKind.Overdue, null));
     }
 
+    // W6 (việc 130, bổ sung (b)): HasToday chống trùng theo ngày VIỆT NAM.
+    // 17:00 UTC hôm qua = 00:00 VN hôm nay → đã có trong ngày VN hôm nay;
+    // 16:59 UTC hôm qua = 23:59 VN hôm qua → không còn trong ngày VN hôm nay.
+    // Code cũ date(CreatedAtUtc) = date('now') (UTC) xếp cả 2 vào hôm qua.
+    private void SetNotificationCreatedAtUtc(long notificationId, DateTime createdAtUtc)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "UPDATE Notifications SET CreatedAtUtc = $d WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$d", createdAtUtc.ToString("o"));
+        cmd.Parameters.AddWithValue("$id", notificationId);
+        cmd.ExecuteNonQuery();
+    }
+
+    [Fact]
+    public void HasToday_VnBoundary_1700UtcYesterday_IsToday()
+    {
+        var svc = Svc();
+        var vnTodayStartUtc = DateTime.UtcNow.Date.AddDays(-1).AddHours(17);
+        var first = svc.Create(NotificationKind.Overdue, "Nhắc VN hôm nay", "", 71, _manager.Id);
+        SetNotificationCreatedAtUtc(first.Id, vnTodayStartUtc);
+        Assert.True(svc.HasToday(NotificationKind.Overdue, 71));
+        var second = svc.Create(NotificationKind.Overdue, "Nhắc VN hôm qua", "", 72, _manager.Id);
+        SetNotificationCreatedAtUtc(second.Id, vnTodayStartUtc.AddMinutes(-1));
+        Assert.False(svc.HasToday(NotificationKind.Overdue, 72));
+    }
+
     [Fact]
     public void ListReminderLog_ReturnsRecent_ForS7()
     {

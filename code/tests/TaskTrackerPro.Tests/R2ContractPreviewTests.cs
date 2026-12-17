@@ -40,7 +40,7 @@ public sealed class R2ContractPreviewTests
     public void NumberWords_MillionWithThousands()
     {
         Assert.Equal(
-            "Một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy đồng chẵn",
+            "Một triệu hai trăm ba mươi tư nghìn năm trăm sáu mươi bảy đồng chẵn",
             NumberToVietnameseWords.Convert(1_234_567));
     }
 

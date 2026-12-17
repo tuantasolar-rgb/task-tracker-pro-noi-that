@@ -70,6 +70,15 @@
     <Compile Include="Views\TaskListView.cs" />
     <Compile Include="Views\KanbanView.cs" />
     <Compile Include="Views\GanttView.cs" />
+    <Compile Include="Views\QuoteEditView.cs" />
+    <Compile Include="Views\QuoteListView.cs" />
+    <Compile Include="Views\ContractsView.cs" />
+    <Compile Include="Views\FinanceView.cs" />
+    <Compile Include="Views\BomView.cs" />
+    <Compile Include="Views\ZaloView.cs" />
+    <!-- STD-N10 (việc 128, vòng N10+L08): helper bọc service-call cho tầng view. -->
+    <Compile Include="Views\ViewServiceCall.cs" />
+    <Compile Include="Views\ViewExtensions.cs" />
     <Compile Include="App.xaml.cs">
       <DependentUpon>App.xaml</DependentUpon>
     </Compile>

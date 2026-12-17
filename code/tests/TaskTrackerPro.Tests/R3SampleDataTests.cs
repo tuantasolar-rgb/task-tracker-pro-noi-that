@@ -77,7 +77,9 @@ public sealed class R3SampleDataTests : IDisposable
         var rows = new List<(double Percent, long Amount)>();
         while (r.Read()) rows.Add((r.GetDouble(0), r.GetInt64(1)));
         Assert.Equal(new[] { 40.0, 40.0, 20.0 }, rows.Select(x => x.Percent).ToArray());
-        Assert.Equal(new[] { 48_000_000L, 48_000_000L, 24_000_000L }, rows.Select(x => x.Amount).ToArray());
+        // E-S17 (L-04): lịch seed tính từ tổng cộng 132M (gồm VAT 10%), không phải
+        // 120M chưa VAT như trước (48/48/24tr — HĐ mẫu thu đủ vẫn thiếu 12M).
+        Assert.Equal(new[] { 52_800_000L, 52_800_000L, 26_400_000L }, rows.Select(x => x.Amount).ToArray());
     }
 
     [Fact]

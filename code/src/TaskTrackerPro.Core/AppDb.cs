@@ -71,6 +71,19 @@ public sealed class AppDb : IDisposable
         // MigrateLegacy chỉ chạy cho DB 2.1.0 nên không chạm được DB v3; EnsureColumn có
         // guard nên chạy lại không lỗi). DB mới đã có 2 cột này trong CREATE TABLE.
         EnsureR9Columns();
+        // R13: cờ "Hiện khi xuất PDF" của nhóm hạng mục (§C-S12). Chạy LUÔN như
+        // EnsureR9Columns (DB v3 đã tạo trước R13 thiếu cột → tự thêm, mặc định 1).
+        EnsureR13Columns();
+        // Việc 128 (STD-N8): cột Slug ổn định cho ReminderTemplates (DB đã có thiếu
+        // cột → tự thêm, mặc định '' — seed dưới đây backfill Slug theo tên).
+        EnsureViec128Columns();
+        // Việc 130, W5 (SPEC-G8): phiếu ngược nối về phiếu gốc (DB đã có thiếu
+        // cột → tự thêm, mặc định NULL — phiếu ngược cũ không nối được, không backfill).
+        EnsureViec130W5Columns();
+        // Việc 130, W4 (SuggestedPrice): đơn giá đề xuất của vật tư (DB đã có thiếu
+        // cột → tự thêm, mặc định NULL = chưa nhập — không backfill từ AvgCost,
+        // vì SuggestedPrice chỉ là gợi ý do người dùng nhập, không suy ra từ giá vốn).
+        EnsureSuggestedPriceColumn();
         // Roles phải có TRƯỚC MigrateLegacy: BackfillUsersRoleId gán Users.RoleId = Role,
         // FK Users.RoleId → Roles(Id) sẽ chết nếu bảng Roles còn trống.
         SeedRoles();
@@ -79,6 +92,14 @@ public sealed class AppDb : IDisposable
             MigrateLegacy();
         }
 
+        // Việc 127 (STD-C4 + SPEC-N1): backfill 1 lần, có cờ setting — DB đã backfill
+        // rồi thì bỏ qua (không chạy lại mỗi lần mở app). Chạy sau MigrateLegacy để
+        // DB cũ 2.1.0 đã có đúng hình bảng trước khi backfill chạm vào.
+        EnsureViec127Backfills();
+        // Việc 128 (bổ sung (a)): sửa lại các dòng Milestone đã ghi sai bởi
+        // BackfillContractInstallments cũ ('Đợt {Order}' 0-based) — chạy sau
+        // MigrateLegacy để DB cũ mở lần đầu cũng được sửa ngay trong lượt mở đó.
+        EnsureViec128MilestoneBackfill();
         CreateDeferredIndexes();
         SeedDefaults();
         if (version < SchemaVersion)
@@ -195,6 +216,7 @@ public sealed class AppDb : IDisposable
                             OpeningStock REAL NOT NULL DEFAULT 0,
                             WarnLevel REAL NOT NULL DEFAULT 0, CriticalLevel REAL NOT NULL DEFAULT 0,
                             AvgCost REAL NOT NULL DEFAULT 0,
+                            SuggestedPrice INTEGER,
                             CreatedAtUtc TEXT NOT NULL);
                         CREATE TABLE IF NOT EXISTS StockSlips (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -207,6 +229,7 @@ public sealed class AppDb : IDisposable
                             CompletedAtUtc TEXT, CompletedById INTEGER REFERENCES Users(Id),
                             Note TEXT NOT NULL DEFAULT '',
                             QuoteId INTEGER REFERENCES Quotes(Id),
+                            ReversesSlipId INTEGER REFERENCES StockSlips(Id),
                             CreatedById INTEGER NOT NULL REFERENCES Users(Id), CreatedAtUtc TEXT NOT NULL,
                             PoCode TEXT, QuoteCode TEXT);
                         CREATE INDEX IF NOT EXISTS IX_StockSlips_Material ON StockSlips(MaterialId);
@@ -242,7 +265,8 @@ public sealed class AppDb : IDisposable
                         CREATE TABLE IF NOT EXISTS QuoteGroups (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
                             QuoteId INTEGER NOT NULL REFERENCES Quotes(Id),
-                            Name TEXT NOT NULL, Step INTEGER NOT NULL DEFAULT 3, [Order] INTEGER NOT NULL DEFAULT 0);
+                            Name TEXT NOT NULL, Step INTEGER NOT NULL DEFAULT 3, [Order] INTEGER NOT NULL DEFAULT 0,
+                            ShowInPdf INTEGER NOT NULL DEFAULT 1);
                         CREATE INDEX IF NOT EXISTS IX_QuoteGroups_Quote ON QuoteGroups(QuoteId);
                         CREATE TABLE IF NOT EXISTS QuoteItems (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -338,6 +362,7 @@ public sealed class AppDb : IDisposable
                         CREATE TABLE IF NOT EXISTS ReminderTemplates (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
                             Name TEXT NOT NULL, Text TEXT NOT NULL,
+                            Slug TEXT NOT NULL DEFAULT '',
                             IsDefault INTEGER NOT NULL DEFAULT 0, CreatedAtUtc TEXT NOT NULL);
                         CREATE TABLE IF NOT EXISTS ReminderLog (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -358,14 +383,33 @@ public sealed class AppDb : IDisposable
                             CreatedAtUtc TEXT NOT NULL);
                         CREATE INDEX IF NOT EXISTS IX_Reservations_Material ON Reservations(MaterialId);
                         CREATE INDEX IF NOT EXISTS IX_Reservations_Source ON Reservations(SourceType, SourceId);
+                        -- Việc 128 (Q-01): phần giữ chỗ 1 phiếu xuất đã giảm lúc Hoàn thành,
+                        -- ghi lại để Cancel hủy phiếu xuất cộng lại đúng nguồn/số đó.
+                        -- Không suy ngược được từ phiếu ngược (giảm FIFO toàn cục theo mã).
+                        CREATE TABLE IF NOT EXISTS ReservationReductions (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            SlipId INTEGER NOT NULL REFERENCES StockSlips(Id),
+                            SourceType INTEGER NOT NULL, SourceId INTEGER NOT NULL,
+                            MaterialId INTEGER NOT NULL REFERENCES Materials(Id),
+                            Qty REAL NOT NULL);
+                        CREATE INDEX IF NOT EXISTS IX_ReservationReductions_Slip ON ReservationReductions(SlipId);
                         CREATE TABLE IF NOT EXISTS ChangeOrders (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
                             ContractId INTEGER NOT NULL REFERENCES Contracts(Id),
                             Code TEXT NOT NULL UNIQUE, Title TEXT NOT NULL,
                             Amount INTEGER NOT NULL DEFAULT 0, VatRate REAL NOT NULL DEFAULT 10,
                             Status INTEGER NOT NULL DEFAULT 0, RejectReason TEXT NOT NULL DEFAULT '',
+                            Reason TEXT NOT NULL DEFAULT '',
                             CreatedAtUtc TEXT NOT NULL, ApprovedAtUtc TEXT);
                         CREATE INDEX IF NOT EXISTS IX_ChangeOrders_Contract ON ChangeOrders(ContractId);
+                        -- Việc 127 (SPEC-N1): hạng mục dòng của phụ lục (như QuoteItem).
+                        CREATE TABLE IF NOT EXISTS ChangeOrderLines (
+                            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            ChangeOrderId INTEGER NOT NULL REFERENCES ChangeOrders(Id),
+                            Description TEXT NOT NULL, Quantity REAL NOT NULL DEFAULT 1,
+                            Unit TEXT NOT NULL DEFAULT '', UnitPrice INTEGER NOT NULL DEFAULT 0,
+                            VatRate REAL NOT NULL DEFAULT 10, [Order] INTEGER NOT NULL DEFAULT 0);
+                        CREATE INDEX IF NOT EXISTS IX_ChangeOrderLines_ChangeOrder ON ChangeOrderLines(ChangeOrderId);
                         CREATE TABLE IF NOT EXISTS Suppliers (
                             Id INTEGER PRIMARY KEY AUTOINCREMENT,
                             Name TEXT NOT NULL UNIQUE, Phone TEXT NOT NULL DEFAULT '',
@@ -476,6 +520,117 @@ public sealed class AppDb : IDisposable
         }
     }
 
+    /// <summary>R13: thêm cờ "Hiện khi xuất PDF" cho nhóm hạng mục đã có
+    /// (xem EnsureSchema). Idempotent: cột đã có thì bỏ qua.</summary>
+    private void EnsureR13Columns()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "QuoteGroups", "ShowInPdf", "INTEGER NOT NULL DEFAULT 1");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>Việc 128 (STD-N8): thêm cột Slug cho ReminderTemplates ở DB đã có
+    /// (xem EnsureSchema). Idempotent: cột đã có thì bỏ qua.</summary>
+    private void EnsureViec128Columns()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "ReminderTemplates", "Slug", "TEXT NOT NULL DEFAULT ''");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>Việc 130, W5 (SPEC-G8): thêm cột nối phiếu ngược về phiếu gốc cho
+    /// DB đã có (xem EnsureSchema). Idempotent: cột đã có thì bỏ qua.
+    /// Không bump SchemaVersion (theo mẫu EnsureColumn: R9/R13/việc 128 đều không bump).</summary>
+    private void EnsureViec130W5Columns()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "StockSlips", "ReversesSlipId", "INTEGER REFERENCES StockSlips(Id)");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>Việc 130, W4 (SuggestedPrice): thêm cột đơn giá đề xuất cho vật tư
+    /// ở DB đã có (xem EnsureSchema). Idempotent: cột đã có thì bỏ qua.
+    /// Không bump SchemaVersion (theo mẫu EnsureColumn: R9/R13/việc 128/W5 đều không bump).
+    /// Không backfill: NULL = chưa nhập; giá đề xuất do người dùng nhập, không suy ra từ AvgCost.</summary>
+    private void EnsureSuggestedPriceColumn()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "Materials", "SuggestedPrice", "INTEGER");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+    }
+
+    /// <summary>Việc 127: cột lý do phát sinh của phụ lục (SPEC-N1) cho DB đã có +
+    /// backfill 1 lần (STD-C4: HĐ kẹt ở Đã ký; SPEC-N1: phụ lục cũ → 1 dòng).
+    /// Cờ setting "Viec127.BackfillDone" = 1 thì bỏ qua — không chạy lại mỗi lần mở app.
+    /// Hai backfill đều idempotent nên cờ chỉ là để khỏi chạy lại, không phải để đúng.</summary>
+    private void EnsureViec127Backfills()
+    {
+        using var tx = _conn.BeginTransaction();
+        try
+        {
+            EnsureColumn(tx, "ChangeOrders", "Reason", "TEXT NOT NULL DEFAULT ''");
+            tx.Commit();
+        }
+        catch
+        {
+            tx.Rollback();
+            throw;
+        }
+
+        if (GetSetting("Viec127.BackfillDone", "") == "1") return;
+        ContractService.BackfillStuckSignedContracts(this);
+        ChangeOrderService.BackfillLegacyLines(this);
+        SetSetting("Viec127.BackfillDone", "1");
+    }
+
+    /// <summary>Việc 128 (bổ sung (a)): sửa lại các dòng Milestone đã ghi sai bởi
+    /// BackfillContractInstallments cũ — đợt giữa mang 'Đợt {Order}' thô 0-based
+    /// (VD Order 1 → 'Đợt 1') thành 'Đợt {Order + 1}' (VD 'Đợt 2').
+    /// Chỉ chạm dòng Milestone đúng bằng 'Đợt {Order}' cũ — dòng 'Đợt N' khác
+    /// (người dùng gõ tay, N không khớp Order lẫn Order+1 — VD 'Đợt 5' ở Order 1)
+    /// giữ nguyên, không đoán ý người dùng. Cờ setting "Viec128.MilestoneBackfillDone"
+    /// = 1 thì bỏ qua — không chạy lại mỗi lần mở app.</summary>
+    private void EnsureViec128MilestoneBackfill()
+    {
+        if (GetSetting("Viec128.MilestoneBackfillDone", "") == "1") return;
+        using var upd = _conn.CreateCommand();
+        upd.CommandText = "UPDATE PaymentInstallments SET Milestone = 'Đợt ' || ([Order] + 1) WHERE Milestone = 'Đợt ' || [Order];";
+        upd.ExecuteNonQuery();
+        SetSetting("Viec128.MilestoneBackfillDone", "1");
+    }
+
     private bool ColumnExists(SqliteTransaction? tx, string table, string column)
     {
         using var info = _conn.CreateCommand();
@@ -537,7 +692,9 @@ public sealed class AppDb : IDisposable
 
     /// <summary>Đợt hợp đồng cũ: Percent = Amount / TotalValue × 100 (làm tròn 2 chữ số);
     /// Milestone: đợt 1 "Tạm ứng", đợt cuối "Nghiệm thu", 1 đợt duy nhất → "Nghiệm thu",
-    /// đợt giữa (không có trong dữ liệu cũ) → "Đợt {Order}". Chỉ chạm đợt Milestone = ''.</summary>
+    /// đợt giữa → "Đợt {Order + 1}" (số thứ tự đếm từ 1 — Order lưu 0-based, khớp
+    /// mọi chỗ hiển thị khác; việc 128 sửa từ "Đợt {Order}" thô 0-based).
+    /// Chỉ chạm đợt Milestone = ''.</summary>
     private void BackfillContractInstallments(SqliteTransaction tx)
     {
         var contractIds = new List<long>();
@@ -579,7 +736,7 @@ public sealed class AppDb : IDisposable
                 var milestone = rows.Count == 1 ? "Nghiệm thu"
                     : i == 0 ? "Tạm ứng"
                     : i == rows.Count - 1 ? "Nghiệm thu"
-                    : $"Đợt {rows[i].Order}";
+                    : $"Đợt {rows[i].Order + 1}";
                 using var upd = _conn.CreateCommand();
                 upd.Transaction = tx;
                 upd.CommandText = "UPDATE PaymentInstallments SET Percent = $p, Milestone = $m WHERE Id = $id;";
@@ -834,39 +991,62 @@ public sealed class AppDb : IDisposable
         }
     }
 
-    /// <summary>Seed/cập nhật 5 mẫu nhắc mới (Q-Z5): mẫu chưa có thì chèn; mẫu đã có mà
-    /// Text còn đúng 1 trong 3 chữ mặc định cũ (V2-14) thì cập nhật sang chữ mới;
-    /// mẫu người dùng đã sửa tay / tự thêm thì giữ nguyên, không ghi đè.</summary>
+    /// <summary>Seed/cập nhật 5 mẫu nhắc mới (Q-Z5): mẫu chưa có thì chèn (kèm Slug);
+    /// mẫu đã có mà Text còn đúng 1 trong 5 chữ mặc định cũ (3 chữ V2-14 + mẫu 4/5 cũ,
+    /// việc 130) thì cập nhật sang chữ mới; mẫu đã có mà Slug còn trống (DB cũ) thì backfill Slug theo
+    /// tên — nhận diện bằng tên CHỈ ở bước seed này; mẫu người dùng đã sửa tay /
+    /// tự thêm thì giữ nguyên Text, không ghi đè.</summary>
     private void SeedReminderTemplates()
     {
         var now = DateTime.UtcNow.ToString("o");
-        foreach (var (name, text) in ZaloDefaults.Templates)
+        foreach (var (name, text, slug) in ZaloDefaults.Templates)
         {
             string? current;
+            string currentSlug;
             using (var get = _conn.CreateCommand())
             {
-                get.CommandText = "SELECT Text FROM ReminderTemplates WHERE Name = $n;";
+                get.CommandText = "SELECT Text, Slug FROM ReminderTemplates WHERE Name = $n;";
                 get.Parameters.AddWithValue("$n", name);
-                current = get.ExecuteScalar() as string;
+                using var r = get.ExecuteReader();
+                if (!r.Read())
+                {
+                    current = null;
+                    currentSlug = "";
+                }
+                else
+                {
+                    current = r.GetString(0);
+                    currentSlug = r.GetString(1);
+                }
             }
 
             if (current is null)
             {
                 using var ins = _conn.CreateCommand();
                 ins.CommandText = """
-                    INSERT INTO ReminderTemplates (Name, Text, IsDefault, CreatedAtUtc)
-                    VALUES ($n, $t, 1, $now);
+                    INSERT INTO ReminderTemplates (Name, Text, Slug, IsDefault, CreatedAtUtc)
+                    VALUES ($n, $t, $s, 1, $now);
                     """;
                 ins.Parameters.AddWithValue("$n", name);
                 ins.Parameters.AddWithValue("$t", text);
+                ins.Parameters.AddWithValue("$s", slug);
                 ins.Parameters.AddWithValue("$now", now);
                 ins.ExecuteNonQuery();
             }
             else if (ZaloDefaults.OldDefaultTexts.Contains(current))
             {
                 using var upd = _conn.CreateCommand();
-                upd.CommandText = "UPDATE ReminderTemplates SET Text = $t WHERE Name = $n;";
+                upd.CommandText = "UPDATE ReminderTemplates SET Text = $t, Slug = $s WHERE Name = $n;";
                 upd.Parameters.AddWithValue("$t", text);
+                upd.Parameters.AddWithValue("$s", slug);
+                upd.Parameters.AddWithValue("$n", name);
+                upd.ExecuteNonQuery();
+            }
+            else if (currentSlug == "")
+            {
+                using var upd = _conn.CreateCommand();
+                upd.CommandText = "UPDATE ReminderTemplates SET Slug = $s WHERE Name = $n;";
+                upd.Parameters.AddWithValue("$s", slug);
                 upd.Parameters.AddWithValue("$n", name);
                 upd.ExecuteNonQuery();
             }

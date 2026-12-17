@@ -97,7 +97,7 @@ public sealed class StockService
     };
 
     private const string MaterialCols =
-        "Id, Code, Name, Unit, [Group], OpeningStock, WarnLevel, CriticalLevel, AvgCost, CreatedAtUtc";
+        "Id, Code, Name, Unit, [Group], OpeningStock, WarnLevel, CriticalLevel, AvgCost, SuggestedPrice, CreatedAtUtc";
 
     private static Material ReadMaterial(SqliteDataReader r) => new()
     {
@@ -110,7 +110,8 @@ public sealed class StockService
         WarnLevel = r.GetDouble(6),
         CriticalLevel = r.GetDouble(7),
         AvgCost = r.GetDouble(8),
-        CreatedAtUtc = DateTime.Parse(r.GetString(9)),
+        SuggestedPrice = r.IsDBNull(9) ? null : r.GetInt64(9),
+        CreatedAtUtc = DateTime.Parse(r.GetString(10)),
     };
 
     public Material? GetMaterial(long id)
@@ -498,6 +499,13 @@ public sealed class StockService
             if (slip.Type == SlipType.Xuat && slip.Quantity > stockBefore)
                 throw new RuleException($"Tồn chỉ còn {FormatQty(stockBefore)} {m.Unit}, không xuất được {FormatQty(slip.Quantity)}.");
             ApplyCompletion(tx, slip, actor, stockBefore, m.AvgCost);
+            // R12 (§D3.3) — ĐIỂM GỌI DUY NHẤT: phiếu xuất Hoàn thành → giảm giữ chỗ
+            // theo số lượng xuất của mã đó (FIFO, hết thì xóa dòng). Phiếu nhập không đụng
+            // giữ chỗ; hủy phiếu Hoàn thành đi qua Cancel/phiếu ngược, không qua đây.
+            // Việc 128 (Q-01): truyền slip.Id để ghi lại phần đã giảm vào
+            // ReservationReductions (Cancel cộng lại đúng bản ghi này).
+            if (slip.Type == SlipType.Xuat)
+                new ReservationService(_db).ReduceForCompletedSlip(tx, slip.Id, slip.MaterialId, slip.Quantity);
             tx.Commit();
             return Get(slipId)!;
         }
@@ -601,8 +609,8 @@ public sealed class StockService
                 ins.Transaction = tx;
                 ins.CommandText = """
                     INSERT INTO StockSlips (Code, Type, MaterialId, Quantity, SlipDate, TaskId, ReceiverId,
-                        Supplier, UnitPrice, Status, UnitCost, Note, CreatedById, CreatedAtUtc, QuoteId)
-                    VALUES ($c, $t, $m, $q, $d, NULL, NULL, $sup, $price, 1, NULL, $n, $by, $at, NULL);
+                        Supplier, UnitPrice, Status, UnitCost, Note, CreatedById, CreatedAtUtc, QuoteId, ReversesSlipId)
+                    VALUES ($c, $t, $m, $q, $d, NULL, NULL, $sup, $price, 1, NULL, $n, $by, $at, NULL, $rev);
                     SELECT last_insert_rowid();
                     """;
                 ins.Parameters.AddWithValue("$c", reverse.Code);
@@ -615,12 +623,23 @@ public sealed class StockService
                 ins.Parameters.AddWithValue("$n", reverse.Note);
                 ins.Parameters.AddWithValue("$by", actor.Id);
                 ins.Parameters.AddWithValue("$at", DateTime.UtcNow.ToString("o"));
+                ins.Parameters.AddWithValue("$rev", slip.Id);
                 reverse.Id = (long)ins.ExecuteScalar()!;
             }
 
             // Phiếu ngược Hoàn thành ngay: ghi tồn + snapshot/AvgCost như Complete —
             // KHÔNG chặn xuất quá tồn (quyết việc 103 (11)).
             ApplyCompletion(tx, reverse, actor, stockBefore, m.AvgCost);
+            // Việc 128 (Q-01): hủy phiếu xuất Hoàn thành → khôi phục đúng phần giữ chỗ
+            // phiếu gốc đã giảm (ghi lại lúc Complete). Phiếu nhập không đụng giữ chỗ
+            // nên không khôi phục; hủy phiếu Lưu tạm đã return ở trên nên không tới đây.
+            // Việc 130, W5 (SPEC-G8): phiếu ngược nối về phiếu gốc bằng ReversesSlipId
+            // để FinanceService trừ lại giá vốn (phiếu ngược vẫn TaskId NULL — khi
+            // hiển thị vẫn "không gắn việc"). Phiếu ngược tạo TRƯỚC vòng này có
+            // ReversesSlipId NULL nên không được trừ (không backfill — như giới hạn
+            // việc 128: phiếu hoàn thành trước vòng đó bị hủy không khôi phục giữ chỗ).
+            if (slip.Type == SlipType.Xuat)
+                new ReservationService(_db).RestoreForCancelledSlip(tx, slip.Id);
             tx.Commit();
             return Get(reverse.Id)!;
         }

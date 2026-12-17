@@ -46,9 +46,11 @@ public sealed class SlipFormView : UserControl
     private List<User> _users = new();
 
     /// <summary>R10 — prefill từ khối PO ở S8: mở S10 đã chọn sẵn vật tư + số lượng
-    /// đề xuất; người dùng vẫn phải nhập đơn giá + bấm Lưu (không tự tạo phiếu).</summary>
+    /// đề xuất; người dùng vẫn phải nhập đơn giá + bấm Lưu (không tự tạo phiếu).
+    /// Việc 129 vòng nối dây (S13): prefillType mặc định Nhập (đường PO không đổi);
+    /// mở từ nút "Tạo phiếu XK" ở S13 thì truyền Xuat để form mở sẵn loại Xuất kho.</summary>
     public SlipFormView(AppDb db, Func<User> currentUser, Action onSaved, Action onCancel,
-        long? prefillMaterialId = null, double? prefillQty = null)
+        long? prefillMaterialId = null, double? prefillQty = null, SlipType prefillType = SlipType.Nhap)
     {
         _db = db;
         _currentUser = currentUser;
@@ -59,7 +61,7 @@ public sealed class SlipFormView : UserControl
         _suppliers = new SupplierService(db);
         Build();
         LoadData();
-        SetType(SlipType.Nhap);
+        SetType(prefillType);
         if (prefillMaterialId is not null)
         {
             var idx = _materials.FindIndex(m => m.Id == prefillMaterialId.Value);
@@ -177,12 +179,12 @@ public sealed class SlipFormView : UserControl
     }
 
     private bool TryQty(out double qty) =>
-        double.TryParse(_qtyBox.Text.Trim().Replace(",", "."), NumberStyles.Float,
-            CultureInfo.InvariantCulture, out qty) && qty > 0;
+        NumberParsing.TryParseVn(_qtyBox.Text.Trim(), out qty) && qty > 0;
 
     private bool TryPrice(out double price) =>
-        double.TryParse(_priceBox.Text.Trim().Replace(",", ".").Replace(".", ""),
-            NumberStyles.Float, CultureInfo.InvariantCulture, out price) && price > 0;
+        // W3 (việc 130, S12): bỏ đoạn Replace(",", ".") rồi Replace(".", "") cũ —
+        // nó biến "1,5" thành "15". Parse kiểu VN qua helper dùng chung.
+        NumberParsing.TryParseVn(_priceBox.Text.Trim(), out price) && price > 0;
 
     private void ValidateForm()
     {

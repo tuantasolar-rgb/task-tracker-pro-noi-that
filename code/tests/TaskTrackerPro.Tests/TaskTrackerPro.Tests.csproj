@@ -40,6 +40,7 @@
     <Compile Include="AppInfoTests.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <Compile Include="TestDbHelper.cs" />
+    <Compile Include="TestQuoteSeed.cs" />
     <Compile Include="R1SchemaTests.cs" />
     <Compile Include="R1MigrationTests.cs" />
     <Compile Include="R1ServicesTests.cs" />
@@ -65,5 +66,23 @@
     <Compile Include="R9ExportTemplatesTests.cs" />
     <Compile Include="R10InventoryTests.cs" />
     <Compile Include="R11DashboardTests.cs" />
+    <Compile Include="R13QuoteTests.cs" />
+    <Compile Include="R12QuoteBomTests.cs" />
+    <Compile Include="R15PdfTests.cs" />
+    <Compile Include="R14ZaloTests.cs" />
+    <Compile Include="R16ContractTests.cs" />
+    <Compile Include="R17FinanceTests.cs" />
+    <Compile Include="R18NavigationTests.cs" />
+    <Compile Include="Viec128MigrationTests.cs" />
+    <Compile Include="Viec130PerfTests.cs" />
+    <Compile Include="LocalDateTests.cs" />
+    <!-- W3 (việc 130, S12): test khóa parse số VN + gợi ý giá SuggestedPrice. -->
+    <Compile Include="NumberParsingTests.cs" />
+    <Compile Include="R13SuggestedPriceTests.cs" />
+    <!-- STD-N10 (việc 128, vòng N10+L08): helper tầng view là logic thuần nên
+         biên dịch chung vào assembly test qua file liên kết — test xUnit chạy
+         được trên VM mà không cần WPF/Windows. -->
+    <Compile Include="..\..\src\TaskTrackerPro.Wpf\Views\ViewServiceCall.cs" Link="ViewServiceCall.cs" />
+    <Compile Include="ViewServiceCallTests.cs" />
   </ItemGroup>
 </Project>

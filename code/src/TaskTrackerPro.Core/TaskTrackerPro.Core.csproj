@@ -49,9 +49,20 @@
     <Compile Include="SupplierService.cs" />
     <Compile Include="StockService.cs" />
     <Compile Include="ExportTemplates.cs" />
+    <!-- R15 — PDF có dấu: writer tự viết + font DejaVu nhúng (giấy phép Bitstream Vera,
+         xem Fonts/FONT-RECORD.txt). LICENSE-DejaVu.txt copy kèm thư mục build để bộ cài
+         kèm theo (nghĩa vụ giấy phép Bitstream Vera). -->
+    <Compile Include="PdfExport.cs" />
+    <EmbeddedResource Include="Fonts\DejaVuSans.ttf" />
+    <EmbeddedResource Include="Fonts\DejaVuSans-Bold.ttf" />
+    <EmbeddedResource Include="Fonts\FONT-RECORD.txt" />
+    <Content Include="Fonts\LICENSE-DejaVu.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Compile Include="ContractTemplateService.cs" />
     <Compile Include="ReservationService.cs" />
     <Compile Include="ChangeOrderService.cs" />
+    <Compile Include="ContractService.cs" />
     <Compile Include="NotificationService.cs" />
     <Compile Include="NotificationEngine.cs" />
     <Compile Include="NotificationTarget.cs" />
@@ -65,5 +76,12 @@
     <Compile Include="SampleService.cs" />
     <Compile Include="BackupService.cs" />
     <Compile Include="SettingsService.cs" />
+    <Compile Include="QuoteService.cs" />
+    <Compile Include="ZaloService.cs" />
+    <Compile Include="BomWasteDefaults.cs" />
+    <Compile Include="BomService.cs" />
+    <Compile Include="FinanceService.cs" />
+    <Compile Include="LocalDate.cs" />
+    <Compile Include="CodeGenerator.cs" />
   </ItemGroup>
 </Project>

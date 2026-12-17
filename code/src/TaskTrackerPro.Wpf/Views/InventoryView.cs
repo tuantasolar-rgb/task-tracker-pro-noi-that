@@ -36,6 +36,10 @@ public sealed class InventoryView : UserControl
     private readonly StackPanel _slipLines = new();
     private readonly StackPanel _reservationLines = new();
     private readonly Button _deleteButton = new() { Content = "Xóa vật tư", Style = TaskCard.TryStyle("SecondaryButton") };
+    // Việc 130 W4 — ô nhập SuggestedPrice ở S8 (tab Thông tin). Hiển thị số thô
+    // (không phân cách nghìn) để TryParseVn không đọc nhầm "1.500.000" thành 1.5.
+    private readonly TextBox _suggestedPriceBox = new() { FontSize = 14, Height = 40, Width = 160 };
+    private readonly StackPanel _suggestedPriceRow = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock _detailTitle = new() { FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 0) };
     private MaterialStockRow? _selected;
     private bool _canSeeValue;
@@ -115,6 +119,35 @@ public sealed class InventoryView : UserControl
         _detailTabs.Items.Add(slipTab);
         _detailTabs.Items.Add(resTab);
         stack.Children.Add(_detailTabs);
+
+        // Việc 130 W4 — ô nhập SuggestedPrice (chỉ hiện khi được xem giá trị tồn,
+        // cùng cổng _canSeeValue như AvgCost; xem SyncSuggestedPriceRow).
+        _suggestedPriceRow.Children.Add(new TextBlock
+        {
+            Text = "Đơn giá đề xuất (VNĐ):",
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        });
+        _suggestedPriceRow.Children.Add(_suggestedPriceBox);
+        var saveSuggestedPrice = new Button
+        {
+            Content = "Lưu đơn giá đề xuất",
+            Style = TaskCard.TryStyle("SecondaryButton"),
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        saveSuggestedPrice.Click += (_, _) => SaveSuggestedPrice();
+        _suggestedPriceRow.Children.Add(saveSuggestedPrice);
+        var suggestedPriceHint = new TextBlock
+        {
+            Text = "Để trống = chưa nhập. Số kiểu VN (VD 1500000). Chỉ là gợi ý cho S12, không thay giá vốn.",
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        suggestedPriceHint.Foreground = TaskCard.Brush("TextSub", "#5E6E83");
+        _suggestedPriceRow.Children.Add(suggestedPriceHint);
+        stack.Children.Add(_suggestedPriceRow);
 
         var actionRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
         _deleteButton.Click += (_, _) => DoDelete();
@@ -295,6 +328,33 @@ public sealed class InventoryView : UserControl
         Refresh();
     }
 
+    /// <summary>R18/nối màn — S13 "Xem giữ chỗ" mở S8 đã lọc mã vật tư đó:
+    /// đặt ô tìm kiếm theo mã VT (lọc bảng) rồi chọn dòng để mở tab "Giữ chỗ".
+    /// Mã không tồn tại (hoặc không còn dòng nào) thì không làm gì — không ném
+    /// lỗi, vì gọi từ callback của màn khác.</summary>
+    public void SelectMaterial(long materialId)
+    {
+        var material = _svc.GetMaterial(materialId);
+        if (material is null) return;
+        // STD-G7 (việc 130 W2): dựng dòng từ đúng các helper mà ListMaterialStock
+        // dùng trong (CurrentStock/ReservedQty — tồn = tồn đầu + phiếu Hoàn thành,
+        // khả dụng = tồn − giữ chỗ, Value = tồn × AvgCost khi được xem tiền) rồi
+        // đặt _selected TRƯỚC khi gõ mã vào ô tìm kiếm: lần Refresh() do
+        // TextChanged bắn ra là lần gọi ListMaterialStock DUY NHẤT (vẽ bảng đã
+        // lọc + tô dòng đã chọn + mở chi tiết). Không gọi ListMaterialStock lần
+        // 2 để tìm dòng, không gọi Select(row) → Refresh() lần 3 như trước.
+        // Trước: 3 lần (TextChanged Refresh + ListMaterialStock tường minh +
+        // Select → Refresh); sau: 1 lần.
+        var stock = _svc.CurrentStock(materialId);
+        var reserved = _svc.ReservedQty(materialId);
+        _selected = new MaterialStockRow(material, stock, reserved, stock - reserved,
+            _canSeeValue ? stock * material.AvgCost : null);
+        var textChanged = _searchBox.Text != material.Code;
+        _searchBox.Text = material.Code; // TextChanged → Refresh() lọc theo mã
+        if (!textChanged) Refresh(); // text đã đúng mã nên TextChanged không bắn — Refresh 1 lần để vẽ lại
+        _detailTabs.SelectedIndex = 2; // tab "Giữ chỗ"
+    }
+
     private void RefreshDetail()
     {
         _infoLines.Children.Clear();
@@ -305,11 +365,15 @@ public sealed class InventoryView : UserControl
         {
             _detailTitle.Text = "Chi tiết vật tư";
             _infoLines.Children.Add(DetailLine("Chọn 1 vật tư trong bảng để xem chi tiết."));
+            SyncSuggestedPriceRow(null);
             return;
         }
 
         var row = _selected;
         var m = row.Material;
+        // StockService chưa map cột SuggestedPrice (ngoài phạm vi W4) nên đọc
+        // trực tiếp tại đây; S12 phải thêm cột vào MaterialCols khi dùng.
+        var suggestedPrice = LoadSuggestedPrice(m.Id);
         _detailTitle.Text = $"Chi tiết vật tư — {m.Code} · {m.Name}";
         AddInfo($"Mã: {m.Code} · Tên: {m.Name} · ĐVT: {m.Unit} · Nhóm: {MaterialGroupNames.NameOf(m.Group)}");
         AddInfo($"Tồn cuối: {StockService.FormatQty(row.Stock)} {m.Unit}");
@@ -327,6 +391,10 @@ public sealed class InventoryView : UserControl
             AddInfo(m.AvgCost > 0
                 ? $"Giá vốn bình quân: {Money(m.AvgCost)}/{m.Unit}"
                 : "Giá vốn bình quân: Chưa đủ dữ liệu đơn giá nhập");
+        if (_canSeeValue)
+            AddInfo(suggestedPrice.HasValue
+                ? $"Đơn giá đề xuất: {Money(suggestedPrice.Value)}/{m.Unit}"
+                : "Đơn giá đề xuất: chưa nhập");
         AddInfo($"Mức cảnh báo: {(m.WarnLevel > 0 ? StockService.FormatQty(m.WarnLevel) : "chưa đặt")} · " +
             $"Mức nguy cấp: {(m.CriticalLevel > 0 ? StockService.FormatQty(m.CriticalLevel) : "chưa đặt")}");
         AddInfo($"Cảnh báo tồn: {StockStatusNames.NameOf(_svc.StockStatusFor(m.Id))}");
@@ -353,6 +421,70 @@ public sealed class InventoryView : UserControl
             _reservationLines.Children.Add(DetailLine(
                 $"{StockService.FormatQty(r.Qty)} {m.Unit} · {ReservationSourceNames.NameOf(r.SourceType)} #{r.SourceId} · " +
                 $"{r.CreatedAtUtc:dd/MM/yyyy}"));
+        SyncSuggestedPriceRow(suggestedPrice);
+    }
+
+    /// <summary>Việc 130 W4 — đọc SuggestedPrice trực tiếp qua _db.Conn (tiền lệ
+    /// SlipsView.cs dùng _db.Conn): StockService.GetMaterial chưa map cột này.</summary>
+    private long? LoadSuggestedPrice(long materialId)
+    {
+        using var cmd = _db.Conn.CreateCommand();
+        cmd.CommandText = "SELECT SuggestedPrice FROM Materials WHERE Id = $id;";
+        cmd.Parameters.AddWithValue("$id", materialId);
+        var v = cmd.ExecuteScalar();
+        return v is null or DBNull ? null : Convert.ToInt64(v);
+    }
+
+    /// <summary>Việc 130 W4 — hiện/ẩn hàng nhập SuggestedPrice: chỉ hiện khi được
+    /// xem giá trị tồn (_canSeeValue) và đang chọn 1 vật tư; khi ẩn thì xóa ô nhập
+    /// để số tiền không còn trong cây logic (cùng lý do như RefreshHeaderRow).
+    /// Ô nhập luôn hiện số thô (Invariant) để lưu lại không bị parse nhầm.</summary>
+    private void SyncSuggestedPriceRow(long? value)
+    {
+        var show = _canSeeValue && _selected is not null;
+        _suggestedPriceRow.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _suggestedPriceBox.IsEnabled = _selected is not null;
+        _suggestedPriceBox.Text = show
+            ? value?.ToString(CultureInfo.InvariantCulture) ?? ""
+            : "";
+    }
+
+    /// <summary>Việc 130 W4 — lưu SuggestedPrice cho vật tư đang chọn. Rỗng = xóa
+    /// giá (NULL = chưa nhập); số âm hoặc quá long.MaxValue thì báo lỗi, không lưu.
+    /// Ghi trực tiếp qua _db.Conn (lý do như LoadSuggestedPrice).</summary>
+    private void SaveSuggestedPrice()
+    {
+        if (_selected is null) return;
+        _errorText.Text = "";
+        var raw = _suggestedPriceBox.Text;
+        long? value;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            value = null;
+        }
+        else if (!NumberParsing.TryParseVn(raw, out var parsed) || parsed < 0 || parsed > long.MaxValue)
+        {
+            _errorText.Text = "Đơn giá đề xuất không hợp lệ — nhập số không âm (VD 1500000).";
+            return;
+        }
+        else
+        {
+            value = (long)Math.Round(parsed);
+        }
+
+        try
+        {
+            using var cmd = _db.Conn.CreateCommand();
+            cmd.CommandText = "UPDATE Materials SET SuggestedPrice = $p WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$p", value.HasValue ? (object)value.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("$id", _selected.Material.Id);
+            cmd.ExecuteNonQuery();
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            _errorText.Text = "Không lưu được đơn giá đề xuất: " + ex.Message;
+        }
     }
 
     private void AddInfo(string text) => _infoLines.Children.Add(DetailLine(text));

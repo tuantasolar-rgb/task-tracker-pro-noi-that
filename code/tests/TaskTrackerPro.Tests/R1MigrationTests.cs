@@ -548,4 +548,146 @@ public sealed class R1MigrationTests : IDisposable
         Assert.Equal(2, TestDbHelper.ScalarLong(db.Conn, "SELECT COUNT(*) FROM Reservations WHERE SourceId = 1;"));
         Assert.Equal(2, TestDbHelper.ScalarLong(db.Conn, "SELECT COUNT(*) FROM PaymentInstallments WHERE QuoteId = 2;"));
     }
+
+    // ---------- Việc 130 W4 — SuggestedPrice (quyết Sóng 0 số 11 + L-09 mục R13) ----------
+
+    [Fact]
+    public void Migration_SuggestedPrice_ColumnAdded_AndRoundTrip()
+    {
+        using var db = Migrate();
+        var conn = db.Conn;
+        // Cột INTEGER nullable, mặc định null (chưa nhập) — vật tư cũ không bị gán giá.
+        var defs = TestDbHelper.ColumnDefs(conn, "Materials");
+        Assert.Contains("SuggestedPrice", defs.Keys);
+        Assert.Equal("INTEGER", defs["SuggestedPrice"].Type);
+        Assert.False(defs["SuggestedPrice"].NotNull);
+        Assert.Equal(0, TestDbHelper.ScalarLong(conn,
+            "SELECT COUNT(*) FROM Materials WHERE SuggestedPrice IS NOT NULL;"));
+        // Round-trip: có giá trị + null.
+        TestDbHelper.Exec(conn, "UPDATE Materials SET SuggestedPrice = 150000 WHERE Id = 1;");
+        Assert.Equal(150000, TestDbHelper.ScalarLong(conn,
+            "SELECT SuggestedPrice FROM Materials WHERE Id = 1;"));
+        TestDbHelper.Exec(conn, "UPDATE Materials SET SuggestedPrice = NULL WHERE Id = 2;");
+        Assert.Null(TestDbHelper.ScalarDouble(conn,
+            "SELECT SuggestedPrice FROM Materials WHERE Id = 2;"));
+        // Mở lại lần 2: giá đã lưu không bị xóa, cột không nhân đôi.
+        using var db2 = new AppDb(_path);
+        Assert.Equal(150000, TestDbHelper.ScalarLong(db2.Conn,
+            "SELECT SuggestedPrice FROM Materials WHERE Id = 1;"));
+        Assert.Equal(1, TestDbHelper.ScalarLong(db2.Conn,
+            "SELECT COUNT(*) FROM pragma_table_info('Materials') WHERE name = 'SuggestedPrice';"));
+    }
+
+    [Fact]
+    public void FreshDb_SuggestedPrice_ColumnExists_DefaultNull()
+    {
+        var freshPath = TestDbHelper.NewTempPath();
+        try
+        {
+            using var db = new AppDb(freshPath);
+            Assert.Contains("SuggestedPrice", TestDbHelper.Columns(db.Conn, "Materials"));
+            TestDbHelper.Exec(db.Conn,
+                "INSERT INTO Materials (Code, Name, Unit, [Group], OpeningStock, WarnLevel, CriticalLevel, CreatedAtUtc) " +
+                "VALUES ('MOI-001', 'Vật tư mới', 'cái', 5, 0, 0, 0, '2026-12-17T00:00:00Z');");
+            Assert.Null(TestDbHelper.ScalarDouble(db.Conn,
+                "SELECT SuggestedPrice FROM Materials WHERE Code = 'MOI-001';"));
+        }
+        finally
+        {
+            TestDbHelper.DeleteDbFiles(freshPath);
+        }
+    }
+
+    [Fact]
+    public void NumberParsing_TryParseVn_VietnameseFormats()
+    {
+        Assert.True(NumberParsing.TryParseVn("1,5", out var v1));
+        Assert.Equal(1.5, v1);
+        Assert.True(NumberParsing.TryParseVn("1.234,5", out var v2));
+        Assert.Equal(1234.5, v2);
+        Assert.True(NumberParsing.TryParseVn("1500000", out var v3));
+        Assert.Equal(1500000, v3);
+        Assert.True(NumberParsing.TryParseVn(" 2,5 ", out var v4));
+        Assert.Equal(2.5, v4);
+        Assert.True(NumberParsing.TryParseVn("1.5", out var v5));
+        Assert.Equal(1.5, v5);
+        Assert.False(NumberParsing.TryParseVn("", out _));
+        Assert.False(NumberParsing.TryParseVn(null, out _));
+        Assert.False(NumberParsing.TryParseVn("abc", out _));
+    }
+
+    // ---------- Việc 130 W4 — L-09 mục R14: mẫu 5 cũ thiếu placeholder mục 4 ----------
+    //
+    // Text mẫu 5 cũ (việc 125 seed trước khi thêm placeholder mục 4 — xem
+    // viec-125/r14/NOTES.md "Placeholder mục 4 mẫu 5"): giống hệt text mới, chỉ
+    // khác mục 4 không có " {Vướng mắc / Tồn đọng & Giải pháp xử lý}".
+
+    private const string OldTemplate5Text =
+        "📋 [BÁO CÁO TIẾN ĐỘ CUỐI NGÀY]\n1. Công trình: {Tên dự án}\n2. Khối lượng hoàn thành hôm nay: {Khối lượng hoàn thành hôm nay}\n3. Kế hoạch ngày mai: {Kế hoạch ngày mai}\n4. Vướng mắc / Tồn đọng & Giải pháp xử lý:\n5. Đánh giá tiến độ: {Đánh giá tiến độ}";
+
+    private static string BuildTemplate5LegacyDb(string text)
+    {
+        var legacyPath = TestDbHelper.NewTempPath();
+        using (var conn = new SqliteConnection($"Data Source={legacyPath};Pooling=False"))
+        {
+            conn.Open();
+            TestDbHelper.Exec(conn,
+                "CREATE TABLE ReminderTemplates (Id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "Name TEXT NOT NULL, Text TEXT NOT NULL, IsDefault INTEGER NOT NULL DEFAULT 0, " +
+                "CreatedAtUtc TEXT NOT NULL);");
+            var now = "2026-12-09T00:00:00Z";
+            TestDbHelper.Exec(conn,
+                "INSERT INTO ReminderTemplates (Id, Name, Text, IsDefault, CreatedAtUtc) VALUES (1, " +
+                "'📋 Báo cáo tiến độ cuối ngày', '" + text.Replace("'", "''") + "', 1, '" + now + "');");
+            TestDbHelper.Exec(conn,
+                "INSERT INTO ReminderTemplates (Id, Name, Text, IsDefault, CreatedAtUtc) VALUES (2, '🌟 Mẫu riêng của xưởng', " +
+                "'🌟 Tin riêng của xưởng, không đụng vào.', 0, '" + now + "');");
+        }
+
+        return legacyPath;
+    }
+
+    [Fact]
+    public void Migration_Template5OldText_UpdatedToNewWithItem4Placeholder()
+    {
+        // Chữ cũ phải nằm trong danh sách migration nhận biết — nếu không, seed
+        // giữ nguyên text cũ mãi (đúng lỗi L-09 ghi nhận).
+        Assert.Contains(OldTemplate5Text, ZaloDefaults.OldDefaultTexts);
+        var legacyPath = BuildTemplate5LegacyDb(OldTemplate5Text);
+        try
+        {
+            using var db = new AppDb(legacyPath);
+            var after = TestDbHelper.ScalarString(db.Conn,
+                "SELECT Text FROM ReminderTemplates WHERE Name = '📋 Báo cáo tiến độ cuối ngày';");
+            Assert.Equal(ZaloDefaults.Templates[4].Text, after);
+            Assert.Contains("{Vướng mắc / Tồn đọng & Giải pháp xử lý}", after, StringComparison.Ordinal);
+            // Mẫu riêng không đụng vào; đủ 5 mẫu mặc định + 1 mẫu riêng.
+            Assert.Equal("🌟 Tin riêng của xưởng, không đụng vào.",
+                TestDbHelper.ScalarString(db.Conn,
+                    "SELECT Text FROM ReminderTemplates WHERE Name = '🌟 Mẫu riêng của xưởng';"));
+            Assert.Equal(6, TestDbHelper.ScalarLong(db.Conn, "SELECT COUNT(*) FROM ReminderTemplates;"));
+        }
+        finally
+        {
+            TestDbHelper.DeleteDbFiles(legacyPath);
+        }
+    }
+
+    [Fact]
+    public void Migration_Template5HandEdited_Kept()
+    {
+        const string edited =
+            "📋 [BÁO CÁO TIẾN ĐỘ CUỐI NGÀY]\n1. Công trình: {Tên dự án}\n2. Khối lượng hoàn thành hôm nay: {Khối lượng hoàn thành hôm nay}\n3. Kế hoạch ngày mai: {Kế hoạch ngày mai}\n4. Vướng mắc: xưởng tự ghi tay\n5. Đánh giá tiến độ: {Đánh giá tiến độ}";
+        var legacyPath = BuildTemplate5LegacyDb(edited);
+        try
+        {
+            using var db = new AppDb(legacyPath);
+            Assert.Equal(edited, TestDbHelper.ScalarString(db.Conn,
+                "SELECT Text FROM ReminderTemplates WHERE Name = '📋 Báo cáo tiến độ cuối ngày';"));
+        }
+        finally
+        {
+            TestDbHelper.DeleteDbFiles(legacyPath);
+        }
+    }
 }

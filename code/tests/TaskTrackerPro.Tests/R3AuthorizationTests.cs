@@ -189,14 +189,32 @@ public sealed class R3NavigationTests
         Assert.DoesNotContain(items, i => i.ScreenId == Navigation.Zalo);
     }
 
+    // E-S17 (SPEC-N12, phương án a — quyết Giám đốc): Sale mở S17 chỉ xem doanh thu
+    // (ẩn giá vốn/Lãi-Lỗ/biên ở FinanceView + service) nên sidebar phải hiện mục
+    // "Tài chính" với Sale — điều kiện finance.view HOẶC quote.view, đúng công
+    // thức FinanceVisibility.CanSeeRevenue. Giám sát/Thợ (không có cả 2 key)
+    // vẫn bị chặn ở GetReport + sidebar vẫn ẩn (test dưới).
     [Fact]
-    public void Sidebar_Sale_Sees12_Hides_Finance_Only()
+    public void Sidebar_Sale_Sees13_Incl_Finance_RevenueOnly()
     {
         var items = Navigation.VisibleItems(Role.Sale);
-        Assert.Equal(12, items.Count);
-        Assert.DoesNotContain(items, i => i.ScreenId == Navigation.Finance);
+        Assert.Equal(13, items.Count);
+        Assert.Contains(items, i => i.ScreenId == Navigation.Finance);
         Assert.Contains(items, i => i.ScreenId == Navigation.Quotes);
         Assert.Contains(items, i => i.ScreenId == Navigation.Contracts);
+    }
+
+    [Fact]
+    public void Sidebar_Finance_Visible_WithEitherKey_Hidden_WithoutBoth()
+    {
+        Assert.Contains(Navigation.VisibleItems(new HashSet<string> { PermissionKeys.FinanceView }),
+            i => i.ScreenId == Navigation.Finance);
+        Assert.Contains(Navigation.VisibleItems(new HashSet<string> { PermissionKeys.QuoteView }),
+            i => i.ScreenId == Navigation.Finance);
+        Assert.DoesNotContain(Navigation.VisibleItems(new HashSet<string> { PermissionKeys.InventoryManage }),
+            i => i.ScreenId == Navigation.Finance);
+        Assert.DoesNotContain(Navigation.VisibleItems(new HashSet<string>()),
+            i => i.ScreenId == Navigation.Finance);
     }
 
     [Fact]

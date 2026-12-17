@@ -22,6 +22,7 @@
     <Compile Include="WpfDriver.cs" />
     <Compile Include="MessageBoxWatchdog.cs" />
     <Compile Include="UiChecks.cs" />
+    <Compile Include="SharedSeed.cs" />
     <Compile Include="R5UiChecks.cs" />
     <Compile Include="R6UiChecks.cs" />
     <Compile Include="R7UiChecks.cs" />
@@ -29,6 +30,13 @@
     <Compile Include="R9UiChecks.cs" />
     <Compile Include="R10UiChecks.cs" />
     <Compile Include="R11UiChecks.cs" />
+    <Compile Include="R13UiChecks.cs" />
+    <Compile Include="R12UiChecks.cs" />
+    <Compile Include="R14UiChecks.cs" />
+    <Compile Include="R16UiChecks.cs" />
+    <Compile Include="R17UiChecks.cs" />
+    <Compile Include="R18UiChecks.cs" />
+    <Compile Include="R15UiChecks.cs" />
     <Compile Include="LegacySchema.cs" />
   </ItemGroup>
 </Project>

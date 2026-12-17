@@ -1,7 +1,9 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using TaskTrackerPro.Core;
 
 namespace TaskTrackerPro.Wpf.Views;
 
@@ -42,6 +44,22 @@ public static class PrintService
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true) return false;
         dialog.PrintDocument(((IDocumentPaginatorSource)BuildDocument(title, text)).DocumentPaginator, title);
+        return true;
+    }
+
+    /// <summary>
+    /// R15 — Xuất PDF có dấu tiếng Việt ra file (dùng <see cref="PdfExport"/>:
+    /// font DejaVu nhúng toàn bộ, không dùng SimplePdfWriter cũ mất dấu).
+    /// Trả về true khi ghi xong; ném <see cref="ArgumentException"/> khi text chứa
+    /// ký tự font không có (ghi rõ ký tự, không lặng lẽ mất dấu).
+    /// S12 (báo giá), S14 (hợp đồng) và S17 (báo cáo P&amp;L) dùng API này.
+    /// </summary>
+    public static bool ExportPdf(string title, string text, string filePath)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        File.WriteAllBytes(filePath, PdfExport.Export(title, new[] { text }));
         return true;
     }
 }

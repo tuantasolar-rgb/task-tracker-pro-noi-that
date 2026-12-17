@@ -32,7 +32,8 @@ public sealed class TaskFilter
     public TaskSortColumn SortBy { get; set; } = TaskSortColumn.DueDate;
     public bool SortDescending { get; set; }
     public SampleFilter Sample { get; set; } = SampleFilter.All;
-    /// <summary>Lọc theo ngày hoàn thành (date(CompletedAtUtc)). Việc chưa hoàn thành tự loại.</summary>
+    /// <summary>Lọc theo ngày hoàn thành (ngày theo giờ VN —
+    /// date(CompletedAtUtc, '+7 hours'), vòng W6 việc 130). Việc chưa hoàn thành tự loại.</summary>
     public DateOnly? CompletedFrom { get; set; }
     public DateOnly? CompletedTo { get; set; }
     /// <summary>Chỉ việc user tham gia (AssigneeId / AssignerId / SupporterId).</summary>
@@ -279,8 +280,8 @@ public sealed class TaskService
             where.Add("(t.Code LIKE $q OR t.Title LIKE $q)");
             p.Add(("$q", "%" + f.Search.Trim() + "%"));
         }
-        if (f.CompletedFrom is not null) { where.Add("date(t.CompletedAtUtc) >= $cf"); p.Add(("$cf", f.CompletedFrom.Value.ToString("yyyy-MM-dd"))); }
-        if (f.CompletedTo is not null) { where.Add("date(t.CompletedAtUtc) <= $ct"); p.Add(("$ct", f.CompletedTo.Value.ToString("yyyy-MM-dd"))); }
+        if (f.CompletedFrom is not null) { where.Add("date(t.CompletedAtUtc, '+7 hours') >= $cf"); p.Add(("$cf", f.CompletedFrom.Value.ToString("yyyy-MM-dd"))); }
+        if (f.CompletedTo is not null) { where.Add("date(t.CompletedAtUtc, '+7 hours') <= $ct"); p.Add(("$ct", f.CompletedTo.Value.ToString("yyyy-MM-dd"))); }
         if (f.VisibleToUserId is not null) { where.Add("(t.AssigneeId = $vu OR t.AssignerId = $vu OR t.SupporterId = $vu)"); p.Add(("$vu", f.VisibleToUserId.Value)); }
         var w = where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "";
 

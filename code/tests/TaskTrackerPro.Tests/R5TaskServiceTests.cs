@@ -49,15 +49,17 @@ public sealed class R5TaskServiceTests : IDisposable
 
     private long InsertTask(string code, string title, long projectId, long assigneeId,
         DateOnly due, WorkTaskStatus status = WorkTaskStatus.Moi, Priority priority = Priority.Thuong,
-        Stage stage = Stage.KhaoSat, long? assignerId = null, long? sampleBatchId = null)
+        Stage stage = Stage.KhaoSat, long? assignerId = null, long? sampleBatchId = null,
+        DateTime? completedAtUtc = null)
     {
         var now = DateTime.UtcNow.ToString("o");
+        var done = completedAtUtc?.ToString("o");
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = """
             INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId,
                 SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc,
                 LaborCost, SampleBatchId)
-            VALUES ($c, $t, '', $p, 'Bếp', $st, $ag, $ae, NULL, $pr, $s, NULL, $dd, $now, $now, NULL, 0, $b);
+            VALUES ($c, $t, '', $p, 'Bếp', $st, $ag, $ae, NULL, $pr, $s, NULL, $dd, $now, $now, $done, 0, $b);
             SELECT last_insert_rowid();
             """;
         cmd.Parameters.AddWithValue("$c", code);
@@ -70,6 +72,7 @@ public sealed class R5TaskServiceTests : IDisposable
         cmd.Parameters.AddWithValue("$s", (int)status);
         cmd.Parameters.AddWithValue("$dd", due.ToString("yyyy-MM-dd"));
         cmd.Parameters.AddWithValue("$now", now);
+        cmd.Parameters.AddWithValue("$done", done is null ? DBNull.Value : done);
         cmd.Parameters.AddWithValue("$b", sampleBatchId is null ? DBNull.Value : sampleBatchId.Value);
         return (long)cmd.ExecuteScalar()!;
     }
@@ -459,5 +462,42 @@ public sealed class R5TaskServiceTests : IDisposable
         Assert.Equal(Priority.Cao, Eisenhower.PriorityForQuadrant(EisenhowerQuadrant.Q2));
         Assert.Equal(Priority.Thuong, Eisenhower.PriorityForQuadrant(EisenhowerQuadrant.Q3));
         Assert.Equal(Priority.Thap, Eisenhower.PriorityForQuadrant(EisenhowerQuadrant.Q4));
+    }
+
+    // ---------- W6 (việc 130, bổ sung (b)): lọc ngày hoàn thành cắt theo giờ VN ----------
+
+    // Mốc biên VN (mẫu STD-N4 việc 128, như vòng F việc 129): 17:00 UTC 31/12/2026
+    // = 00:00 VN 01/01/2027; 23:59 UTC 31/12 = 06:59 VN 01/01; 16:59 UTC 31/12
+    // = 23:59 VN 31/12. Code cũ date(CompletedAtUtc) UTC xếp cả 3 mốc vào 31/12.
+    [Fact]
+    public void ListTasks_CompletedFilter_VnBoundary()
+    {
+        var p = InsertProject("DA-W6A", "CT W6A");
+        var jan1MidnightVn = new DateTime(2026, 12, 31, 17, 0, 0, DateTimeKind.Utc);
+        var jan1MorningVn = new DateTime(2026, 12, 31, 23, 59, 0, DateTimeKind.Utc);
+        var dec31LateVn = new DateTime(2026, 12, 31, 16, 59, 0, DateTimeKind.Utc);
+        InsertTask("TT-W6A1", "Xong 00:00 VN 01/01", p, _tho.Id, Today,
+            WorkTaskStatus.HoanThanh, completedAtUtc: jan1MidnightVn);
+        InsertTask("TT-W6A2", "Xong 06:59 VN 01/01", p, _tho.Id, Today,
+            WorkTaskStatus.HoanThanh, completedAtUtc: jan1MorningVn);
+        InsertTask("TT-W6A3", "Xong 23:59 VN 31/12", p, _tho.Id, Today,
+            WorkTaskStatus.HoanThanh, completedAtUtc: dec31LateVn);
+
+        var (jan1, jan1Total) = Svc().ListTasks(new TaskFilter
+        {
+            CompletedFrom = new DateOnly(2027, 1, 1),
+            CompletedTo = new DateOnly(2027, 1, 1),
+            PageSize = 50,
+        });
+        Assert.Equal(2, jan1Total);
+        Assert.DoesNotContain(jan1, t => t.Code == "TT-W6A3");
+        var (dec31, dec31Total) = Svc().ListTasks(new TaskFilter
+        {
+            CompletedFrom = new DateOnly(2026, 12, 31),
+            CompletedTo = new DateOnly(2026, 12, 31),
+            PageSize = 50,
+        });
+        Assert.Equal(1, dec31Total);
+        Assert.Equal("TT-W6A3", dec31[0].Code);
     }
 }

@@ -21,7 +21,10 @@ public static class Navigation
     public const string Zalo = "Zalo";
     public const string Settings = "Settings";
 
-    public sealed record NavItem(string ScreenId, string Title, string? PermissionKey);
+    /// <summary>Mục sidebar. <see cref="PermissionKey"/>: 1 key duy nhất cần có
+    /// (null = ai cũng thấy); <see cref="AnyOfKeys"/>: hiện khi có BẤT KỲ key
+    /// nào trong danh sách — dùng cho mục mở bằng 2 đường quyền khác nhau.</summary>
+    public sealed record NavItem(string ScreenId, string Title, string? PermissionKey, string[]? AnyOfKeys = null);
 
     public sealed record NavGroup(string Title, IReadOnlyList<NavItem> Items);
 
@@ -48,9 +51,14 @@ public static class Navigation
         }),
         new NavGroup("Tài chính", new[]
         {
-            // S17 chỉ hiện với Quản lý/Admin + Thủ kho (finance.view) — Thủ kho ẩn biên
-            // lợi nhuận bên trong màn (FinanceVisibility), không phải ở sidebar.
-            new NavItem(Finance, "Tài chính", PermissionKeys.FinanceView),
+            // E-S17 (SPEC-N12, phương án a — quyết Giám đốc): S17 hiện với
+            // finance.view (Quản lý/Admin + Thủ kho) HOẶC quote.view (Sale) —
+            // đúng công thức FinanceVisibility.CanSeeRevenue; Sale chỉ xem doanh
+            // thu (ẩn giá vốn/Lãi-Lỗ/biên ở FinanceView + service), Thủ kho ẩn
+            // biên; Giám sát/Thợ không có cả 2 key vẫn ẩn ở sidebar + bị chặn
+            // ở FinanceService.GetReport.
+            new NavItem(Finance, "Tài chính", null,
+                new[] { PermissionKeys.FinanceView, PermissionKeys.QuoteView }),
         }),
         new NavGroup("Zalo", new[]
         {
@@ -81,6 +89,8 @@ public static class Navigation
 
     public static IReadOnlyList<NavItem> VisibleItems(IReadOnlySet<string> keys) =>
         Groups.SelectMany(g => g.Items)
-            .Where(i => i.PermissionKey is null || keys.Contains(i.PermissionKey))
+            .Where(i => (i.PermissionKey is null && i.AnyOfKeys is null)
+                || (i.PermissionKey is not null && keys.Contains(i.PermissionKey))
+                || (i.AnyOfKeys is not null && i.AnyOfKeys.Any(keys.Contains)))
             .ToList();
 }

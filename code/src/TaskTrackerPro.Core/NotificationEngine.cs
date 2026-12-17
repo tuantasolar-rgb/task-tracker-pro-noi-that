@@ -56,11 +56,18 @@ public sealed class NotificationEngine
     /// lỗi ra đây để caller ghi log; Run() vẫn không ném lỗi ra ngoài.</summary>
     public IReadOnlyList<string> LastErrors { get; private set; } = Array.Empty<string>();
 
+    /// <summary>SPEC-N7 (việc 129): dự án bị loại khỏi quét lần này — có ≥1 nhóm Zalo
+    /// và mọi nhóm đều tắt quét (xem <see cref="ZaloService.ScanExcludedProjectIds"/>).
+    /// Tính 1 lần đầu Run() để R1–R4 dùng chung; R5 (vật tư) không gắn dự án nên
+    /// không lọc, R6 kiểm riêng (không còn nhóm nào bật thì không bắn nhắc).</summary>
+    private HashSet<long> _scanExcludedProjects = new();
+
     /// <summary>Chạy 5 quy tắc R1–R5 + kiểm R6 17:30, 1 lần. Trả về số thông báo
     /// đã tạo. Lỗi từng quy tắc xem <see cref="LastErrors"/>.</summary>
     public int Run()
     {
         EveningReminderFired = false;
+        _scanExcludedProjects = new ZaloService(_db).ScanExcludedProjectIds();
         var created = 0;
         var errors = new List<string>();
         foreach (var (name, rule) in new (string, Func<int>)[]
@@ -113,7 +120,7 @@ public sealed class NotificationEngine
         var users = ActiveUsers().ToDictionary(u => u.Id);
         var managers = Managers();
         var created = 0;
-        foreach (var t in tasks.Where(IsOpen))
+        foreach (var t in tasks.Where(IsOpen).Where(t => !_scanExcludedProjects.Contains(t.ProjectId)))
         {
             if (_notifications.HasToday(NotificationKind.Overdue, t.Id)) continue;
             var days = today.DayNumber - t.DueDate.DayNumber;
@@ -142,7 +149,7 @@ public sealed class NotificationEngine
         var users = ActiveUsers().ToDictionary(u => u.Id);
         var managers = Managers();
         var created = 0;
-        foreach (var t in tasks.Where(IsOpen))
+        foreach (var t in tasks.Where(IsOpen).Where(t => !_scanExcludedProjects.Contains(t.ProjectId)))
         {
             if (_notifications.HasToday(NotificationKind.DueToday, t.Id)) continue;
             var recipients = new List<User>();
@@ -168,7 +175,7 @@ public sealed class NotificationEngine
         var now = NowUtc;
         var (tasks, _) = _tasks.ListTasks(new TaskFilter { Status = WorkTaskStatus.ChoNghiemThu, PageSize = 1000 });
         var created = 0;
-        foreach (var t in tasks)
+        foreach (var t in tasks.Where(t => !_scanExcludedProjects.Contains(t.ProjectId)))
         {
             if (t.UpdatedAtUtc >= now.AddDays(-WaitingDays)) continue;
             if (_notifications.HasToday(NotificationKind.PendingAcceptance, t.Id)) continue;
@@ -194,22 +201,26 @@ public sealed class NotificationEngine
         var today = TodayLocal;
         using var cmd = _db.Conn.CreateCommand();
         cmd.CommandText = """
-            SELECT Id, Code, ProjectName, QuoteDate, ValidDays FROM Quotes WHERE Status = 1;
+            SELECT Id, Code, ProjectName, QuoteDate, ValidDays, ProjectId FROM Quotes WHERE Status = 1;
             """;
-        var quotes = new List<(long Id, string Code, string ProjectName, DateOnly ValidUntil)>();
+        var quotes = new List<(long Id, string Code, string ProjectName, DateOnly ValidUntil, long? ProjectId)>();
         using (var r = cmd.ExecuteReader())
         {
             while (r.Read())
             {
                 var quoteDate = DateOnly.Parse(r.GetString(3));
                 quotes.Add((r.GetInt64(0), r.GetString(1), r.GetString(2),
-                    quoteDate.AddDays(r.GetInt32(4))));
+                    quoteDate.AddDays(r.GetInt32(4)),
+                    r.IsDBNull(5) ? null : r.GetInt64(5)));
             }
         }
 
         var created = 0;
         foreach (var q in quotes)
         {
+            // SPEC-N7: báo giá thuộc dự án đã tắt quét thì không nhắc
+            // (ProjectId null = không gán được dự án → vẫn nhắc như cũ).
+            if (q.ProjectId.HasValue && _scanExcludedProjects.Contains(q.ProjectId.Value)) continue;
             var daysLeft = q.ValidUntil.DayNumber - today.DayNumber;
             if (daysLeft < 0 || daysLeft >= QuoteExpiringWithinDays) continue;
             if (_notifications.HasToday(NotificationKind.QuoteExpiring, q.Id)) continue;
@@ -285,6 +296,11 @@ public sealed class NotificationEngine
         if (at < new TimeSpan(EveningHour, EveningMinute, 0)
             || at >= new TimeSpan(EveningHour, EveningMinute + 1, 0)) return 0;
         if (_notifications.HasToday(NotificationKind.EndOfDayReport, null)) return 0;
+        // SPEC-N7: có nhóm mà mọi nhóm đều tắt quét thì không bắn nhắc R6
+        // (không còn nhóm nào để soạn báo cáo cuối ngày); chưa có nhóm nào
+        // thì nhắc như cũ (mặc định BẬT — khớp hành vi hiện tại).
+        var groups = new ZaloService(_db).ListGroups();
+        if (groups.Count > 0 && groups.All(g => !g.IncludeInScan)) return 0;
         var managers = Managers();
         if (managers.Count == 0) return 0;
         foreach (var m in managers)

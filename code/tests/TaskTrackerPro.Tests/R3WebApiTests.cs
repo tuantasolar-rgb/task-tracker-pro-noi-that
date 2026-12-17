@@ -194,6 +194,58 @@ public sealed class R3WebApiTests : IDisposable
         Assert.Equal(7, el.GetProperty("chart").GetArrayLength());
     }
 
+    // W6 (việc 130, bổ sung (b)): biểu đồ 7 ngày cắt ngày hoàn thành theo giờ VN.
+    // Việc xong 17:00 UTC hôm qua = 00:00 VN hôm nay → cột hôm nay; việc xong
+    // 16:59 UTC hôm qua = 23:59 VN hôm qua → cột hôm qua. Code cũ
+    // substr(CompletedAtUtc, 1, 10) xếp cả 2 vào cột hôm qua (UTC).
+    private void InsertCompletedTaskForChart(long projectId, string code, DateTime completedAtUtc)
+    {
+        using var taskCmd = _db.Conn.CreateCommand();
+        taskCmd.CommandText = """
+            INSERT INTO Tasks (Code, Title, Description, ProjectId, Location, Stage, AssignerId, AssigneeId,
+                SupporterId, Priority, Status, StartDate, DueDate, CreatedAtUtc, UpdatedAtUtc, CompletedAtUtc,
+                LaborCost, SampleBatchId)
+            VALUES ($c, $t, '', $p, 'Bếp', 0, $ag, $ae, NULL, 1, 3, NULL, $dd, $now, $now, $done, 0, NULL);
+            """;
+        taskCmd.Parameters.AddWithValue("$c", code);
+        taskCmd.Parameters.AddWithValue("$t", "Việc " + code);
+        taskCmd.Parameters.AddWithValue("$p", projectId);
+        taskCmd.Parameters.AddWithValue("$ag", _admin.Id);
+        taskCmd.Parameters.AddWithValue("$ae", _admin.Id);
+        taskCmd.Parameters.AddWithValue("$dd", DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd"));
+        taskCmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("o"));
+        taskCmd.Parameters.AddWithValue("$done", completedAtUtc.ToString("o"));
+        taskCmd.ExecuteNonQuery();
+    }
+
+    [Fact]
+    public void Dashboard_Chart_VnBoundary_1700UtcYesterday_IsToday()
+    {
+        var todayUtc = DateOnly.FromDateTime(DateTime.UtcNow);
+        var yesterday1700Utc = DateTime.UtcNow.Date.AddDays(-1).AddHours(17);
+        var yesterday1659Utc = yesterday1700Utc.AddMinutes(-1);
+        long projectId;
+        using (var projectCmd = _db.Conn.CreateCommand())
+        {
+            projectCmd.CommandText = "INSERT INTO Projects (Code, Name, Customer) VALUES ('DA-W6E', 'CT W6E', 'KH'); SELECT last_insert_rowid();";
+            projectId = (long)projectCmd.ExecuteScalar()!;
+        }
+
+        InsertCompletedTaskForChart(projectId, "TT-W6E1", yesterday1700Utc);
+        InsertCompletedTaskForChart(projectId, "TT-W6E2", yesterday1659Utc);
+
+        var el = Body(_router.Route("GET", "/api/dashboard", TestDbHelper.Q(), null));
+        var chart = el.GetProperty("chart");
+        var todayDone = chart.EnumerateArray()
+            .Single(e => e.GetProperty("date").GetString() == todayUtc.ToString("yyyy-MM-dd"))
+            .GetProperty("done").GetInt32();
+        var yesterdayDone = chart.EnumerateArray()
+            .Single(e => e.GetProperty("date").GetString() == todayUtc.AddDays(-1).ToString("yyyy-MM-dd"))
+            .GetProperty("done").GetInt32();
+        Assert.Equal(1, todayDone);
+        Assert.Equal(1, yesterdayDone);
+    }
+
     [Fact]
     public void Users_List_Returns_Admin_And_Tho()
     {

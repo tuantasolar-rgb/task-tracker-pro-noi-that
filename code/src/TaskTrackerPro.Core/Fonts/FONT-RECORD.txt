@@ -1,0 +1,6 @@
+Font: DejaVu Sans
+File: DejaVuSans.ttf
+License: Bitstream Vera
+LicenseFile: LICENSE-DejaVu.txt
+Source: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+Note: Ho so day du (ten + phien ban + giay phep + nguon kiem) tai viec-125/r15/HO-SO-GIAY-PHEP-PDF.md

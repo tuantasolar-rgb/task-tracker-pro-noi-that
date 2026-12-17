@@ -65,10 +65,14 @@ public static class NumberToVietnameseWords
         }
         else
         {
+            // Việc 128 (SPEC-N9): 4 sau "mươi" đọc "tư" ("hai mươi tư") — chuẩn
+            // tiền bằng chữ; 4 ở hàng đơn vị độc lập ("bốn") và sau "mười"
+            // ("mười bốn") giữ nguyên.
             parts.Add(Digits[tens] + " mươi" + ones switch
             {
                 0 => "",
                 1 => " mốt",
+                4 => " tư",
                 5 => " lăm",
                 _ => " " + Digits[ones],
             });

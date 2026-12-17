@@ -221,7 +221,7 @@ public sealed class WebApiRouter
             chart.Add(new
             {
                 date = day,
-                done = Scalar($"SELECT COUNT(*) FROM Tasks WHERE Status = 3 AND substr(CompletedAtUtc, 1, 10) = '{day}';"),
+                done = Scalar($"SELECT COUNT(*) FROM Tasks WHERE Status = 3 AND date(CompletedAtUtc, '+7 hours') = '{day}';"),
             });
         }
         return new
