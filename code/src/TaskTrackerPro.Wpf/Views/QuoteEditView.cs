@@ -954,7 +954,9 @@ public sealed class QuoteEditView : UserControl
         var amounts = QuoteService.InstallmentAmounts(totals.GrandTotal, _schedule);
         for (var i = 0; i < _schedule.Count; i++)
             lines.Add($"Đợt {i + 1}: {_schedule[i].Milestone} — {_schedule[i].Percent:0.##}% — {MoneyFormat.Vnd(amounts[i])}");
-        return string.Join(Environment.NewLine, lines);
+        // Việc 157 (R13e, tùy chọn — ý đồ rõ): nối bằng "\n". Một mình KHÔNG đủ
+        // (S14 TextBox luôn trả "\r\n") nên NormalizeLine vẫn là lưới an toàn chính.
+        return string.Join("\n", lines);
     }
 
     /// <summary>L-01 — Nối nút [Xuất PDF] vào đường xuất R15, theo đúng mẫu

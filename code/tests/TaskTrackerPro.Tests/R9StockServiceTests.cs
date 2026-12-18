@@ -216,6 +216,23 @@ public sealed class R9StockServiceTests : IDisposable
     }
 
     [Fact]
+    public void Cancel_HoanThanhNhap_ReversalSlipDate_UsesVnDate()
+    {
+        // Việc 154 (c) — test khóa: phiếu đảo khi hủy phiếu Hoàn thành phải ghi
+        // ngày VN (LocalDate.Today()), không phải ngày UTC. Với code cũ
+        // (SlipDate = ngày UTC), trong khung 00:00–07:00 VN phiếu đảo ghi 17/12
+        // trong khi thao tác hủy diễn ra ngày 18/12 → test này FAIL. Seed bằng
+        // LocalDate.Today() trực tiếp (không dùng helper Today của file — helper
+        // đó là ngày UTC) để đúng ở mọi giờ chạy.
+        var m = SeedMaterial("GO-R9T", 0);
+        var slip = Svc().Create(_manager, SlipType.Nhap, m, 10, LocalDate.Today(), unitPrice: 100_000);
+        Svc().Complete(_manager, slip.Id);
+        var reversal = Svc().Cancel(_manager, slip.Id);
+        Assert.Equal(SlipStatus.HoanThanh, reversal.Status);
+        Assert.Equal(LocalDate.Today(), reversal.SlipDate);
+    }
+
+    [Fact]
     public void Cancel_HoanThanhNhap_CreatesReversal_RestoresStock()
     {
         var m = SeedMaterial("GO-R9P", 0);

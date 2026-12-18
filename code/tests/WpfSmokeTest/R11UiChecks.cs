@@ -7,6 +7,8 @@
 // số tuyệt đối, chỉ assert UI hiện đúng số service tính.
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 using OxyPlot.Wpf;
 using TaskTrackerPro.Core;
 using TaskTrackerPro.Wpf;
@@ -159,6 +161,49 @@ internal static class R11UiChecks
             UiChecks.Assert(texts.Any(t => t.Contains("Dự án R11", StringComparison.Ordinal)),
                 "R11c: Thợ phải vẫn thấy S4");
             UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            return true;
+        });
+
+        runner.Check("R11e S4 dong qua han to do: viec han VN-hom-qua do + dam trong khung 00:00-07:00", () =>
+        {
+            // Việc 154 (b) — test khóa: dòng việc quá hạn ở S4 phải tô đỏ + đậm
+            // khi hạn < hôm nay theo giờ VN. Với code cũ (điều kiện inline ngày
+            // UTC), trong khung 00:00–07:00 VN việc hạn VN-hôm-qua (= UTC-hôm-nay)
+            // KHÔNG đỏ — trong khi thẻ số + thứ tự danh sách trên cùng màn đã
+            // đếm/xếp nó là quá hạn. Chỉ kiểm bằng BUILD trên VM Linux — chạy
+            // thật trên CI Windows step 9, trong khung 00:00–07:00 VN mới bắt
+            // được lỗi.
+            var vnToday = LocalDate.Today();
+            var taskCode = UiChecks.Ui(window, () =>
+            {
+                var svc = new TaskService(db);
+                var me = AppState.Tasks!.CurrentUser;
+                var projectId = svc.ListProjects().First(p => p.Code == "DA-R11").Id;
+                var task = svc.CreateTask(me, new TaskInput
+                {
+                    Title = "Việc 154b hạn hôm qua",
+                    ProjectId = projectId,
+                    AssigneeId = me.Id,
+                    DueDate = vnToday.AddDays(-1),
+                });
+                svc.StartTask(me, task.Id);
+                return task.Code;
+            });
+            UiChecks.Ui(window, () => window.Show(Navigation.Projects));
+            var view = UiChecks.Ui(window, () =>
+                (ProjectOverviewView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
+            var (fgColor, isBold) = UiChecks.Ui(window, () =>
+            {
+                var line = UiChecks.Descendants<TextBlock>(view)
+                    .First(t => UiChecks.FullText(t).Contains(taskCode, StringComparison.Ordinal));
+                var statusRun = line.Inlines.OfType<Run>().ElementAt(1);
+                var color = (statusRun.Foreground as SolidColorBrush)?.Color;
+                return (color, statusRun.FontWeight == FontWeights.Bold);
+            });
+            var expectedRed = ((SolidColorBrush)TaskCard.Brush("RedText", "#DC2626")).Color;
+            UiChecks.Assert(fgColor == expectedRed,
+                $"R11e: dòng việc quá hạn ở S4 phải đỏ (#{expectedRed.R:X2}{expectedRed.G:X2}{expectedRed.B:X2}), thực tế '{(fgColor is null ? "<không phải SolidColorBrush>" : $"#{fgColor.Value.R:X2}{fgColor.Value.G:X2}{fgColor.Value.B:X2}")}'");
+            UiChecks.Assert(isBold, "R11e: dòng việc quá hạn ở S4 phải in đậm");
             return true;
         });
 

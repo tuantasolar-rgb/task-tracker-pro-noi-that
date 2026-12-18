@@ -100,7 +100,9 @@ internal static class R7UiChecks
                 var manager = AppState.Tasks!.CurrentUser;
                 var tho = svc.ListUsers().First(u => u.Name == "Anh Thợ");
                 var pid = InsertProject(db, "DA-R7B", "Công trình R7b");
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                // Việc 156 (gốc A): seed theo ngày VN — sản phẩm từ việc 150 đã tính
+                // PlannedPercent theo LocalDate.Today() (mẫu R5:42/R8:40/R11:45).
+                var today = LocalDate.Today();
                 var task = svc.CreateTask(manager, new TaskInput
                 {
                     Title = "Lắp tủ bếp R7b",

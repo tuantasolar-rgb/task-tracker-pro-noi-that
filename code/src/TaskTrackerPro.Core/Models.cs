@@ -709,7 +709,8 @@ public sealed class Quote
     public long? ProjectId { get; set; }
 
     public DateOnly ValidUntil => QuoteDate.AddDays(ValidDays);
-    public bool IsExpired => DateOnly.FromDateTime(DateTime.UtcNow) > ValidUntil;
+    // Việc 154 (e): "hết hạn" theo ngày VN (STD-N4) — code chết (0 caller), sửa kèm để khỏi thành bẫy sau này.
+    public bool IsExpired => LocalDate.Today() > ValidUntil;
 }
 
 /// <summary>V2-3: 1 nhóm hạng mục trong báo giá (VD "Tủ bếp"). 1 nhóm = 1 việc khi tạo dự án.

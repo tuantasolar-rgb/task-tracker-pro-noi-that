@@ -593,7 +593,11 @@ public sealed class StockService
                 Type = reverseType,
                 MaterialId = slip.MaterialId,
                 Quantity = slip.Quantity,
-                SlipDate = DateOnly.FromDateTime(DateTime.UtcNow),
+                // Việc 154 (c): ngày phiếu đảo = ngày VN (STD-N4) — ngày nghiệp vụ
+                // hiển thị trên chứng từ, không phải ngày lưu trữ (CreatedAtUtc
+                // ngay dưới vẫn giữ UTC). Ngày UTC lệch 1 ngày trong khung
+                // 00:00–07:00 VN → phiếu in/lọc sai ngày.
+                SlipDate = LocalDate.Today(),
                 // Phiếu ngược là điều chỉnh kho, không gắn việc/người nhận.
                 Supplier = reverseType == SlipType.Nhap ? slip.Supplier : "",
                 // Hàng xuất trả lại kho theo đúng giá vốn lúc xuất (giữ AvgCost đúng);

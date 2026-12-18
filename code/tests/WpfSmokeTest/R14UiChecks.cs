@@ -183,7 +183,11 @@ internal static class R14UiChecks
             UiChecks.Assert(roles.Contains("Quản lý"), "R14a: danh sách vai trò thiếu 'Quản lý'");
             UiChecks.Assert(!roles.Contains("Thiết kế 3D"), "R14a: danh sách vai trò vẫn có 'Thiết kế 3D'");
             // Hàng Khách hàng ghi "(chỉ xem)".
-            UiChecks.Assert(texts.Any(t => t.Contains("Nguyễn Văn A — Khách hàng (chỉ xem)", StringComparison.Ordinal)),
+            // Việc 156 (gốc B): thành viên là ListBoxItem.Content (chuỗi, ZaloView.cs:682-684),
+            // không phải TextBlock — đọc TextBlock không bao giờ thấy (cùng gốc #7 việc 142).
+            var members = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<ListBoxItem>(view).Select(i => i.Content?.ToString() ?? "").ToList());
+            UiChecks.Assert(members.Any(t => t.Contains("Nguyễn Văn A — Khách hàng (chỉ xem)", StringComparison.Ordinal)),
                 "R14a: thành viên Khách hàng phải ghi '(chỉ xem)'");
             return true;
         });
@@ -641,8 +645,10 @@ internal static class R14UiChecks
                 cmd.Parameters.AddWithValue("$c", contractId);
                 if ((long)cmd.ExecuteScalar()! == 0)
                 {
+                    // Việc 156 (gốc C): [Order] lưu 0-based ở cả 2 đường ghi của sản phẩm
+                    // (ContractService.cs:82, QuoteService.cs:476) — seed 1,2 làm {Số đợt} sai.
                     cmd.CommandText = "INSERT INTO PaymentInstallments (ContractId, [Order], Percent, Milestone, Amount, DueDate, Status) " +
-                        "VALUES ($c, 1, 40, 'Tạm ứng', 48000000, '2027-01-15', 0), ($c, 2, 60, 'Nghiệm thu', 72000000, '2027-02-15', 0);";
+                        "VALUES ($c, 0, 40, 'Tạm ứng', 48000000, '2027-01-15', 0), ($c, 1, 60, 'Nghiệm thu', 72000000, '2027-02-15', 0);";
                     cmd.ExecuteNonQuery();
                 }
             }

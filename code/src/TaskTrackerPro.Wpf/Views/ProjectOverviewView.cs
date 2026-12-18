@@ -222,8 +222,10 @@ public sealed class ProjectOverviewView : UserControl
         });
         foreach (var t in ov.Tasks)
         {
-            var isOverdue = t.Status is not (WorkTaskStatus.HoanThanh or WorkTaskStatus.Huy)
-                && t.DueDate < DateOnly.FromDateTime(DateTime.UtcNow);
+            // Việc 154 (b): dùng WorkTask.IsOverdue (đã về ngày VN ở việc 150)
+            // — 1 nguồn sự thật duy nhất cho "quá hạn", không viết lại điều
+            // kiện inline bằng ngày UTC rồi để 2 nơi định nghĩa khác nhau.
+            var isOverdue = t.IsOverdue;
             var row = new Border
             {
                 Background = TaskCard.Brush("CardBg", "#FFFFFF"),

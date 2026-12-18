@@ -3,6 +3,8 @@
 // Chỉ BUILD trên VM Linux (WPF cần Windows); check chạy thật trên CI runner.
 // View được dựng trực tiếp (chưa nối vào MainWindow.Show — nối thuộc về
 // điều phối viên, xem bàn giao R16) rồi đặt vào ContentHost để đo/đọc UI thật.
+using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using TaskTrackerPro.Core;
@@ -125,6 +127,44 @@ internal static class R16UiChecks
             foreach (var button in new[] { "Sửa mẫu", "Xuất PDF", "Đóng" })
                 UiChecks.Assert(WpfDriver.FindButton(draft, button) is not null, $"R16c: hộp soạn HĐ thiếu nút '{button}'");
             UiChecks.Ui(window, () => draft.Close());
+            return true;
+        });
+
+        runner.Check("R16h S14 Xuat PDF that tu ban A4 (RenderedText = _box.Text): file ghi duoc + header %PDF- + >100KB", () =>
+        {
+            // Việc 157 (R13e): đường duy nhất không khóa được ở tầng Core — _box là
+            // TextBox WPF, đọc lại Text vẫn ra "\r\n" dù mẫu seed LF thuần; phải gọi
+            // PrintService.ExportPdf thật trên Windows. Với code cũ, ExportPdf ném
+            // ArgumentException ('\r') → check FAIL.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R16Seed.EnsureContracts(db));
+            var contractId = UiChecks.Ui(window, () =>
+                new ContractService(db).List().First(c => c.Code == "HD-000002").Id);
+            var draft = UiChecks.Ui(window, () =>
+                new ContractDraftWindow(db, () => AppState.Tasks!.CurrentUser, contractId));
+            var text = UiChecks.Ui(window, () => draft.RenderedText);
+            UiChecks.Assert(text.Contains("HD-000002", StringComparison.Ordinal), "R16h: bản A4 thiếu 'HD-000002'");
+            // File PDF thật qua PrintService.ExportPdf, mẫu R13e.
+            var path = Path.Combine(Path.GetTempPath(), "R16h-" + Guid.NewGuid().ToString("N") + ".pdf");
+            try
+            {
+                var ok = PrintService.ExportPdf("Hợp đồng HD-000002", text, path);
+                UiChecks.Assert(ok && File.Exists(path), "R16h: ExportPdf không ghi được file");
+                var bytes = File.ReadAllBytes(path);
+                UiChecks.Assert(bytes.Length > 100_000,
+                    $"R16h: file PDF phải >100KB do nhúng font, thực tế {bytes.Length}");
+                UiChecks.Assert(Encoding.ASCII.GetString(bytes, 0, 5) == "%PDF-",
+                    "R16h: file không có header %PDF-");
+                var ascii = Encoding.ASCII.GetString(bytes);
+                UiChecks.Assert(ascii.Contains("DejaVuSans", StringComparison.Ordinal)
+                    && ascii.Contains("/ToUnicode", StringComparison.Ordinal),
+                    "R16h: PDF phải nhúng font DejaVu + ToUnicode (giữ dấu)");
+            }
+            finally
+            {
+                try { File.Delete(path); } catch { /* file tạm, OS dọn sau */ }
+            }
+
             return true;
         });
 

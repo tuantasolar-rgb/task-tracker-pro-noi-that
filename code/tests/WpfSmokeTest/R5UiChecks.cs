@@ -13,6 +13,19 @@ namespace WpfSmokeTest;
 
 internal static class R5UiChecks
 {
+    /// <summary>Tên thứ ngắn như KanbanView.WeekdayShort (private) — dùng cho
+    /// test khóa R5h đối chiếu đầu cột lưới Workload.</summary>
+    private static string WeekdayShortVn(DateOnly day) => day.DayOfWeek switch
+    {
+        DayOfWeek.Sunday => "CN",
+        DayOfWeek.Monday => "T2",
+        DayOfWeek.Tuesday => "T3",
+        DayOfWeek.Wednesday => "T4",
+        DayOfWeek.Thursday => "T5",
+        DayOfWeek.Friday => "T6",
+        _ => "T7",
+    };
+
     public static void RunR5Checks(MainWindow window, CheckRunner runner, AppDb db)
     {
         runner.Check("R5a Seed du lieu mau V2.1 de S0/S1/S2 co viec", () =>
@@ -104,6 +117,79 @@ internal static class R5UiChecks
                 UiChecks.Descendants<TextBlock>(view).Any(t => t.Text == "Người")
                 && UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Ngưỡng tải:")),
                 "chế độ Tải theo người hiện lưới Workload");
+            return true;
+        });
+
+        runner.Check("R5h Workload moc ngay VN: cot dau ghi dung ngay VN hom nay + viec han hom nay o cot dau", () =>
+        {
+            // Việc 154 (a) — test khóa: mốc "hôm nay" của lưới Workload phải là
+            // ngày VN. Với code cũ (ngày UTC), trong khung 00:00–07:00 VN cột
+            // đầu ghi "T5 17/12" trong khi hôm nay là T6 18/12, và việc hạn
+            // VN-hôm-nay nằm ở cột 2 thay vì cột đầu → cả 2 assert đều FAIL.
+            // Chỉ kiểm bằng BUILD trên VM Linux — chạy thật trên CI Windows
+            // step 9, trong khung 00:00–07:00 VN mới bắt được lỗi.
+            var vnToday = LocalDate.Today();
+            var (projectId, userId, userName) = UiChecks.Ui(window, () =>
+            {
+                var svc = new TaskService(db);
+                var me = AppState.Tasks!.CurrentUser;
+                var pid = svc.ListProjects().First().Id;
+                var task = svc.CreateTask(me, new TaskInput
+                {
+                    Title = "Việc 154a hạn hôm nay",
+                    ProjectId = pid,
+                    AssigneeId = me.Id,
+                    DueDate = vnToday,
+                });
+                svc.StartTask(me, task.Id);
+                return (pid, me.Id, me.Name);
+            });
+            var kanbanBtn = WpfDriver.FindButton(window, "Bảng tiến độ")
+                ?? throw new InvalidOperationException("R5h: thiếu mục sidebar 'Bảng tiến độ'");
+            WpfDriver.ClickBeginInvoke(kanbanBtn);
+            UiChecks.WaitFor(window, () =>
+                WpfDriver.FindNamed<TextBlock>(window, "ScreenTitle")?.Text == "Bảng tiến độ",
+                "màn Bảng tiến độ mở");
+            var view = UiChecks.Ui(window, () =>
+                (KanbanView)WpfDriver.FindNamed<ContentControl>(window, "ContentHost")!.Content!);
+            WpfDriver.ClickBeginInvoke(WpfDriver.FindButton(view, "Tải theo người")
+                ?? throw new InvalidOperationException("R5h: S2 thiếu nút 'Tải theo người'"));
+            UiChecks.WaitFor(window, () =>
+                UiChecks.Descendants<TextBlock>(view).Any(t => t.Text == "Người")
+                && UiChecks.Descendants<TextBlock>(view).Any(t => t.Text.Contains("Ngưỡng tải:")),
+                "chế độ Tải theo người hiện lưới Workload");
+            var expectedHeader = $"{WeekdayShortVn(vnToday)} {vnToday:dd/MM}";
+            var (headerText, headerBold, countText) = UiChecks.Ui(window, () =>
+            {
+                var grid = UiChecks.Descendants<Grid>(view)
+                    .First(g => g.ColumnDefinitions.Count == Workload.DaysShown + 1);
+                string? hText = null; var hBold = false; string? cText = null;
+                var myRow = -1;
+                foreach (var border in grid.Children.OfType<Border>())
+                {
+                    if (border.Child is not TextBlock cell) continue;
+                    var col = Grid.GetColumn(border);
+                    var row = Grid.GetRow(border);
+                    if (col == 0 && cell.Text == userName) myRow = row;
+                    if (col == 1 && row == 0) { hText = cell.Text; hBold = cell.FontWeight == FontWeights.Bold; }
+                }
+                if (myRow >= 0)
+                    foreach (var border in grid.Children.OfType<Border>())
+                        if (Grid.GetColumn(border) == 1 && Grid.GetRow(border) == myRow
+                            && border.Child is TextBlock cell) cText = cell.Text;
+                return (hText, hBold, cText);
+            });
+            UiChecks.Assert(headerText == expectedHeader,
+                $"R5h: cột đầu lưới Workload phải ghi '{expectedHeader}', thực tế '{headerText ?? "<không có>"}'");
+            UiChecks.Assert(headerBold, "R5h: cột đầu lưới Workload phải in đậm (đánh dấu hôm nay)");
+            var expectedCount = UiChecks.Ui(window, () =>
+            {
+                var (tasks, _) = new TaskService(db).ListTasks(new TaskFilter { ProjectId = projectId, PageSize = 1000 });
+                return tasks.Count(t => t.AssigneeId == userId && t.Status == WorkTaskStatus.DangLam && t.DueDate == vnToday);
+            });
+            var expectedCell = expectedCount == 0 ? "–" : expectedCount.ToString();
+            UiChecks.Assert(countText == expectedCell,
+                $"R5h: ô cột đầu của '{userName}' phải ghi '{expectedCell}', thực tế '{countText ?? "<không có>"}'");
             return true;
         });
 

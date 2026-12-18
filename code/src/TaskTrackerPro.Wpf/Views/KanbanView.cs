@@ -232,7 +232,9 @@ public sealed class KanbanView : UserControl
         var users = _svc.ListUsers();
         var (tasks, _) = _svc.ListTasks(new TaskFilter { ProjectId = projectId, PageSize = 1000 });
         var threshold = _svc.Settings.WorkloadDailyThreshold;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // Việc 154 (a): mốc "hôm nay" của lưới Workload = ngày VN (STD-N4).
+        // Ngày UTC lệch 1 ngày trong khung 00:00–07:00 VN → cả 7 cột lệch.
+        var today = LocalDate.Today();
         _workloadPanel.Children.Clear();
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });

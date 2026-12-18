@@ -7,6 +7,7 @@
 // (JPEG 7 byte, mẫu R16) + RegisterAttachment rồi Sign, không còn backfill SQL;
 // lịch mặc định 40/40/20 nên Sign qua được kiểm tra tổng 100%.
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -53,6 +54,43 @@ internal static class R17UiChecks
                 UiChecks.Assert(periods.Contains(period), $"R17a: S17 thiếu kỳ '{period}'");
             foreach (var button in new[] { "Xuất báo cáo (in/PDF)", "Xuất Excel", "Xem kho" })
                 UiChecks.Assert(WpfDriver.FindButton(view, button) is not null, $"R17a: S17 thiếu nút '{button}'");
+            return true;
+        });
+
+        runner.Check("R17f S17 Xuat PDF that tu RenderText that: file ghi duoc + header %PDF- + >100KB", () =>
+        {
+            // Việc 157 (R13e): RenderText nối Environment.NewLine ("\r\n" trên Windows)
+            // — đường S17 chỉ khóa được bằng ExportPdf thật trên Windows. Với code cũ,
+            // ExportPdf ném ArgumentException ('\r') → check FAIL.
+            UiChecks.SwitchUser(window, "Quản lý", "Dashboard");
+            UiChecks.Ui(window, () => R17Seed.InsertFinance(db));
+            var text = UiChecks.Ui(window, () =>
+            {
+                var report = new FinanceService(db).GetReport(AppState.Tasks!.CurrentUser, FinanceFilter.All);
+                return FinanceService.RenderText(report);
+            });
+            UiChecks.Assert(text.Contains("BÁO CÁO TÀI CHÍNH (P&L)", StringComparison.Ordinal), "R17f: RenderText thiếu tiêu đề P&L");
+            // File PDF thật qua PrintService.ExportPdf, mẫu R13e.
+            var path = Path.Combine(Path.GetTempPath(), "R17f-" + Guid.NewGuid().ToString("N") + ".pdf");
+            try
+            {
+                var ok = PrintService.ExportPdf("Báo cáo Tài chính (P&L)", text, path);
+                UiChecks.Assert(ok && File.Exists(path), "R17f: ExportPdf không ghi được file");
+                var bytes = File.ReadAllBytes(path);
+                UiChecks.Assert(bytes.Length > 100_000,
+                    $"R17f: file PDF phải >100KB do nhúng font, thực tế {bytes.Length}");
+                UiChecks.Assert(Encoding.ASCII.GetString(bytes, 0, 5) == "%PDF-",
+                    "R17f: file không có header %PDF-");
+                var ascii = Encoding.ASCII.GetString(bytes);
+                UiChecks.Assert(ascii.Contains("DejaVuSans", StringComparison.Ordinal)
+                    && ascii.Contains("/ToUnicode", StringComparison.Ordinal),
+                    "R17f: PDF phải nhúng font DejaVu + ToUnicode (giữ dấu)");
+            }
+            finally
+            {
+                try { File.Delete(path); } catch { /* file tạm, OS dọn sau */ }
+            }
+
             return true;
         });
 

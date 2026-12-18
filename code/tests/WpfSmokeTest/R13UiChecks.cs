@@ -46,11 +46,21 @@ internal static class R13UiChecks
                 UiChecks.Descendants<TextBlock>(view).Select(t => t.Text).ToList());
             foreach (var label in new[]
             {
-                "Soạn báo giá", "Lịch thanh toán", "Gửi báo giá", "Hiện khi xuất PDF",
+                "Soạn báo giá", "Lịch thanh toán",
                 "Xuất 2/2 nhóm hạng mục.", "Tổng cộng:", "Tạm tính:", "VAT (theo dòng):",
                 "Mức giảm 8% theo NQ 204/2025/QH15 + NĐ 174/2025/NĐ-CP",
             })
                 UiChecks.Assert(texts.Any(t => t.Contains(label, StringComparison.Ordinal)), $"R13a: S12 thiếu '{label}'");
+            // Việc 156 (gốc B): 'Gửi báo giá' là Button.Content, 'Hiện khi xuất PDF' là
+            // CheckBox.Content — không bao giờ xuất hiện trong Descendants<TextBlock>
+            // (cây logical). Assert riêng, cả hai trong một lần (nếu không vòng nhãn
+            // chết tiếp ở 'Hiện khi xuất PDF').
+            var sendButton = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<Button>(view).FirstOrDefault(b => b.Content?.ToString() == "Gửi báo giá"));
+            UiChecks.Assert(sendButton is not null, "R13a: S12 thiếu nút 'Gửi báo giá'");
+            var pdfChecks = UiChecks.Ui(window, () =>
+                UiChecks.Descendants<CheckBox>(view).Where(c => (string?)c.Content == "Hiện khi xuất PDF").ToList());
+            UiChecks.Assert(pdfChecks.Count == 2, $"R13a: S12 thiếu checkbox 'Hiện khi xuất PDF', thực tế {pdfChecks.Count}");
             // F7: không còn ô VAT cấp báo giá / logic cọc 50% trong S12 (chuỗi kiểm
             // trong 2 assert dưới là oracle của test, không phải chữ trên màn).
             UiChecks.Assert(!texts.Any(t => t.Contains("VAT tổng", StringComparison.OrdinalIgnoreCase)),
@@ -218,7 +228,10 @@ internal static class R13UiChecks
             UiChecks.Ui(window, () => { pdfChecks[0].IsChecked = false; });
             var summary = UiChecks.Ui(window, () =>
                 UiChecks.Descendants<TextBlock>(view)
-                    .First(t => t.Text.StartsWith("Xuất ", StringComparison.Ordinal)).Text);
+                    // Việc 156 (gốc B): selector cũ First(StartsWith("Xuất ")) bắt nhầm
+                    // TextBlock tiêu đề mục "Xuất PDF" (QuoteEditView.cs:170) — tóm tắt
+                    // thật chứa "nhóm hạng mục".
+                    .First(t => t.Text.Contains("nhóm hạng mục", StringComparison.Ordinal)).Text);
             UiChecks.Assert(summary == "Xuất 1/2 nhóm hạng mục.",
                 $"R13d: bỏ tick phải đổi tóm tắt thành 'Xuất 1/2 nhóm hạng mục.', thực tế '{summary}'");
             return true;

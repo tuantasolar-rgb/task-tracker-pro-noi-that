@@ -64,8 +64,12 @@ public static class PdfExport
         return BuildPdf(pages);
     }
 
+    // Việc 157 (R13e): chuẩn hóa xuống dòng TRƯỚC khi Split — văn bản Windows
+    // chứa "\r\n" (RenderPdfText nối Environment.NewLine; TextBox.Text luôn trả
+    // "\r\n") làm GlyphId('\r') ném ở :385. Thay "\r\n"→"\n" rồi "\r" lẻ→"\n":
+    // 1 chỗ chữa cả 3 màn S12/S14/S17 + tiêu đề + mọi caller sau này.
     private static string NormalizeLine(string line) =>
-        line.Replace("\t", "    ").TrimEnd('\r');
+        line.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\t", "    ").TrimEnd('\r');
 
     private sealed record TextLine(TtfFont Font, int Size, string Text);
 

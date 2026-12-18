@@ -90,6 +90,26 @@ public sealed class R15PdfTests
         Assert.Equal("", Normalize(PdfTextExtractor.Extract(pdf)));
     }
 
+    [Fact]
+    public void Export_MultiLineWindowsText_DoesNotThrow_AndRoundTrips()
+    {
+        // Việc 157 (R13e): văn bản Windows dùng "\r\n" LITERAL — KHÔNG dùng
+        // Environment.NewLine (harness chạy trên Linux sẽ mù nếu dùng helper:
+        // trên Linux Environment.NewLine = "\n", test pass cả với code cũ).
+        var windowsText = "Khách hàng: Nguyễn Văn Mẫu\r\nDự án: Công trình R13e\r\nTổng cộng: 120.000.000 đ";
+        var pdf = PdfExport.Export("Báo giá BG-R13E\r\n(mẫu)", new[] { windowsText });
+        var extracted = PdfTextExtractor.Extract(pdf);
+        Assert.Contains("Báo giá BG-R13E (mẫu)", extracted);
+        Assert.Contains("Khách hàng: Nguyễn Văn Mẫu", extracted);
+        Assert.Contains("Dự án: Công trình R13e", extracted);
+        Assert.Contains("Tổng cộng: 120.000.000 đ", extracted);
+        // Biến thể '\r' lẻ (Mac cổ điển) cũng phải xuất được, không ném.
+        var loneCrPdf = PdfExport.Export("Tiêu đề", new[] { "Dòng một\rDòng hai" });
+        var loneCrExtracted = PdfTextExtractor.Extract(loneCrPdf);
+        Assert.Contains("Dòng một", loneCrExtracted);
+        Assert.Contains("Dòng hai", loneCrExtracted);
+    }
+
     private static Dictionary<string, string> ReadFontRecord()
     {
         var assembly = typeof(PdfExport).Assembly;
